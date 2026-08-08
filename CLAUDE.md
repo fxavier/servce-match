@@ -10,6 +10,55 @@ e escala ao agente `arquiteto`.
 
 ---
 
+## 0. Comandos
+
+Não há wrapper Maven — usa `mvn` do sistema. Web usa **npm workspaces**
+(`site` + `bff`) a partir de `web/`. CI canónico em `.github/workflows/ci.yml`.
+
+**Ambiente local** (a partir da raiz — o `--env-file` apanha o `.env`):
+```bash
+cp .env.example .env
+docker compose -f infra/docker-compose.yml --env-file .env up -d      # postgres, keycloak, minio
+docker compose -f infra/docker-compose.yml --env-file .env --profile redis up -d   # + redis (ADR-0006)
+docker compose -f infra/docker-compose.yml --env-file .env down -v     # reset total (apaga volumes)
+```
+Utilizadores fixture do realm (dev-only) e portas: ver `infra/README.md`.
+
+**Backend** (`cd backend`):
+```bash
+mvn -B -ntp verify                    # build + todos os testes (o que a CI corre)
+mvn test -Dtest=NomeDoTeste           # um teste
+mvn test -Dtest=NomeDoTeste#metodo    # um método
+mvn test -Dtest='*ModularityTests,*ApplicationModules*' -DfailIfNoTests=false   # fronteiras Spring Modulith
+```
+A verificação de fronteiras (`ApplicationModules.verify()`) é **obrigatória** e
+falha a CI se não existir teste que a exerça.
+
+**Web** (`cd web`):
+```bash
+npm ci
+npm run dev:site        # SPA (Vite)
+npm run dev:bff         # BFF (Express, tsx watch)
+npm run lint            # eslint --max-warnings 0 (site + bff)
+npm run typecheck
+npm test                # vitest (site + bff); um ficheiro: npm test --workspace site -- src/x.test.ts
+npm run test:e2e        # Playwright (web/e2e)
+npm run build
+npm run generate:api    # regenera tipos TS do openapi.yaml — nunca editar à mão
+```
+
+**Mobile** (`cd mobile`):
+```bash
+flutter pub get
+flutter analyze --fatal-infos         # a CI usa --fatal-infos
+flutter test                          # um ficheiro: flutter test test/x_test.dart
+dart run build_runner build --delete-conflicting-outputs   # regenera cliente/código gerado
+```
+
+**Contrato**: `npx @redocly/cli lint docs/api/openapi.yaml` (a CI valida o OpenAPI).
+
+---
+
 ## 1. Layout
 
 ```
