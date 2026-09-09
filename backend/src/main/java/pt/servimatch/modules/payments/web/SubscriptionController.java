@@ -22,6 +22,7 @@ import pt.servimatch.modules.payments.GatewayCode;
 import pt.servimatch.modules.payments.PaymentGateway;
 import pt.servimatch.modules.payments.internal.GatewayRegistry;
 import pt.servimatch.modules.payments.internal.JdbcPaymentRepository;
+import pt.servimatch.modules.payments.internal.ReturnUrlAllowlist;
 import pt.servimatch.modules.payments.web.dto.CreateSubscriptionRequest;
 import pt.servimatch.modules.payments.web.dto.MoneyDto;
 import pt.servimatch.modules.payments.web.dto.PaymentReferenceDto;
@@ -63,15 +64,18 @@ public class SubscriptionController {
     private final ProviderAccountResolver providerAccountResolver;
     private final GatewayRegistry gatewayRegistry;
     private final JdbcPaymentRepository paymentRepository;
+    private final ReturnUrlAllowlist returnUrlAllowlist;
 
     public SubscriptionController(SubscriptionLifecycle subscriptionLifecycle,
                                    ProviderAccountResolver providerAccountResolver,
                                    GatewayRegistry gatewayRegistry,
-                                   JdbcPaymentRepository paymentRepository) {
+                                   JdbcPaymentRepository paymentRepository,
+                                   ReturnUrlAllowlist returnUrlAllowlist) {
         this.subscriptionLifecycle = subscriptionLifecycle;
         this.providerAccountResolver = providerAccountResolver;
         this.gatewayRegistry = gatewayRegistry;
         this.paymentRepository = paymentRepository;
+        this.returnUrlAllowlist = returnUrlAllowlist;
     }
 
     @GetMapping("/v1/subscriptions/me")
@@ -117,11 +121,19 @@ public class SubscriptionController {
             return unprocessable("Gateway de pagamento não suportado.");
         }
 
+        // Validar o destino de regresso ANTES de criar qualquer estado: um
+        // pedido recusado não deve deixar uma subscrição pendente órfã.
+        String returnUrl;
+        if (request.returnUrl() == null || request.returnUrl().isBlank()) {
+            returnUrl = returnUrlAllowlist.defaultReturnUrl();
+        } else if (!returnUrlAllowlist.isAllowed(request.returnUrl())) {
+            return unprocessable("Destino de regresso não permitido.");
+        } else {
+            returnUrl = request.returnUrl();
+        }
+
         Subscription subscription = subscriptionLifecycle.createPending(providerId.get(), plan.get().id(), gatewayCode.get().value());
 
-        String returnUrl = (request.returnUrl() == null || request.returnUrl().isBlank())
-                ? "https://app.servimatch.pt/prestador/subscricao"
-                : request.returnUrl();
         CheckoutRequest checkoutRequest = new CheckoutRequest(
                 subscription.id(), providerId.get(), subscription.id().toString(),
                 plan.get().priceAmountCents(), plan.get().priceCurrency(), plan.get().name(), returnUrl);

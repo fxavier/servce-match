@@ -46,6 +46,7 @@ class PaymentsApiIntegrationTest {
 
     private static HttpServer stripeStub;
     private static String stripeStubBaseUrl;
+    private static volatile String lastCheckoutApiVersion;
 
     @Autowired
     private MockMvc mockMvc;
@@ -73,6 +74,7 @@ class PaymentsApiIntegrationTest {
         try {
             stripeStub = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
             stripeStub.createContext("/v1/checkout/sessions", exchange -> {
+                lastCheckoutApiVersion = exchange.getRequestHeaders().getFirst("Stripe-Version");
                 String response = "{\"id\":\"cs_api_test\",\"url\":\"https://checkout.example.test/cs_api_test\"}";
                 byte[] bytes = response.getBytes(StandardCharsets.UTF_8);
                 exchange.getResponseHeaders().add("Content-Type", "application/json");
@@ -291,6 +293,56 @@ class PaymentsApiIntegrationTest {
                 .query(Long.class)
                 .single();
         org.assertj.core.api.Assertions.assertThat(count).isEqualTo(1L);
+    }
+
+    @Test
+    void checkoutDeclaresThePinnedStripeApiVersion() throws Exception {
+        // ADR-0014: a versão da API é declarada pelo adaptador, não herdada da
+        // conta. Sem este cabeçalho a Stripe usa a versão por omissão da conta
+        // — invisível no repositório e diferente entre desenvolvimento, CI e
+        // produção — e a forma dos objetos deixa de ser a que o parsing espera.
+        UUID planId = TestDatabase.createPlan(jdbcClient, 4500);
+        String keycloakSub = registerProvider();
+        lastCheckoutApiVersion = null;
+
+        mockMvc.perform(post("/v1/subscriptions")
+                        .with(jwt().jwt(builder -> builder.subject(keycloakSub)).authorities(new SimpleGrantedAuthority("ROLE_PROVIDER")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"planId\":\"" + planId + "\",\"gateway\":\"stripe\"}"))
+                .andExpect(status().isCreated());
+
+        org.assertj.core.api.Assertions.assertThat(lastCheckoutApiVersion).isEqualTo("2025-03-31.basil");
+    }
+
+    @Test
+    void createSubscriptionRejectsReturnUrlOutsideAllowlist() throws Exception {
+        // O destino de regresso é entregue ao gateway como success_url/cancel_url:
+        // aceitar um domínio arbitrário do corpo do pedido é entregar a um terceiro
+        // um redirecionamento escolhido pelo cliente. Recusa explícita, nunca
+        // substituição silenciosa pelo destino por omissão.
+        UUID planId = TestDatabase.createPlan(jdbcClient, 4500);
+        String keycloakSub = registerProvider();
+
+        mockMvc.perform(post("/v1/subscriptions")
+                        .with(jwt().jwt(builder -> builder.subject(keycloakSub)).authorities(new SimpleGrantedAuthority("ROLE_PROVIDER")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"planId\":\"" + planId + "\",\"gateway\":\"stripe\",\"returnUrl\":\"https://evil.example.com/x\"}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+    }
+
+    @Test
+    void createSubscriptionRejectsReturnUrlOnAllowedHostOfAnotherScheme() throws Exception {
+        // Mesmo host, esquema diferente: a comparação é de origem completa
+        // (esquema + host + porta), não de sufixo de domínio.
+        UUID planId = TestDatabase.createPlan(jdbcClient, 4500);
+        String keycloakSub = registerProvider();
+
+        mockMvc.perform(post("/v1/subscriptions")
+                        .with(jwt().jwt(builder -> builder.subject(keycloakSub)).authorities(new SimpleGrantedAuthority("ROLE_PROVIDER")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"planId\":\"" + planId + "\",\"gateway\":\"stripe\",\"returnUrl\":\"http://app.servimatch.pt/x\"}"))
+                .andExpect(status().isUnprocessableEntity());
     }
 
     @Test

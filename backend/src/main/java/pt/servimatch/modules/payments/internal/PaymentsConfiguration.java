@@ -11,6 +11,11 @@ import pt.servimatch.modules.payments.internal.eupago.EupagoIfthenPayPaymentGate
 public class PaymentsConfiguration {
 
     @Bean
+    public ReturnUrlAllowlist returnUrlAllowlist(PaymentsProperties properties) {
+        return new ReturnUrlAllowlist(properties.checkoutReturnUrlOrigins(), properties.checkoutDefaultReturnUrl());
+    }
+
+    @Bean
     public EupagoIfthenPayPaymentGateway eupagoPaymentGateway(RestClient.Builder restClientBuilder,
                                                                 PaymentsProperties properties,
                                                                 ObjectMapper objectMapper) {

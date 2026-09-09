@@ -57,6 +57,18 @@ public class PaymentsProperties {
     private long stripeWebhookToleranceSeconds;
 
     /**
+     * Origens permitidas para o destino de regresso após o pagamento
+     * (ver {@link ReturnUrlAllowlist}). Lista separada por vírgulas de
+     * origens completas ({@code esquema://host[:porta]}).
+     */
+    @Value("${SERVIMATCH_CHECKOUT_RETURN_URL_ORIGINS:https://app.servimatch.pt}")
+    private String checkoutReturnUrlOrigins;
+
+    /** Destino de regresso usado quando o pedido não indica nenhum; tem de pertencer às origens permitidas. */
+    @Value("${SERVIMATCH_CHECKOUT_DEFAULT_RETURN_URL:https://app.servimatch.pt/prestador/subscricao}")
+    private String checkoutDefaultReturnUrl;
+
+    /**
      * Política de {@code PAST_DUE} (CLAUDE.md: "estado de tolerância com
      * política explícita... não um limbo indefinido"). Janela total e
      * número de tentativas de pagamento falhadas toleradas antes do job de
@@ -107,6 +119,14 @@ public class PaymentsProperties {
 
     public String ifthenpayBaseUrl() {
         return ifthenpayBaseUrl;
+    }
+
+    public String checkoutReturnUrlOrigins() {
+        return checkoutReturnUrlOrigins;
+    }
+
+    public String checkoutDefaultReturnUrl() {
+        return checkoutDefaultReturnUrl;
     }
 
     public long pastDueGraceDays() {
