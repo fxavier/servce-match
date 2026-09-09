@@ -296,6 +296,60 @@ class PaymentsApiIntegrationTest {
     }
 
     @Test
+    void repeatedSubscribeReusesTheSamePendingSubscription() throws Exception {
+        // Duplo clique em "Subscrever". O índice único parcial
+        // uq_subscription_provider_non_terminal já impedia duas linhas, mas
+        // por exceção de integridade — 500 na cara do prestador. Reutilizar é
+        // a resposta correta: uma subscrição, um checkout.
+        UUID planId = TestDatabase.createPlan(jdbcClient, 4500);
+        String keycloakSub = registerProvider();
+        String body = "{\"planId\":\"" + planId + "\",\"gateway\":\"stripe\"}";
+
+        String first = mockMvc.perform(post("/v1/subscriptions")
+                        .with(jwt().jwt(b -> b.subject(keycloakSub)).authorities(new SimpleGrantedAuthority("ROLE_PROVIDER")))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+
+        String second = mockMvc.perform(post("/v1/subscriptions")
+                        .with(jwt().jwt(b -> b.subject(keycloakSub)).authorities(new SimpleGrantedAuthority("ROLE_PROVIDER")))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+
+        UUID providerId = providerIdFor(keycloakSub);
+        Long rows = jdbcClient.sql("SELECT count(*) FROM subscription WHERE provider_id = :p")
+                .param("p", providerId).query(Long.class).single();
+        org.assertj.core.api.Assertions.assertThat(rows).isEqualTo(1L);
+        org.assertj.core.api.Assertions.assertThat(second)
+                .as("mesma subscrição devolvida nas duas respostas")
+                .contains(subscriptionIdOf(first));
+    }
+
+    @Test
+    void subscribeAgainWithLiveSubscriptionIsRejectedNotDuplicated() throws Exception {
+        UUID planId = TestDatabase.createPlan(jdbcClient, 4500);
+        String keycloakSub = registerProvider();
+        UUID providerId = providerIdFor(keycloakSub);
+        jdbcClient.sql("""
+                        INSERT INTO subscription (id, provider_id, plan_id, status, gateway, current_period_end)
+                        VALUES (:id, :providerId, :planId, 'ACTIVE', 'stripe', now() + interval '20 days')
+                        """)
+                .param("id", UUID.randomUUID()).param("providerId", providerId).param("planId", planId).update();
+
+        mockMvc.perform(post("/v1/subscriptions")
+                        .with(jwt().jwt(b -> b.subject(keycloakSub)).authorities(new SimpleGrantedAuthority("ROLE_PROVIDER")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"planId\":\"" + planId + "\",\"gateway\":\"stripe\"}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+    }
+
+    private static String subscriptionIdOf(String json) {
+        return com.jayway.jsonpath.JsonPath.read(json, "$.subscriptionId");
+    }
+
+    @Test
     void checkoutDeclaresThePinnedStripeApiVersion() throws Exception {
         // ADR-0014: a versão da API é declarada pelo adaptador, não herdada da
         // conta. Sem este cabeçalho a Stripe usa a versão por omissão da conta

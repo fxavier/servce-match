@@ -82,10 +82,47 @@ public class DefaultSubscriptionLifecycle implements SubscriptionLifecycle {
     @Override
     @Transactional
     public Subscription createPending(UUID providerId, UUID planId, String gateway) {
-        Subscription subscription = subscriptionRepository.insertPending(providerId, planId, gateway);
-        log.info("Subscription created as PENDING (correlation_id={}, subscriptionId={}, gateway={})",
-                CorrelationIdSupport.currentOrNull(), subscription.id(), gateway);
-        return subscription;
+        // Um prestador tem no máximo uma subscrição não-terminal — invariante
+        // garantido no schema por uq_subscription_provider_non_terminal. Sem
+        // esta verificação, um duplo clique chegava ao INSERT e rebentava com
+        // violação de integridade (500), em vez de reutilizar.
+        Optional<Subscription> existing = subscriptionRepository.findNonTerminalByProvider(providerId);
+        if (existing.isPresent()) {
+            return reuseOrKeep(existing.get(), planId, gateway);
+        }
+        Optional<Subscription> created = subscriptionRepository.insertPending(providerId, planId, gateway);
+        if (created.isPresent()) {
+            log.info("Subscription created as PENDING (correlation_id={}, subscriptionId={}, gateway={})",
+                    CorrelationIdSupport.currentOrNull(), created.get().id(), gateway);
+            return created.get();
+        }
+        // Vazio significa que dois pedidos em paralelo passaram ambos a
+        // verificação acima e o índice único arbitrou. O perdedor lê a linha
+        // vencedora — é por isto que a garantia vive no schema e não apenas
+        // nesta verificação em memória.
+        log.info("Concurrent subscription creation resolved by unique index (correlation_id={}, providerId={})",
+                CorrelationIdSupport.currentOrNull(), providerId);
+        return subscriptionRepository.findNonTerminalByProvider(providerId)
+                .map(winner -> reuseOrKeep(winner, planId, gateway))
+                .orElseThrow(() -> new IllegalStateException(
+                        "Insert skipped by ON CONFLICT but no non-terminal subscription found for provider " + providerId));
+    }
+
+    /**
+     * Reaproveita a subscrição não-terminal existente. Se ainda está
+     * {@code PENDING} (nada pago), reaponta-a ao plano e gateway agora
+     * pedidos — o prestador mudou de ideias entre cliques e deve ficar com o
+     * que escolheu por último. Se já está {@code ACTIVE}/{@code PAST_DUE},
+     * devolve-a intacta: quem chama decide o que responder, mas nada aqui
+     * altera uma subscrição que já foi paga.
+     */
+    private Subscription reuseOrKeep(Subscription existing, UUID planId, String gateway) {
+        if (existing.status() != SubscriptionStatus.PENDING) {
+            return existing;
+        }
+        log.info("Reusing existing PENDING subscription instead of creating a second (correlation_id={}, subscriptionId={})",
+                CorrelationIdSupport.currentOrNull(), existing.id());
+        return subscriptionRepository.repointPending(existing.id(), planId, gateway);
     }
 
     @Override

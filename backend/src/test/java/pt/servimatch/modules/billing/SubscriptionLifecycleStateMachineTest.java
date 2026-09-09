@@ -108,13 +108,70 @@ class SubscriptionLifecycleStateMachineTest {
     }
 
     @Test
-    void aProviderCannotHaveTwoNonTerminalSubscriptions() {
+    void subscribingAgainWhilePendingReusesTheSameSubscription() {
+        // O invariante é "no máximo uma subscrição não-terminal por
+        // prestador". Antes era imposto deixando o INSERT rebentar, o que
+        // dava 500 num duplo clique. Agora reutiliza-se a subscrição pendente
+        // — o invariante é o mesmo, a resposta é que deixa de ser um erro.
+        UUID provider = providerId();
+        UUID plan = planId();
+        Subscription first = lifecycle.createPending(provider, plan, "stripe");
+
+        Subscription second = lifecycle.createPending(provider, plan, "eupago");
+
+        assertThat(second.id()).isEqualTo(first.id());
+        assertThat(second.status()).isEqualTo(SubscriptionStatus.PENDING);
+        assertThat(second.gateway())
+                .as("uma subscrição ainda por pagar segue o último gateway escolhido")
+                .isEqualTo("eupago");
+        assertThat(countSubscriptions(provider)).isEqualTo(1L);
+    }
+
+    @Test
+    void subscribingAgainWhileActiveDoesNotTouchThePaidSubscription() {
+        UUID provider = providerId();
+        UUID plan = planId();
+        Subscription active = lifecycle.createPending(provider, plan, "stripe");
+        lifecycle.activate(active.id(), Instant.now(), Instant.now().plusSeconds(1000), Instant.now());
+
+        Subscription returned = lifecycle.createPending(provider, planId(), "eupago");
+
+        assertThat(returned.id()).isEqualTo(active.id());
+        assertThat(returned.status()).isEqualTo(SubscriptionStatus.ACTIVE);
+        assertThat(returned.gateway())
+                .as("uma subscrição já paga nunca muda de gateway por um pedido de checkout")
+                .isEqualTo("stripe");
+        assertThat(countSubscriptions(provider)).isEqualTo(1L);
+    }
+
+    @Test
+    void theSchemaStillRefusesASecondNonTerminalSubscription() {
+        // A garantia continua a ser do schema, não deste serviço: sob
+        // concorrência, dois pedidos podem passar ambos a verificação em
+        // memória e é o índice único parcial que arbitra. Escreve-se aqui em
+        // SQL direto por ser a única forma de contornar o serviço e provar
+        // que a restrição existe — a transição normal está coberta pelos dois
+        // testes acima (ADR-0011 D9).
         UUID provider = providerId();
         UUID plan = planId();
         lifecycle.createPending(provider, plan, "stripe");
 
-        assertThatThrownBy(() -> lifecycle.createPending(provider, plan, "eupago"))
+        assertThatThrownBy(() -> jdbcClient.sql("""
+                        INSERT INTO subscription (id, provider_id, plan_id, status, gateway)
+                        VALUES (:id, :providerId, :planId, 'PENDING', 'eupago')
+                        """)
+                .param("id", UUID.randomUUID())
+                .param("providerId", provider)
+                .param("planId", plan)
+                .update())
                 .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    private long countSubscriptions(UUID providerId) {
+        return jdbcClient.sql("SELECT count(*) FROM subscription WHERE provider_id = :p")
+                .param("p", providerId)
+                .query(Long.class)
+                .single();
     }
 
     @Test

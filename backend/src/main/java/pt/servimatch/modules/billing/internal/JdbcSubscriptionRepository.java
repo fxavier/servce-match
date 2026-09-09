@@ -23,18 +23,31 @@ public class JdbcSubscriptionRepository {
         this.jdbcClient = jdbcClient;
     }
 
-    public Subscription insertPending(UUID providerId, UUID planId, String gateway) {
+    /**
+     * Cria uma subscrição {@code PENDING}, ou devolve vazio se o prestador já
+     * tiver uma não-terminal.
+     *
+     * <p>{@code ON CONFLICT DO NOTHING} sobre o índice parcial
+     * {@code uq_subscription_provider_non_terminal}, e <b>não</b> um
+     * {@code INSERT} que rebenta e se apanha: em Postgres uma violação de
+     * restrição aborta a transação inteira, e qualquer consulta seguinte na
+     * mesma transação falha com "current transaction is aborted". Um bloco
+     * {@code catch} que tentasse ler a linha vencedora seria código morto.
+     * Assim a corrida resolve-se sem exceção e a transação continua utilizável.
+     */
+    public Optional<Subscription> insertPending(UUID providerId, UUID planId, String gateway) {
         UUID id = UUID.randomUUID();
-        jdbcClient.sql("""
+        int inserted = jdbcClient.sql("""
                         INSERT INTO subscription (id, provider_id, plan_id, status, gateway)
                         VALUES (:id, :providerId, :planId, 'PENDING', :gateway)
+                        ON CONFLICT (provider_id) WHERE status IN ('PENDING', 'ACTIVE', 'PAST_DUE') DO NOTHING
                         """)
                 .param("id", id)
                 .param("providerId", providerId)
                 .param("planId", planId)
                 .param("gateway", gateway)
                 .update();
-        return findById(id).orElseThrow();
+        return inserted == 0 ? Optional.empty() : findById(id);
     }
 
     public Optional<Subscription> findById(UUID id) {
@@ -45,6 +58,22 @@ public class JdbcSubscriptionRepository {
     }
 
     /** Subscrição em estado não-terminal do prestador (no máximo uma, por constraint). */
+    /**
+     * Reaponta uma subscrição ainda {@code PENDING} ao plano e gateway
+     * pedidos. A guarda {@code status = 'PENDING'} é parte da instrução: uma
+     * subscrição já paga nunca muda de plano por um pedido de checkout — se
+     * alguém a ativou entretanto, o {@code UPDATE} não aplica e devolve-se a
+     * linha como está.
+     */
+    public Subscription repointPending(UUID id, UUID planId, String gateway) {
+        jdbcClient.sql("UPDATE subscription SET plan_id = :planId, gateway = :gateway WHERE id = :id AND status = 'PENDING'")
+                .param("planId", planId)
+                .param("gateway", gateway)
+                .param("id", id)
+                .update();
+        return findById(id).orElseThrow();
+    }
+
     public Optional<Subscription> findNonTerminalByProvider(UUID providerId) {
         return jdbcClient.sql(SELECT + " WHERE provider_id = :providerId AND status IN ('PENDING','ACTIVE','PAST_DUE')")
                 .param("providerId", providerId)

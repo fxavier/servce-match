@@ -16,6 +16,7 @@ import pt.servimatch.modules.billing.ProviderAccountResolver;
 import pt.servimatch.modules.billing.Subscription;
 import pt.servimatch.modules.billing.SubscriptionLifecycle;
 import pt.servimatch.modules.billing.SubscriptionPlan;
+import pt.servimatch.modules.billing.SubscriptionStatus;
 import pt.servimatch.modules.payments.CheckoutRequest;
 import pt.servimatch.modules.payments.CheckoutResult;
 import pt.servimatch.modules.payments.GatewayCode;
@@ -132,7 +133,16 @@ public class SubscriptionController {
             returnUrl = request.returnUrl();
         }
 
+        // Devolve a subscrição não-terminal existente quando há uma: o duplo
+        // clique reutiliza a PENDING em vez de criar uma segunda (o índice
+        // único uq_subscription_provider_non_terminal impede-o de qualquer
+        // forma, mas com uma violação de integridade em vez de uma resposta).
         Subscription subscription = subscriptionLifecycle.createPending(providerId.get(), plan.get().id(), gatewayCode.get().value());
+        if (subscription.status() != SubscriptionStatus.PENDING) {
+            // Já paga. Um novo checkout cobraria uma segunda vez pelo mesmo
+            // período; alterar plano é outra operação, não esta.
+            return unprocessable("O prestador já tem uma subscrição em curso.");
+        }
 
         CheckoutRequest checkoutRequest = new CheckoutRequest(
                 subscription.id(), providerId.get(), subscription.id().toString(),
