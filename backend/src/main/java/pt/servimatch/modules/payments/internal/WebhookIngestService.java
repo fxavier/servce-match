@@ -147,7 +147,7 @@ public class WebhookIngestService {
     private void handleSucceeded(PaymentGateway gateway, UUID eventRowId, GatewayEvent.PaymentSucceeded event) {
         UUID subscriptionId = resolveSubscriptionId(gateway, event.subscriptionId(), event.gatewaySubscriptionId(), event.gatewayPaymentId());
         if (subscriptionId == null) {
-            eventRepository.markIgnored(eventRowId, "no matching subscription");
+            markUncorrelated(eventRowId);
             return;
         }
         Subscription subscription = subscriptionLifecycle.findById(subscriptionId).orElse(null);
@@ -173,7 +173,7 @@ public class WebhookIngestService {
     private void handleFailed(PaymentGateway gateway, UUID eventRowId, GatewayEvent.PaymentFailed event) {
         UUID subscriptionId = resolveSubscriptionId(gateway, event.subscriptionId(), event.gatewaySubscriptionId(), event.gatewayPaymentId());
         if (subscriptionId == null) {
-            eventRepository.markIgnored(eventRowId, "no matching subscription");
+            markUncorrelated(eventRowId);
             return;
         }
         Subscription subscription = subscriptionLifecycle.findById(subscriptionId).orElse(null);
@@ -200,11 +200,36 @@ public class WebhookIngestService {
                         .map(Subscription::id)
                         .orElse(null));
         if (subscriptionId == null) {
-            eventRepository.markIgnored(eventRowId, "no matching subscription");
+            markUncorrelated(eventRowId);
             return;
         }
         subscriptionLifecycle.cancel(subscriptionId, event.occurredAt());
         eventRepository.markProcessed(eventRowId);
+    }
+
+    /**
+     * Evento verificado e genuíno que ainda não conseguimos correlacionar com
+     * uma subscrição nossa. <b>Não</b> é {@code IGNORED}: a reconciliação só
+     * reprocessa {@code RECEIVED}/{@code FAILED}, pelo que marcar como
+     * ignorado descartava-o para sempre.
+     *
+     * <p>A causa normal é ordem de chegada — a Stripe não garante ordem, e a
+     * fatura do primeiro ciclo pode chegar antes de
+     * {@code checkout.session.completed}, que é quem estabelece a ligação
+     * {@code gateway_subscription_id → subscrição}. Fica retentável: quando a
+     * reconciliação o reprocessar, a ligação já existe.
+     *
+     * <p>Deixa-se em {@code RECEIVED} — o estado inicial, que significa
+     * exatamente "verificado, ainda por processar" e já é selecionado pela
+     * reconciliação. Marcar {@code FAILED} seria retentável na mesma, mas
+     * colapsaria dois significados: {@code FAILED} passaria a incluir tráfego
+     * normal e deixaria de identificar erros reais de processamento. Não se
+     * cria estado novo por isto: {@code processing_status} tem uma
+     * {@code CHECK} em migração, cujo ficheiro pertence a {@code db-migrations}.
+     */
+    private void markUncorrelated(UUID eventRowId) {
+        log.info("Payment event not yet correlated to a subscription, left RECEIVED for reconciliation retry (correlation_id={}, eventRowId={})",
+                CorrelationIdSupport.currentOrNull(), eventRowId);
     }
 
     private boolean isStale(UUID subscriptionId, Instant eventOccurredAt) {

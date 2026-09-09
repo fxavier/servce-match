@@ -72,7 +72,8 @@ class EupagoIfthenPayPaymentGatewayTest {
     @Test
     void reconcileReadsStatusFromLocalStub() {
         EupagoIfthenPayPaymentGateway gateway = newGateway();
-        ReconciledPaymentState state = gateway.reconcile("some-reference");
+        ReconciledPaymentState state = gateway.reconcile(
+                pt.servimatch.modules.payments.ReconciliationReference.of(null, "some-reference"));
         assertThat(state.status()).isEqualTo(ReconciledPaymentState.Status.PAID);
     }
 

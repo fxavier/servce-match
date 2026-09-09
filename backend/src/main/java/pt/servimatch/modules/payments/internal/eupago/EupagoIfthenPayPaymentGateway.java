@@ -11,6 +11,7 @@ import pt.servimatch.modules.payments.GatewayCode;
 import pt.servimatch.modules.payments.GatewayEvent;
 import pt.servimatch.modules.payments.PaymentGateway;
 import pt.servimatch.modules.payments.ReconciledPaymentState;
+import pt.servimatch.modules.payments.ReconciliationReference;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -146,7 +147,15 @@ public class EupagoIfthenPayPaymentGateway implements PaymentGateway {
     }
 
     @Override
-    public ReconciledPaymentState reconcile(String correlationReference) {
+    public ReconciledPaymentState reconcile(ReconciliationReference reference) {
+        // Modelo *invoice-based* (ADR-0007): não há objeto de subscrição do
+        // lado do gateway — a correlação é sempre por referência de pagamento
+        // do ciclo corrente.
+        Optional<String> paymentRef = reference.latestGatewayPaymentId();
+        if (paymentRef.isEmpty()) {
+            return new ReconciledPaymentState(ReconciledPaymentState.Status.UNKNOWN, Instant.now());
+        }
+        String correlationReference = paymentRef.get();
         try {
             JsonNode node = restClient.get()
                     .uri(uriBuilder -> uriBuilder.path("/multibanco/status").queryParam("identifier", correlationReference).build())

@@ -94,6 +94,34 @@ class ReconciliationJobIntegrationTest {
     }
 
     @Test
+    void doesNotReactivateWhenGatewayReportsPaidButNoCurrentPeriod() {
+        // Sem período do gateway não há como ativar honestamente. Reativar
+        // reutilizando o período local repunha ACTIVE com um período já
+        // expirado: sem visibilidade (SubscriptionVisibilitySql exige período
+        // válido) e fora do alcance do PastDueSweepJob, que seleciona por
+        // PAST_DUE — a subscrição ficava num limbo do qual nada a tirava.
+        UUID providerId = TestDatabase.createProvider(jdbcClient);
+        UUID planId = TestDatabase.createPlan(jdbcClient, 4500);
+        Subscription subscription = lifecycle.createPending(providerId, planId, "stripe");
+        lifecycle.activate(subscription.id(), Instant.now().minus(java.time.Duration.ofDays(40)),
+                Instant.now().minus(java.time.Duration.ofDays(10)), Instant.now());
+        lifecycle.markPastDue(subscription.id(), Instant.now());
+        paymentRepository.insertPending(subscription.id(), providerId, "stripe", "cs_frozen_session", 4500, "EUR", Instant.now());
+
+        StubGateway stub = new StubGateway(GatewayCode.STRIPE, ReconciledPaymentState.Status.PAID, false);
+        GatewayRegistry registry = new GatewayRegistry(List.of(stub));
+        WebhookIngestService ingestService = new WebhookIngestService(registry, eventRepository, paymentRepository, lifecycle, new com.fasterxml.jackson.databind.ObjectMapper());
+        ReconciliationJob job = new ReconciliationJob(eventRepository, ingestService, lifecycle, paymentRepository, registry);
+
+        job.reconcile();
+
+        Subscription reconciled = lifecycle.findById(subscription.id()).orElseThrow();
+        assertThat(reconciled.status())
+                .as("permanece PAST_DUE, para continuar a ser varrida até CANCELLED")
+                .isEqualTo(SubscriptionStatus.PAST_DUE);
+    }
+
+    @Test
     void correctsAnActiveSubscriptionWhenGatewayReportsCanceled() {
         UUID providerId = TestDatabase.createProvider(jdbcClient);
         UUID planId = TestDatabase.createPlan(jdbcClient, 4500);
@@ -112,8 +140,18 @@ class ReconciliationJobIntegrationTest {
         assertThat(reconciled.status()).isEqualTo(SubscriptionStatus.CANCELLED);
     }
 
-    /** Dublê de teste: nunca contacta um gateway real, devolve sempre o mesmo estado configurado. */
-    private record StubGateway(GatewayCode code, ReconciledPaymentState.Status status) implements PaymentGateway {
+    /**
+     * Dublê de teste: nunca contacta um gateway real, devolve sempre o mesmo
+     * estado configurado. {@code reportsPeriod} distingue um gateway que
+     * conhece o período corrente da subscrição de um que não o expõe — a
+     * reconciliação só corrige uma divergência no primeiro caso.
+     */
+    private record StubGateway(GatewayCode code, ReconciledPaymentState.Status status, boolean reportsPeriod)
+            implements PaymentGateway {
+
+        StubGateway(GatewayCode code, ReconciledPaymentState.Status status) {
+            this(code, status, true);
+        }
 
         @Override
         public CheckoutResult startCheckout(CheckoutRequest request) {
@@ -136,8 +174,14 @@ class ReconciliationJobIntegrationTest {
         }
 
         @Override
-        public ReconciledPaymentState reconcile(String correlationReference) {
-            return new ReconciledPaymentState(status, Instant.now());
+        public ReconciledPaymentState reconcile(pt.servimatch.modules.payments.ReconciliationReference reference) {
+            Instant now = Instant.now();
+            if (!reportsPeriod) {
+                return new ReconciledPaymentState(status, now);
+            }
+            return new ReconciledPaymentState(status, now,
+                    java.util.Optional.of(now),
+                    java.util.Optional.of(now.plus(java.time.Duration.ofDays(30))));
         }
     }
 }

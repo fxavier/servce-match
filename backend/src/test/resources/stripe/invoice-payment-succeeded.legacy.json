@@ -1,0 +1,19 @@
+{
+  "id": "evt_invoice_payment_succeeded_legacy",
+  "object": "event",
+  "api_version": "2020-08-27",
+  "created": 1757376000,
+  "type": "invoice.payment_succeeded",
+  "data": {
+    "object": {
+      "id": "in_test_renewal_legacy",
+      "object": "invoice",
+      "status": "paid",
+      "amount_paid": 4500,
+      "currency": "eur",
+      "period_start": 1757376000,
+      "period_end": 1760054400,
+      "subscription": "sub_test_provider"
+    }
+  }
+}

@@ -52,6 +52,12 @@ public interface PaymentGateway {
      */
     GatewayEvent parseEvent(byte[] rawBody, Map<String, String> headers);
 
-    /** Consulta o estado atual de um pagamento/subscrição junto do gateway — fonte de verdade para a reconciliação. */
-    ReconciledPaymentState reconcile(String correlationReference);
+    /**
+     * Consulta o estado atual junto do gateway — fonte de verdade para a
+     * reconciliação. Recebe <b>todos</b> os identificadores conhecidos e é o
+     * adaptador que escolhe qual consultar: o chamador não conhece, nem deve
+     * conhecer, as convenções de identificadores de cada gateway (ver
+     * {@link ReconciliationReference}).
+     */
+    ReconciledPaymentState reconcile(ReconciliationReference reference);
 }

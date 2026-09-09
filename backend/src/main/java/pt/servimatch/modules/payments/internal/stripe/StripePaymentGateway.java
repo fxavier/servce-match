@@ -15,6 +15,7 @@ import pt.servimatch.modules.payments.GatewayCode;
 import pt.servimatch.modules.payments.GatewayEvent;
 import pt.servimatch.modules.payments.PaymentGateway;
 import pt.servimatch.modules.payments.ReconciledPaymentState;
+import pt.servimatch.modules.payments.ReconciliationReference;
 import pt.servimatch.modules.payments.internal.PaymentsProperties;
 
 import java.nio.charset.StandardCharsets;
@@ -41,6 +42,18 @@ import java.util.UUID;
 public class StripePaymentGateway implements PaymentGateway {
 
     private static final Logger log = LoggerFactory.getLogger(StripePaymentGateway.class);
+
+    /**
+     * Versão da API Stripe que este adaptador fala (ADR-0014). É uma
+     * <b>constante do código</b>, não configuração: faz parte do contrato
+     * que o {@code parseEvent} abaixo implementa, e mudá-la sem mudar o
+     * <i>parsing</i> é exatamente o defeito que o ADR-0014 descreve.
+     *
+     * <p>Enviada em todos os pedidos de saída; o <i>endpoint</i> de webhook
+     * na Stripe tem de estar configurado com esta mesma versão, para que a
+     * forma dos objetos entregues seja a que aqui se lê.
+     */
+    static final String STRIPE_API_VERSION = "2025-03-31.basil";
 
     private final RestClient restClient;
     private final PaymentsProperties properties;
@@ -72,7 +85,7 @@ public class StripePaymentGateway implements PaymentGateway {
 
         JsonNode session = restClient.post()
                 .uri("/v1/checkout/sessions")
-                .headers(headers -> headers.setBasicAuth(properties.stripeApiKey(), ""))
+                .headers(this::authAndVersion)
                 .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                 .body(form)
                 .retrieve()
@@ -128,7 +141,7 @@ public class StripePaymentGateway implements PaymentGateway {
                         occurredAt, occurredAt.plusSeconds(30L * 24 * 3600), occurredAt);
             }
             case "invoice.payment_succeeded" -> {
-                Optional<String> gatewaySubscriptionId = Optional.ofNullable(text(dataObject, "subscription"));
+                Optional<String> gatewaySubscriptionId = invoiceSubscriptionId(dataObject);
                 String paymentId = text(dataObject, "id");
                 long amount = dataObject.path("amount_paid").asLong(0);
                 String currency = text(dataObject, "currency");
@@ -141,7 +154,7 @@ public class StripePaymentGateway implements PaymentGateway {
                         amount, currency == null ? "EUR" : currency.toUpperCase(), periodStart, periodEnd, occurredAt);
             }
             case "invoice.payment_failed" -> {
-                Optional<String> gatewaySubscriptionId = Optional.ofNullable(text(dataObject, "subscription"));
+                Optional<String> gatewaySubscriptionId = invoiceSubscriptionId(dataObject);
                 String paymentId = text(dataObject, "id");
                 yield new GatewayEvent.PaymentFailed(eventId, Optional.empty(), gatewaySubscriptionId, paymentId, "invoice_payment_failed", occurredAt);
             }
@@ -154,20 +167,31 @@ public class StripePaymentGateway implements PaymentGateway {
     }
 
     @Override
-    public ReconciledPaymentState reconcile(String correlationReference) {
+    public ReconciledPaymentState reconcile(ReconciliationReference reference) {
+        // A subscrição é o objeto vivo: reflete o estado corrente (renovou,
+        // falhou, foi cancelada). A Checkout Session é histórico congelado —
+        // lê-se "paid" para sempre — e só serve enquanto ainda não há
+        // subscrição do lado do gateway (checkout por concluir).
+        Optional<String> subscriptionRef = reference.gatewaySubscriptionId();
+        Optional<String> sessionRef = reference.latestGatewayPaymentId();
+        if (subscriptionRef.isEmpty() && sessionRef.isEmpty()) {
+            return new ReconciledPaymentState(ReconciledPaymentState.Status.UNKNOWN, Instant.now());
+        }
         try {
-            String path = correlationReference != null && correlationReference.startsWith("sub_")
-                    ? "/v1/subscriptions/" + correlationReference
-                    : "/v1/checkout/sessions/" + correlationReference;
+            String path = subscriptionRef.isPresent()
+                    ? "/v1/subscriptions/" + subscriptionRef.get()
+                    : "/v1/checkout/sessions/" + sessionRef.get();
             JsonNode node = restClient.get()
                     .uri(path)
-                    .headers(h -> h.setBasicAuth(properties.stripeApiKey(), ""))
+                    .headers(this::authAndVersion)
                     .retrieve()
                     .body(JsonNode.class);
             String status = text(node, "status");
             String paymentStatus = text(node, "payment_status");
             if ("complete".equals(status) || "paid".equals(paymentStatus) || "active".equals(status)) {
-                return new ReconciledPaymentState(ReconciledPaymentState.Status.PAID, Instant.now());
+                return new ReconciledPaymentState(ReconciledPaymentState.Status.PAID, Instant.now(),
+                        subscriptionPeriod(node, "current_period_start"),
+                        subscriptionPeriod(node, "current_period_end"));
             }
             if ("canceled".equals(status) || "expired".equals(status)) {
                 return new ReconciledPaymentState(ReconciledPaymentState.Status.CANCELED, Instant.now());
@@ -180,6 +204,64 @@ public class StripePaymentGateway implements PaymentGateway {
             log.warn("Stripe reconciliation lookup failed for reference (correlation_id present in MDC): {}", e.getMessage());
             return new ReconciledPaymentState(ReconciledPaymentState.Status.UNKNOWN, Instant.now());
         }
+    }
+
+    private void authAndVersion(org.springframework.http.HttpHeaders headers) {
+        headers.setBasicAuth(properties.stripeApiKey(), "");
+        headers.set("Stripe-Version", STRIPE_API_VERSION);
+    }
+
+    /**
+     * Identificador da subscrição a partir de um objeto {@code Invoice}, nas
+     * <b>duas</b> formas (ADR-0014).
+     *
+     * <p>Em {@code 2025-03-31.basil} a Stripe <b>removeu</b> o campo
+     * {@code subscription} do {@code Invoice} e passou a expô-lo em
+     * {@code parent.subscription_details.subscription}. Ler só a forma antiga
+     * fazia com que <b>todas as renovações</b> ficassem sem correlação e
+     * fossem descartadas — o prestador continuava a ser cobrado e perdia
+     * visibilidade.
+     *
+     * <p>Lê-se a forma nova primeiro e recorre-se à antiga: o adaptador fica
+     * correto quer aponte a uma conta fixada antes ou depois de Basil, o que
+     * importa porque desenvolvimento, CI e produção não são criados no mesmo
+     * dia.
+     */
+    private static Optional<String> invoiceSubscriptionId(JsonNode invoice) {
+        JsonNode parent = invoice.path("parent");
+        if ("subscription_details".equals(text(parent, "type")) || !parent.path("subscription_details").isMissingNode()) {
+            String fromParent = text(parent.path("subscription_details"), "subscription");
+            if (fromParent != null && !fromParent.isBlank()) {
+                return Optional.of(fromParent);
+            }
+        }
+        String legacy = text(invoice, "subscription");
+        return legacy == null || legacy.isBlank() ? Optional.empty() : Optional.of(legacy);
+    }
+
+    /**
+     * Período corrente de um objeto {@code Subscription}, nas duas formas
+     * (ADR-0014, mesma regra de {@link #invoiceSubscriptionId}).
+     *
+     * <p>A mesma versão {@code 2025-03-31.basil} que moveu
+     * {@code invoice.subscription} <b>removeu também</b>
+     * {@code current_period_start}/{@code current_period_end} do nível da
+     * subscrição, passando-os para o nível do item
+     * ({@code items.data[].current_period_*}). Uma subscrição tem um item por
+     * preço; com um único plano por subscrição, o primeiro item é o período da
+     * subscrição.
+     *
+     * <p>Vazio se o objeto consultado não for uma subscrição (ex.: uma
+     * <i>Checkout Session</i>) — quem chama não deve inventar um período.
+     */
+    private static Optional<Instant> subscriptionPeriod(JsonNode node, String field) {
+        JsonNode firstItem = node.path("items").path("data").path(0);
+        JsonNode atItemLevel = firstItem.path(field);
+        if (atItemLevel.isIntegralNumber()) {
+            return Optional.of(Instant.ofEpochSecond(atItemLevel.asLong()));
+        }
+        JsonNode legacy = node.path(field);
+        return legacy.isIntegralNumber() ? Optional.of(Instant.ofEpochSecond(legacy.asLong())) : Optional.empty();
     }
 
     private static Optional<UUID> parseUuid(String raw) {

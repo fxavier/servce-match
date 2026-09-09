@@ -10,6 +10,7 @@ import pt.servimatch.modules.billing.SubscriptionStatus;
 import pt.servimatch.modules.payments.GatewayCode;
 import pt.servimatch.modules.payments.PaymentGateway;
 import pt.servimatch.modules.payments.ReconciledPaymentState;
+import pt.servimatch.modules.payments.ReconciliationReference;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -62,9 +63,20 @@ public class ReconciliationJob {
         reconcileAgainstGateway();
     }
 
+    /**
+     * Idade máxima de um evento ainda retentável — ver
+     * {@code findStaleUnprocessed}. A causa normal de um evento por
+     * correlacionar é ordem de chegada, que se resolve em segundos ou
+     * minutos; um dia é folga larga. Manter uma janela de semanas fazia a
+     * reconciliação reprocessar indefinidamente eventos que nunca hão de
+     * correlacionar (ex.: subscrição criada fora deste sistema).
+     */
+    private static final Duration RETRY_WINDOW = Duration.ofDays(1);
+
     private void retryStuckEvents() {
+        Instant now = Instant.now();
         List<JdbcPaymentGatewayEventRepository.StoredEvent> stuck =
-                eventRepository.findStaleUnprocessed(Instant.now().minus(Duration.ofMinutes(2)));
+                eventRepository.findStaleUnprocessed(now.minus(Duration.ofMinutes(2)), now.minus(RETRY_WINDOW));
         for (JdbcPaymentGatewayEventRepository.StoredEvent event : stuck) {
             log.info("Reconciliation: retrying stuck payment gateway event (id={}, gateway={})", event.id(), event.gateway());
             webhookIngestService.reprocess(event);
@@ -80,7 +92,13 @@ public class ReconciliationJob {
     }
 
     private void reconcileOne(Subscription subscription) {
-        Optional<String> reference = paymentRepository.latestGatewayPaymentId(subscription.id());
+        // Passa-se o que se sabe; é o adaptador que escolhe o que consultar.
+        // Passar aqui só o último gatewayPaymentId era o defeito: após o
+        // primeiro ciclo esse id é o da Checkout Session, um objeto histórico
+        // que lê "paid" para sempre (ver ReconciliationReference).
+        ReconciliationReference reference = ReconciliationReference.of(
+                subscription.gatewaySubscriptionId(),
+                paymentRepository.latestGatewayPaymentId(subscription.id()).orElse(null));
         if (reference.isEmpty()) {
             return;
         }
@@ -88,17 +106,28 @@ public class ReconciliationJob {
         if (gateway.isEmpty()) {
             return;
         }
-        ReconciledPaymentState state = gateway.get().reconcile(reference.get());
+        ReconciledPaymentState state = gateway.get().reconcile(reference);
         Instant now = Instant.now();
         switch (state.status()) {
             case PAID -> {
                 if (subscription.status() != SubscriptionStatus.ACTIVE) {
-                    log.warn("Reconciliation correcting divergence: gateway reports PAID, local status={}, subscriptionId={}",
-                            subscription.status(), subscription.id());
-                    subscriptionLifecycle.activate(subscription.id(),
-                            subscription.currentPeriodStart() == null ? now : subscription.currentPeriodStart(),
-                            subscription.currentPeriodEnd() == null ? now.plus(Duration.ofDays(30)) : subscription.currentPeriodEnd(),
-                            now);
+                    // Só se corrige com o período REAL do gateway. Reativar
+                    // reutilizando o período local repunha ACTIVE com um período
+                    // já expirado: sem visibilidade (SubscriptionVisibilitySql
+                    // exige período válido) e fora do alcance do PastDueSweepJob,
+                    // que seleciona por PAST_DUE. Seria um limbo pior do que a
+                    // divergência que se queria corrigir.
+                    if (state.hasPeriod()) {
+                        log.warn("Reconciliation correcting divergence: gateway reports PAID, local status={}, subscriptionId={}",
+                                subscription.status(), subscription.id());
+                        subscriptionLifecycle.activate(subscription.id(),
+                                state.currentPeriodStart().orElseThrow(),
+                                state.currentPeriodEnd().orElseThrow(),
+                                now);
+                    } else {
+                        log.warn("Reconciliation found divergence but gateway reported no current period; leaving status={} untouched for subscriptionId={}",
+                                subscription.status(), subscription.id());
+                    }
                 }
             }
             case FAILED -> {

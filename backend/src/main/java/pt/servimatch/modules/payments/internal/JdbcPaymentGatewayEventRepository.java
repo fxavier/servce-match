@@ -123,11 +123,18 @@ public class JdbcPaymentGatewayEventRepository {
 
     /**
      * Eventos verificados mas ainda não concluídos (falha transitória de
-     * processamento ou reinício a meio) — candidatos a retentativa pelo
-     * job de reconciliação. {@code olderThan} evita correr atrás de um
-     * evento que ainda está a ser processado na mesma transação síncrona.
+     * processamento, reinício a meio, ou ainda sem correlação possível) —
+     * candidatos a retentativa pelo job de reconciliação. {@code olderThan}
+     * evita correr atrás de um evento que ainda está a ser processado na
+     * mesma transação síncrona.
+     *
+     * <p>{@code newerThan} limita a janela: um evento que nunca chegará a
+     * correlacionar-se (ex.: subscrição criada fora deste sistema) deixaria,
+     * sem este limite, a reconciliação a reprocessá-lo indefinidamente, e o
+     * custo cresceria com a idade da instalação. Fora da janela, fica onde
+     * está para auditoria — nunca é apagado.
      */
-    public java.util.List<StoredEvent> findStaleUnprocessed(Instant olderThan) {
+    public java.util.List<StoredEvent> findStaleUnprocessed(Instant olderThan, Instant newerThan) {
         return jdbcClient.sql("""
                         SELECT id, gateway, raw_event_id, event_type, payload::text AS payload_text,
                                signature_verified, processing_status, received_at
@@ -135,8 +142,10 @@ public class JdbcPaymentGatewayEventRepository {
                         WHERE signature_verified = true
                           AND processing_status IN ('RECEIVED', 'FAILED')
                           AND received_at < :olderThan
+                          AND received_at > :newerThan
                         """)
                 .param("olderThan", Timestamp.from(olderThan))
+                .param("newerThan", Timestamp.from(newerThan))
                 .query(JdbcPaymentGatewayEventRepository::mapRow)
                 .list();
     }
