@@ -17,6 +17,9 @@ Registo de decisões arquiteturais no formato [MADR](https://adr.github.io/madr/
 | [ADR-0011](0011-elegibilidade-do-prestador-resolvida-na-leitura.md) | Elegibilidade do prestador resolvida na leitura, sem projeção desnormalizada | Aceite |
 | [ADR-0012](0012-autenticacao-first-party-sobre-keycloak.md) | Autenticação por credenciais *first-party* sobre o Keycloak | Aceite |
 | [ADR-0013](0013-seed-de-demonstracao-dev-only.md) | Dados de demonstração como *seed* dev-only, fora das migrações versionadas | Aceite |
+| [ADR-0014](0014-versao-da-api-stripe-fixada-no-codigo.md) | Versão da API Stripe fixada no código, com leitura tolerante à forma do payload | Aceite |
+| [ADR-0015](0015-autosservico-de-subscricao-e-nao-renovacao.md) | Autosserviço de subscrição delegado ao gateway, e não-renovação como facto, não como estado | Aceite |
+| [ADR-0016](0016-testes-de-integracao-de-gateway-com-payloads-capturados.md) | Testes de gateway com payloads capturados, e verificação periódica contra o fornecedor real | Aceite |
 
 ## Estados possíveis
 
