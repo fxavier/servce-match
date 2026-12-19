@@ -574,8 +574,8 @@ paths:
           schema: { type: number, format: double }
         - name: regionCode
           in: query
-          description: Código de região administrativa (alternativa a lat/lon).
-          schema: { type: string }
+          description: Distrito (P-code admin2 OCHA COD-AB, ADR-0017 D2); alternativa a lat/lon.
+          schema: { type: string, pattern: '^MOZ\.[0-9]{3}\.[0-9]{3}$', example: "MOZ.011.001" }
         - name: q
           in: query
           description: Texto livre (full-text search).
@@ -1659,10 +1659,17 @@ components:
       description: Substituição total dos campos editáveis (ADR-0019 D9). Moeda fixa MZN; preço ≥ 1000 centavos (10 MT, mínimo do iMaliWay). Alterar o preço só afeta subscrições novas (D8); limites, boost e selo afetam todos os subscritores de imediato.
       properties:
         name: { type: string, minLength: 1, maxLength: 120 }
-        price: { $ref: '#/components/schemas/Money' }
+        price:
+          description: Moeda fixa MZN; mínimo 1000 centavos (10 MT).
+          allOf:
+            - $ref: '#/components/schemas/Money'
+            - type: object
+              properties:
+                amountCents: { minimum: 1000 }
+                currency: { const: "MZN" }
         maxCategories: { type: [integer, "null"], minimum: 1, description: "null = ilimitado" }
         maxAreas: { type: [integer, "null"], minimum: 1, description: "null = ilimitado" }
-        rankingBoost: { type: integer, minimum: 0, maximum: 100, description: Limite de entrada apenas (0 a 100; ADR-0019 D26). }
+        rankingBoost: { type: integer, minimum: 0, maximum: 100, description: Limite de entrada apenas (0 a 100; ADR-0019 D9). }
         hasBadge: { type: boolean }
         active: { type: boolean }
       required: [name, price, maxCategories, maxAreas, rankingBoost, hasBadge, active]
