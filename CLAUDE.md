@@ -240,3 +240,17 @@ Regras de coordenação:
 3. Cada agente deixa o ramo verde: compila, lint limpo, testes a passar.
 4. Isolamento recomendado: um *git worktree* por agente quando corram em
    simultâneo sobre a mesma máquina.
+
+## Agent skills
+
+### Issue tracker
+
+Issues em GitHub Issues (`fxavier/servce-match`, via `gh`); PRs externos não entram na triagem. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Vocabulário canónico: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Contexto único: `CONTEXT.md` e `docs/adr/` na raiz. See `docs/agents/domain.md`.
