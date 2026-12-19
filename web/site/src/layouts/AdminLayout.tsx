@@ -4,7 +4,10 @@ import { SiteFooter } from '../components/layout/SiteFooter';
 import { SiteHeader } from '../components/layout/SiteHeader';
 import { cn } from '../lib/cn';
 
-const ADMIN_NAV = [{ to: '/admin', label: 'Aprovação de prestadores' }];
+const ADMIN_NAV = [
+  { to: '/admin', label: 'Aprovação de prestadores' },
+  { to: '/admin/planos', label: 'Planos de subscrição' },
+];
 
 /**
  * Shell da área `/admin` — mesmo header/footer públicos + sub-nav própria,
