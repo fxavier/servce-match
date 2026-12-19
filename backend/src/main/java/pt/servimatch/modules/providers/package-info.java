@@ -42,6 +42,12 @@
  *       ({@code UploadsApi#resolve}) no perfil — nunca lendo
  *       {@code upload_asset} diretamente (ADR-0010). {@code uploads} não
  *       depende de {@code providers} (só de {@code users}), sem ciclo.</li>
+ *   <li>{@code geo} — <b>nova nesta revisão</b> (run mozambique-market,
+ *       ADR-0017 D2). Catálogo de distritos ({@code geo.AdminDivisions},
+ *       plano 005a) para validar {@code regionCodes} em
+ *       {@code PUT /v1/providers/me} e resolver {@code ProviderZone.label},
+ *       substituindo {@code internal.RegionCatalog}. {@code geo} é folha —
+ *       sem ciclo.</li>
  * </ul>
  *
  * <p><b>Nunca {@code providers → reviews}.</b> {@code reviews} já depende de
@@ -78,6 +84,6 @@
  */
 @org.springframework.modulith.ApplicationModule(
         displayName = "Providers",
-        allowedDependencies = {"modules.users", "modules.billing", "modules.categories", "modules.uploads"}
+        allowedDependencies = {"modules.users", "modules.billing", "modules.categories", "modules.uploads", "modules.geo"}
 )
 package pt.servimatch.modules.providers;

@@ -65,7 +65,8 @@ public class SecurityConfig {
     /**
      * Endpoints públicos, alinhados com {@code security: []} no contrato
      * (v1.0.0): estado de versão da app, catálogo de categorias, pesquisa de
-     * prestadores, listagem de planos, perfil público do prestador e as
+     * prestadores, listagem de planos, divisões administrativas
+     * ({@code /v1/regions}), perfil público do prestador e as
      * suas avaliações (páginas indexáveis {@code /prestadores/{id}}).
      *
      * <p><b>Padrões de um único segmento</b> ({@code /v1/providers/*}) casam
@@ -80,6 +81,7 @@ public class SecurityConfig {
     private static final String[] PUBLIC_GET_ENDPOINTS = {
             "/v1/app/version-status",
             "/v1/categories",
+            "/v1/regions",
             "/v1/search/providers",
             "/v1/subscription-plans",
             "/v1/providers/*",
