@@ -26,9 +26,8 @@ class ServiMatchApp extends ConsumerWidget {
       supportedLocales: AppLocalizations.supportedLocales,
       locale: const Locale('pt'),
       routerConfig: router,
-      builder:
-          (context, child) =>
-              VersionGate(child: child ?? const SizedBox.shrink()),
+      builder: (context, child) =>
+          VersionGate(child: child ?? const SizedBox.shrink()),
     );
   }
 }

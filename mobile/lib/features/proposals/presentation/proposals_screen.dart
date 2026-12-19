@@ -27,7 +27,9 @@ class ProposalsScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(requestDetail.valueOrNull?.title ?? l10n.proposalsTitle),
+        title: Text(
+          requestDetail.valueOrNull?.title ?? l10n.proposalsTitle,
+        ),
       ),
       body: Column(
         children: [
@@ -43,42 +45,40 @@ class ProposalsScreen extends ConsumerWidget {
                 value: proposals,
                 onRetry: () => ref.invalidate(proposalsProvider(requestId)),
                 isEmpty: (page) => page.items.isEmpty,
-                emptyBuilder:
-                    (context) => ListView(
-                      // ListView para o RefreshIndicator funcionar mesmo vazio.
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.only(top: 96),
-                          child: Center(
-                            child: Column(
-                              children: [
-                                const Icon(Icons.inbox_outlined, size: 48),
-                                const SizedBox(height: 12),
-                                Text(l10n.proposalsEmptyMessage),
-                              ],
-                            ),
-                          ),
+                emptyBuilder: (context) => ListView(
+                  // ListView para o RefreshIndicator funcionar mesmo vazio.
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 96),
+                      child: Center(
+                        child: Column(
+                          children: [
+                            const Icon(Icons.inbox_outlined, size: 48),
+                            const SizedBox(height: 12),
+                            Text(l10n.proposalsEmptyMessage),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
-                dataBuilder:
-                    (context, page) => ListView.separated(
-                      padding: const EdgeInsets.all(16),
-                      itemCount: page.items.length + 1,
-                      separatorBuilder: (_, _) => const SizedBox(height: 8),
-                      itemBuilder: (context, index) {
-                        if (index == 0) {
-                          return Padding(
-                            padding: const EdgeInsets.only(bottom: 8),
-                            child: Text(
-                              l10n.proposalsCountLabel(page.items.length),
-                              style: Theme.of(context).textTheme.titleMedium,
-                            ),
-                          );
-                        }
-                        return _ProposalCard(proposal: page.items[index - 1]);
-                      },
-                    ),
+                  ],
+                ),
+                dataBuilder: (context, page) => ListView.separated(
+                  padding: const EdgeInsets.all(16),
+                  itemCount: page.items.length + 1,
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
+                  itemBuilder: (context, index) {
+                    if (index == 0) {
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Text(
+                          l10n.proposalsCountLabel(page.items.length),
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                      );
+                    }
+                    return _ProposalCard(proposal: page.items[index - 1]);
+                  },
+                ),
               ),
             ),
           ),
@@ -96,10 +96,7 @@ class _ProposalCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final price = formatMoney(
-      proposal.price.amountCents,
-      proposal.price.currency,
-    );
+    final price = formatMoney(proposal.price.amountCents, proposal.price.currency);
     final providerName =
         proposal.providerSummary?.displayName ?? l10n.commonUnknown;
 
@@ -109,7 +106,10 @@ class _ProposalCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(providerName, style: Theme.of(context).textTheme.titleMedium),
+            Text(
+              providerName,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
             const SizedBox(height: 4),
             Text('${l10n.proposalPriceLabel}: $price'),
             if (proposal.leadTimeDays != null) ...[

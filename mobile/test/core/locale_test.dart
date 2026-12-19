@@ -17,7 +17,7 @@ void main() {
 
   test('formatDateTime: converte UTC para a hora de Maputo (UTC+2)', () {
     final text = formatDateTime(DateTime.utc(2026, 12, 19, 22, 30));
-    expect(text, contains('19/12/2026'.replaceFirst('19', '20')));
+    expect(text, contains('20/12/2026'));
     expect(text, contains('00:30'));
   });
 }

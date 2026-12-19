@@ -55,26 +55,30 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
   void _submit() {
     final l10n = AppLocalizations.of(context);
     if (_categoryId == null || !_formKey.currentState!.validate()) return;
+    final province = _province;
+    final district = _district;
+    if (province == null || district == null) return;
 
     final input = CreateServiceRequest(
       categoryId: _categoryId!,
       title: _titleController.text.trim(),
-      description:
-          _descriptionController.text.trim().isEmpty
-              ? null
-              : _descriptionController.text.trim(),
+      description: _descriptionController.text.trim().isEmpty
+          ? null
+          : _descriptionController.text.trim(),
       address: Address(
         line1: _optional(_line1Controller),
         line2: _optional(_line2Controller),
         city: _cityController.text.trim(),
-        regionCode: _district!.code,
-        provinceCode: _province!.code,
+        regionCode: district.code,
+        provinceCode: province.code,
         country: 'MZ',
       ),
       urgency: _urgency,
     );
 
-    unawaited(ref.read(createRequestControllerProvider.notifier).submit(input));
+    unawaited(
+      ref.read(createRequestControllerProvider.notifier).submit(input),
+    );
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(l10n.requestFormSubmitting)));
@@ -97,10 +101,9 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
           context.pushReplacement('/requests/${created.id}/proposals');
         },
         error: (error, stackTrace) {
-          final message =
-              error is ServerProblemException
-                  ? (error.problem.detail ?? error.problem.title)
-                  : l10n.commonGenericErrorMessage;
+          final message = error is ServerProblemException
+              ? (error.problem.detail ?? error.problem.title)
+              : l10n.commonGenericErrorMessage;
           ScaffoldMessenger.of(context)
             ..hideCurrentSnackBar()
             ..showSnackBar(SnackBar(content: Text(message)));
@@ -119,202 +122,180 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
             child: AsyncValueView<List<Category>>(
               value: categories,
               onRetry: () => ref.invalidate(categoriesProvider),
-              dataBuilder:
-                  (context, items) => SingleChildScrollView(
-                    padding: const EdgeInsets.all(16),
-                    child: Form(
-                      key: _formKey,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          DropdownButtonFormField<String>(
-                            key: const Key('categoryField'),
-                            value: _categoryId,
-                            decoration: InputDecoration(
-                              labelText: l10n.requestFormCategoryLabel,
+              dataBuilder: (context, items) => SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      DropdownButtonFormField<String>(
+                        key: const Key('categoryField'),
+                        value: _categoryId,
+                        decoration: InputDecoration(
+                          labelText: l10n.requestFormCategoryLabel,
+                        ),
+                        items: [
+                          for (final category in items)
+                            DropdownMenuItem(
+                              value: category.id,
+                              child: Text(category.name),
                             ),
-                            items: [
-                              for (final category in items)
-                                DropdownMenuItem(
-                                  value: category.id,
-                                  child: Text(category.name),
-                                ),
-                            ],
-                            onChanged:
-                                (value) => setState(() => _categoryId = value),
-                            validator:
-                                (value) =>
-                                    value == null
-                                        ? l10n.requestFormValidationRequired
-                                        : null,
-                          ),
-                          const SizedBox(height: 12),
-                          TextFormField(
-                            key: const Key('titleField'),
-                            controller: _titleController,
-                            decoration: InputDecoration(
-                              labelText: l10n.requestFormTitleLabel,
-                            ),
-                            validator: (value) {
-                              final length = value?.trim().length ?? 0;
-                              if (length < 3 || length > 140) {
-                                return l10n.requestFormValidationTitleLength;
-                              }
-                              return null;
-                            },
-                          ),
-                          const SizedBox(height: 12),
-                          TextFormField(
-                            key: const Key('descriptionField'),
-                            controller: _descriptionController,
-                            decoration: InputDecoration(
-                              labelText: l10n.requestFormDescriptionLabel,
-                            ),
-                            maxLines: 3,
-                          ),
-                          const SizedBox(height: 12),
-                          TextFormField(
-                            key: const Key('cityField'),
-                            controller: _cityController,
-                            decoration: InputDecoration(
-                              labelText: l10n.requestFormCityLabel,
-                            ),
-                            validator:
-                                (value) =>
-                                    (value == null || value.trim().isEmpty)
-                                        ? l10n.requestFormValidationRequired
-                                        : null,
-                          ),
-                          const SizedBox(height: 12),
-                          AsyncValueView<List<Province>>(
-                            value: regions,
-                            onRetry: () => ref.invalidate(regionsProvider),
-                            dataBuilder:
-                                (context, provinces) => Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    DropdownButtonFormField<Province>(
-                                      key: const Key('provinceField'),
-                                      value: _province,
-                                      decoration: InputDecoration(
-                                        labelText:
-                                            l10n.requestFormProvinceLabel,
-                                      ),
-                                      items: [
-                                        for (final province in provinces)
-                                          DropdownMenuItem(
-                                            value: province,
-                                            child: Text(province.name),
-                                          ),
-                                      ],
-                                      onChanged:
-                                          (value) => setState(() {
-                                            _province = value;
-                                            _district = null;
-                                          }),
-                                      validator:
-                                          (value) =>
-                                              value == null
-                                                  ? l10n
-                                                      .requestFormValidationRequired
-                                                  : null,
-                                    ),
-                                    const SizedBox(height: 12),
-                                    DropdownButtonFormField<District>(
-                                      key: const Key('districtField'),
-                                      value: _district,
-                                      decoration: InputDecoration(
-                                        labelText:
-                                            l10n.requestFormDistrictLabel,
-                                      ),
-                                      items: [
-                                        for (final district
-                                            in _province?.districts ??
-                                                const <District>[])
-                                          DropdownMenuItem(
-                                            value: district,
-                                            child: Text(district.name),
-                                          ),
-                                      ],
-                                      onChanged:
-                                          (value) =>
-                                              setState(() => _district = value),
-                                      validator:
-                                          (value) =>
-                                              value == null
-                                                  ? l10n
-                                                      .requestFormValidationRequired
-                                                  : null,
-                                    ),
-                                  ],
-                                ),
-                          ),
-                          const SizedBox(height: 12),
-                          TextFormField(
-                            key: const Key('line1Field'),
-                            controller: _line1Controller,
-                            decoration: InputDecoration(
-                              labelText: l10n.requestFormLine1Label,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          TextFormField(
-                            key: const Key('line2Field'),
-                            controller: _line2Controller,
-                            decoration: InputDecoration(
-                              labelText: l10n.requestFormLine2Label,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          DropdownButtonFormField<UrgencyLevel>(
-                            key: const Key('urgencyField'),
-                            value: _urgency,
-                            decoration: InputDecoration(
-                              labelText: l10n.requestFormUrgencyLabel,
-                            ),
-                            items: [
-                              DropdownMenuItem(
-                                value: UrgencyLevel.low,
-                                child: Text(l10n.urgencyLow),
+                        ],
+                        onChanged: (value) =>
+                            setState(() => _categoryId = value),
+                        validator: (value) =>
+                            value == null ? l10n.requestFormValidationRequired : null,
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        key: const Key('titleField'),
+                        controller: _titleController,
+                        decoration: InputDecoration(
+                          labelText: l10n.requestFormTitleLabel,
+                        ),
+                        validator: (value) {
+                          final length = value?.trim().length ?? 0;
+                          if (length < 3 || length > 140) {
+                            return l10n.requestFormValidationTitleLength;
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        key: const Key('descriptionField'),
+                        controller: _descriptionController,
+                        decoration: InputDecoration(
+                          labelText: l10n.requestFormDescriptionLabel,
+                        ),
+                        maxLines: 3,
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        key: const Key('cityField'),
+                        controller: _cityController,
+                        decoration: InputDecoration(
+                          labelText: l10n.requestFormCityLabel,
+                        ),
+                        validator: (value) => (value == null || value.trim().isEmpty)
+                            ? l10n.requestFormValidationRequired
+                            : null,
+                      ),
+                      const SizedBox(height: 12),
+                      AsyncValueView<List<Province>>(
+                        value: regions,
+                        onRetry: () => ref.invalidate(regionsProvider),
+                        dataBuilder: (context, provinces) => Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            DropdownButtonFormField<Province>(
+                              key: const Key('provinceField'),
+                              value: _province,
+                              decoration: InputDecoration(
+                                labelText: l10n.requestFormProvinceLabel,
                               ),
-                              DropdownMenuItem(
-                                value: UrgencyLevel.normal,
-                                child: Text(l10n.urgencyNormal),
+                              items: [
+                                for (final province in provinces)
+                                  DropdownMenuItem(
+                                    value: province,
+                                    child: Text(province.name),
+                                  ),
+                              ],
+                              onChanged: (value) => setState(() {
+                                _province = value;
+                                _district = null;
+                              }),
+                              validator: (value) => value == null
+                                  ? l10n.requestFormValidationRequired
+                                  : null,
+                            ),
+                            const SizedBox(height: 12),
+                            DropdownButtonFormField<District>(
+                              key: const Key('districtField'),
+                              value: _district,
+                              decoration: InputDecoration(
+                                labelText: l10n.requestFormDistrictLabel,
                               ),
-                              DropdownMenuItem(
-                                value: UrgencyLevel.high,
-                                child: Text(l10n.urgencyHigh),
-                              ),
-                              DropdownMenuItem(
-                                value: UrgencyLevel.urgent,
-                                child: Text(l10n.urgencyUrgent),
-                              ),
-                            ],
-                            onChanged:
-                                (value) => setState(
-                                  () => _urgency = value ?? UrgencyLevel.normal,
-                                ),
+                              items: [
+                                for (final district
+                                    in _province?.districts ??
+                                        const <District>[])
+                                  DropdownMenuItem(
+                                    value: district,
+                                    child: Text(district.name),
+                                  ),
+                              ],
+                              onChanged: (value) =>
+                                  setState(() => _district = value),
+                              validator: (value) => value == null
+                                  ? l10n.requestFormValidationRequired
+                                  : null,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        key: const Key('line1Field'),
+                        controller: _line1Controller,
+                        decoration: InputDecoration(
+                          labelText: l10n.requestFormLine1Label,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        key: const Key('line2Field'),
+                        controller: _line2Controller,
+                        decoration: InputDecoration(
+                          labelText: l10n.requestFormLine2Label,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<UrgencyLevel>(
+                        key: const Key('urgencyField'),
+                        value: _urgency,
+                        decoration: InputDecoration(
+                          labelText: l10n.requestFormUrgencyLabel,
+                        ),
+                        items: [
+                          DropdownMenuItem(
+                            value: UrgencyLevel.low,
+                            child: Text(l10n.urgencyLow),
                           ),
-                          const SizedBox(height: 24),
-                          FilledButton(
-                            key: const Key('submitRequestButton'),
-                            onPressed: isSubmitting ? null : _submit,
-                            child:
-                                isSubmitting
-                                    ? const SizedBox(
-                                      width: 20,
-                                      height: 20,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                      ),
-                                    )
-                                    : Text(l10n.requestFormSubmit),
+                          DropdownMenuItem(
+                            value: UrgencyLevel.normal,
+                            child: Text(l10n.urgencyNormal),
+                          ),
+                          DropdownMenuItem(
+                            value: UrgencyLevel.high,
+                            child: Text(l10n.urgencyHigh),
+                          ),
+                          DropdownMenuItem(
+                            value: UrgencyLevel.urgent,
+                            child: Text(l10n.urgencyUrgent),
                           ),
                         ],
+                        onChanged: (value) => setState(
+                          () => _urgency = value ?? UrgencyLevel.normal,
+                        ),
                       ),
-                    ),
+                      const SizedBox(height: 24),
+                      FilledButton(
+                        key: const Key('submitRequestButton'),
+                        onPressed: isSubmitting ? null : _submit,
+                        child: isSubmitting
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : Text(l10n.requestFormSubmit),
+                      ),
+                    ],
                   ),
+                ),
+              ),
             ),
           ),
         ],

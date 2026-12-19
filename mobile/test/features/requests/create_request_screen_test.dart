@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/core/network/dio_provider.dart';
@@ -51,7 +53,10 @@ void main() {
     when(() => api.publishRequest(any())).thenAnswer((_) async => _created);
   });
 
-  Future<void> pump(WidgetTester tester) async {
+  Future<void> pump(
+    WidgetTester tester, {
+    Future<List<Province>> Function()? regions,
+  }) async {
     await pumpApp(
       tester,
       const CreateRequestScreen(),
@@ -67,23 +72,32 @@ void main() {
             ),
           ],
         ),
-        regionsProvider.overrideWith((ref) async => _provinces),
+        regionsProvider.overrideWith(
+          (ref) => regions == null ? Future.value(_provinces) : regions(),
+        ),
       ],
     );
-    await tester.pumpAndSettle();
+    if (regions == null) {
+      await tester.pumpAndSettle();
+    } else {
+      await tester.pump();
+      await tester.pump();
+    }
   }
 
   Future<void> pick(WidgetTester tester, String key, String label) async {
     await tester.ensureVisible(find.byKey(Key(key)));
     await tester.tap(find.byKey(Key(key)));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
     await tester.tap(find.text(label).last);
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
   }
 
   Future<void> fillCommon(WidgetTester tester) async {
     await pick(tester, 'categoryField', 'Canalização');
     await tester.enterText(find.byKey(const Key('titleField')), 'Fuga de água');
+    await tester.enterText(find.byKey(const Key('line1Field')), 'Av. 24 de Julho');
+    await tester.enterText(find.byKey(const Key('line2Field')), 'Perto da escola');
     await tester.enterText(find.byKey(const Key('cityField')), 'Maputo');
   }
 
@@ -113,7 +127,13 @@ void main() {
 
     await submit(tester);
 
-    expect(find.text('Campo obrigatório.'), findsWidgets);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('districtField')),
+        matching: find.text('Campo obrigatório.'),
+      ),
+      findsOneWidget,
+    );
     verifyNever(
       () => api.createRequest(
         any(),
@@ -143,5 +163,89 @@ void main() {
     expect(input.address.regionCode, 'MOZ.007.001');
     expect(input.address.provinceCode, 'MZ-G');
     expect(input.address.country, 'MZ');
+    expect(input.address.line1, 'Av. 24 de Julho');
+    expect(input.address.line2, 'Perto da escola');
+  });
+
+  testWidgets('mudar de província limpa o distrito escolhido', (tester) async {
+    await pump(tester);
+    await fillCommon(tester);
+    await pick(tester, 'provinceField', 'Cidade de Maputo');
+    await pick(tester, 'districtField', 'KaMpfumo');
+    await pick(tester, 'provinceField', 'Gaza');
+
+    await submit(tester);
+
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('districtField')),
+        matching: find.text('KaMpfumo'),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('districtField')),
+        matching: find.text('Campo obrigatório.'),
+      ),
+      findsOneWidget,
+    );
+    verifyNever(
+      () => api.createRequest(
+        any(),
+        idempotencyKey: any(named: 'idempotencyKey'),
+      ),
+    );
+  });
+
+  testWidgets('regiões a carregar: submeter não rebenta nem envia', (
+    tester,
+  ) async {
+    final never = Completer<List<Province>>();
+    await pump(tester, regions: () => never.future);
+    await fillCommon(tester);
+
+    await submit(tester);
+
+    expect(tester.takeException(), isNull);
+    verifyNever(
+      () => api.createRequest(
+        any(),
+        idempotencyKey: any(named: 'idempotencyKey'),
+      ),
+    );
+  });
+
+  testWidgets('regiões com erro: submeter não rebenta e retry recarrega', (
+    tester,
+  ) async {
+    var calls = 0;
+    await pump(
+      tester,
+      regions: () async {
+        calls++;
+        if (calls == 1) throw Exception('offline');
+        return _provinces;
+      },
+    );
+    await fillCommon(tester);
+
+    await submit(tester);
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    verifyNever(
+      () => api.createRequest(
+        any(),
+        idempotencyKey: any(named: 'idempotencyKey'),
+      ),
+    );
+
+    await tester.ensureVisible(find.text('Tentar novamente'));
+    await tester.tap(find.text('Tentar novamente'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('provinceField')), findsOneWidget);
+    expect(calls, 2);
   });
 }

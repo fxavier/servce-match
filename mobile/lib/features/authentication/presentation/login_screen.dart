@@ -75,17 +75,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 FilledButton(
                   key: const Key('loginButton'),
                   onPressed: _isLoggingIn ? null : _login,
-                  child:
-                      _isLoggingIn
-                          ? SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Theme.of(context).colorScheme.onPrimary,
-                            ),
-                          )
-                          : Text(l10n.authLoginButton),
+                  child: _isLoggingIn
+                      ? SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Theme.of(context).colorScheme.onPrimary,
+                          ),
+                        )
+                      : Text(l10n.authLoginButton),
                 ),
               ],
             ),

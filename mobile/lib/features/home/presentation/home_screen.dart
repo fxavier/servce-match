@@ -31,7 +31,8 @@ class HomeScreen extends ConsumerWidget {
             key: const Key('logoutButton'),
             icon: const Icon(Icons.logout),
             tooltip: l10n.authLogout,
-            onPressed: () => ref.read(authControllerProvider.notifier).logout(),
+            onPressed: () =>
+                ref.read(authControllerProvider.notifier).logout(),
           ),
         ],
       ),

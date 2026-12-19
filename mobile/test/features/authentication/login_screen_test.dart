@@ -33,9 +33,8 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('login com sucesso chama o repositório (caminho principal)', (
-    tester,
-  ) async {
+  testWidgets('login com sucesso chama o repositório (caminho principal)',
+      (tester) async {
     when(() => repository.login()).thenAnswer(
       (_) async => AuthSession(
         user: const AppUser(subject: 'sub-1', roles: {UserRole.customer}),
@@ -56,17 +55,19 @@ void main() {
     verify(() => repository.login()).called(1);
   });
 
-  testWidgets('cancelamento pelo utilizador mostra mensagem (caso de erro)', (
-    tester,
-  ) async {
-    when(() => repository.login()).thenThrow(const AuthCancelledException());
+  testWidgets(
+    'cancelamento pelo utilizador mostra mensagem (caso de erro)',
+    (tester) async {
+      when(() => repository.login())
+          .thenThrow(const AuthCancelledException());
 
-    await pumpLogin(tester);
+      await pumpLogin(tester);
 
-    await tester.tap(find.byKey(const Key('loginButton')));
-    await tester.pump();
-    await tester.pump();
+      await tester.tap(find.byKey(const Key('loginButton')));
+      await tester.pump();
+      await tester.pump();
 
-    expect(find.text('Início de sessão cancelado.'), findsOneWidget);
-  });
+      expect(find.text('Início de sessão cancelado.'), findsOneWidget);
+    },
+  );
 }

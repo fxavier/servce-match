@@ -18,7 +18,5 @@ class CreateRequestController
   }
 }
 
-final createRequestControllerProvider =
-    AutoDisposeAsyncNotifierProvider<CreateRequestController, ServiceRequest?>(
-      CreateRequestController.new,
-    );
+final createRequestControllerProvider = AutoDisposeAsyncNotifierProvider<
+    CreateRequestController, ServiceRequest?>(CreateRequestController.new);

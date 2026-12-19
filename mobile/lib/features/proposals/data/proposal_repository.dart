@@ -11,9 +11,14 @@ class ProposalRepository {
   Future<ServiceRequest> getRequest(String requestId) =>
       _ref.read(serviMatchApiProvider).getRequest(requestId);
 
-  Future<ProposalPage> listProposals(String requestId, {String? cursor}) => _ref
-      .read(serviMatchApiProvider)
-      .listRequestProposals(requestId, cursor: cursor);
+  Future<ProposalPage> listProposals(
+    String requestId, {
+    String? cursor,
+  }) =>
+      _ref.read(serviMatchApiProvider).listRequestProposals(
+            requestId,
+            cursor: cursor,
+          );
 }
 
 final proposalRepositoryProvider = Provider<ProposalRepository>(
