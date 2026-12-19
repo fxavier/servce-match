@@ -49,6 +49,7 @@ class MatchingEligibilityTest {
     private static final MatchingApi MATCHING_API = new MatchingService(new EligibilityRepository(JDBC));
 
     private static final UUID CATEGORY_ID = UUID.randomUUID();
+    private static final long PLAN_PRICE_CENTS = 50_000L; // 500 MZN
 
     // Lisboa (Rossio) como ponto de referência do pedido.
     private static final GeoPoint LISBON = new GeoPoint(38.7139, -9.1394);
@@ -78,7 +79,7 @@ class MatchingEligibilityTest {
                 .param("id", CATEGORY_ID)
                 .param("slug", "canalizacao-it-" + CATEGORY_ID)
                 .update();
-        UUID planId = TestDatabase.createPlan(JDBC, 0);
+        UUID planId = TestDatabase.createPlan(JDBC, PLAN_PRICE_CENTS);
 
         // Volume representativo (ADR/skill: "com poucas linhas o planeador
         // prefere seq scan e o teste não prova nada"): confirmado
@@ -121,8 +122,8 @@ class MatchingEligibilityTest {
         insertRadiusArea(providerPastDueGraceExpired, 5_000);
         insertRadiusArea(providerNotApproved, 5_000);
 
-        insertRegionArea(providerMatchingRegion, "PT-11-LSB");
-        insertRegionArea(providerNonMatchingRegion, "PT-13-PRT");
+        insertRegionArea(providerMatchingRegion, "MOZ.011.001");
+        insertRegionArea(providerNonMatchingRegion, "MOZ.011.002");
 
         JDBC.sql("ANALYZE provider_service_area").update();
         JDBC.sql("ANALYZE provider_profile").update();
@@ -181,14 +182,14 @@ class MatchingEligibilityTest {
 
     @Test
     void findsProviderByMatchingAdminRegionAndExcludesNonMatching() {
-        var eligible = MATCHING_API.findEligibleProviderIds(CATEGORY_ID, null, "PT-11-LSB");
+        var eligible = MATCHING_API.findEligibleProviderIds(CATEGORY_ID, null, "MOZ.011.001");
 
         assertThat(eligible).contains(providerMatchingRegion).doesNotContain(providerNonMatchingRegion);
     }
 
     @Test
     void excludesEverythingWhenRegionDoesNotMatchAnyProvider() {
-        var eligible = MATCHING_API.findEligibleProviderIds(CATEGORY_ID, null, "PT-08-FAR");
+        var eligible = MATCHING_API.findEligibleProviderIds(CATEGORY_ID, null, "MOZ.011.003");
 
         assertThat(eligible).doesNotContain(providerMatchingRegion, providerNonMatchingRegion);
     }
@@ -318,10 +319,11 @@ class MatchingEligibilityTest {
         JDBC.sql("INSERT INTO provider_category (provider_id, category_id) VALUES (:p, :c)")
                 .param("p", providerId).param("c", CATEGORY_ID).update();
         JDBC.sql(("""
-                INSERT INTO subscription (provider_id, plan_id, status, gateway, current_period_start, current_period_end)
-                VALUES (:p, :plan, :status, 'stripe', now(), %s)
+                INSERT INTO subscription (provider_id, plan_id, status, agreed_amount_cents, agreed_currency, current_period_start, current_period_end)
+                VALUES (:p, :plan, :status, :cents, 'MZN', now(), %s)
                 """).formatted(currentPeriodEndExpression))
-                .param("p", providerId).param("plan", planId).param("status", subscriptionStatus).update();
+                .param("p", providerId).param("plan", planId).param("status", subscriptionStatus)
+                .param("cents", PLAN_PRICE_CENTS).update();
         return providerId;
     }
 
@@ -378,12 +380,13 @@ class MatchingEligibilityTest {
                 """).param("categoryId", CATEGORY_ID).update();
 
         JDBC.sql("""
-                INSERT INTO subscription (provider_id, plan_id, status, gateway, current_period_start, current_period_end)
+                INSERT INTO subscription (provider_id, plan_id, status, agreed_amount_cents, agreed_currency, current_period_start, current_period_end)
                 SELECT p.id, :plan, CASE WHEN random() < 0.85 THEN 'ACTIVE' ELSE 'PENDING' END,
-                       'stripe', now(), now() + interval '30 days'
+                       :cents, 'MZN', now(), now() + interval '30 days'
                 FROM provider_profile p JOIN users u ON u.id = p.user_id
                 WHERE u.keycloak_sub LIKE 'it-bulk-' || :categoryId || '-%'
-                """).param("categoryId", CATEGORY_ID).param("plan", planId).update();
+                """).param("categoryId", CATEGORY_ID).param("plan", planId)
+                .param("cents", PLAN_PRICE_CENTS).update();
 
         JDBC.sql("""
                 INSERT INTO provider_service_area (provider_id, mode, center, radius_m)
@@ -397,7 +400,7 @@ class MatchingEligibilityTest {
         JDBC.sql("""
                 INSERT INTO provider_service_area (provider_id, mode, region_code)
                 SELECT p.id, 'ADMIN_REGION',
-                       (ARRAY['PT-11-LSB','PT-13-PRT','PT-08-FAR','PT-01-AVR'])[1 + floor(random() * 4)::int]
+                       (ARRAY['MOZ.011.001','MOZ.011.002','MOZ.011.003','MOZ.011.004'])[1 + floor(random() * 4)::int]
                 FROM provider_profile p
                 JOIN users u ON u.id = p.user_id
                 WHERE u.keycloak_sub LIKE 'it-bulk-' || :categoryId || '-%'
