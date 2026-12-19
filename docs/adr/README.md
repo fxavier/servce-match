@@ -22,6 +22,7 @@ Registo de decisões arquiteturais no formato [MADR](https://adr.github.io/madr/
 | [ADR-0016](0016-testes-de-integracao-de-gateway-com-payloads-capturados.md) | Testes de gateway com payloads capturados, e verificação periódica contra o fornecedor real | Aceite (exceção temporária para o iMaliWay até haver capturas do sandbox — ADR-0018) |
 | [ADR-0017](0017-mercado-mocambique.md) | Mercado Moçambique — moradas por distrito, MZN e `pt-MZ`, com uma quebra de contrato única | Aceite |
 | [ADR-0018](0018-pagamentos-imaliway-e-renovacao-por-push.md) | Pagamentos iMaliWay e renovação por push | Aceite |
+| [ADR-0019](0019-gestao-de-planos-pelo-administrador.md) | Gestão de planos de subscrição pelo administrador | Aceite |
 
 ## Estados possíveis
 
