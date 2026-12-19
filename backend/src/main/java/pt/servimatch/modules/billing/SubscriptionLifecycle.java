@@ -1,6 +1,7 @@
 package pt.servimatch.modules.billing;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -58,7 +59,10 @@ public interface SubscriptionLifecycle {
      * Correlaciona pelo identificador de subscrição do lado do gateway
      * (ex.: renovações automáticas Stripe, cuja fatura só traz
      * {@code subscription}, não o nosso {@code client_reference_id}).
+     *
+     * @deprecated substituído por createPending(…, PayerAccount)/beginCharge/confirmPayment — removido no plano 004b.
      */
+    @Deprecated(forRemoval = true)
     Optional<Subscription> findByGatewaySubscriptionId(String gateway, String gatewaySubscriptionId);
 
     /**
@@ -70,10 +74,16 @@ public interface SubscriptionLifecycle {
      * mapeada para {@code 409} pelo {@code GlobalExceptionHandler} —
      * garantia ao nível da base de dados, não apenas verificação em
      * memória (mesma corrida possível em duplo-clique/checkout duplicado).
+     *
+     * @deprecated substituído por createPending(…, PayerAccount)/beginCharge/confirmPayment — removido no plano 004b.
      */
+    @Deprecated(forRemoval = true)
     Subscription createPending(UUID providerId, UUID planId, String gateway);
 
-    /** Associa identificadores do gateway (cliente/subscrição) sem mudar o estado. */
+    /** Associa identificadores do gateway (cliente/subscrição) sem mudar o estado. *
+     * @deprecated substituído por createPending(…, PayerAccount)/beginCharge/confirmPayment — removido no plano 004b.
+     */
+    @Deprecated(forRemoval = true)
     Subscription attachGatewayIds(UUID subscriptionId, String gatewayCustomerId, String gatewaySubscriptionId);
 
     /**
@@ -84,16 +94,28 @@ public interface SubscriptionLifecycle {
      * contra desordem é responsabilidade adicional de quem chama, ao nível
      * do evento de pagamento — ver {@code modules.payments}; este método
      * garante apenas o invariante de estado terminal).
+     *
+     * @deprecated substituído por createPending(…, PayerAccount)/beginCharge/confirmPayment — removido no plano 004b.
      */
+    @Deprecated(forRemoval = true)
     Subscription activate(UUID subscriptionId, Instant periodStart, Instant periodEnd, Instant eventOccurredAt);
 
-    /** Aplica uma falha de pagamento: {@code PENDING}/{@code ACTIVE}/{@code PAST_DUE} → {@code PAST_DUE}. */
+    /** Aplica uma falha de pagamento: {@code PENDING}/{@code ACTIVE}/{@code PAST_DUE} → {@code PAST_DUE}. *
+     * @deprecated substituído por createPending(…, PayerAccount)/beginCharge/confirmPayment — removido no plano 004b.
+     */
+    @Deprecated(forRemoval = true)
     Subscription markPastDue(UUID subscriptionId, Instant eventOccurredAt);
 
-    /** {@code ACTIVE} → {@code EXPIRED} (fim de período sem renovação). No-op se já terminal. */
+    /** {@code ACTIVE} → {@code EXPIRED} (fim de período sem renovação). No-op se já terminal. *
+     * @deprecated substituído por createPending(…, PayerAccount)/beginCharge/confirmPayment — removido no plano 004b.
+     */
+    @Deprecated(forRemoval = true)
     Subscription expire(UUID subscriptionId, Instant eventOccurredAt);
 
-    /** {@code ACTIVE}/{@code PAST_DUE} → {@code CANCELLED}. No-op se já terminal. */
+    /** {@code ACTIVE}/{@code PAST_DUE} → {@code CANCELLED}. No-op se já terminal. *
+     * @deprecated substituído por createPending(…, PayerAccount)/beginCharge/confirmPayment — removido no plano 004b.
+     */
+    @Deprecated(forRemoval = true)
     Subscription cancel(UUID subscriptionId, Instant eventOccurredAt);
 
     /** Gating estrito usado pelo predicado de matching (ARQUITETURA §10.3): só {@code ACTIVE}. */
@@ -117,12 +139,67 @@ public interface SubscriptionLifecycle {
      */
     boolean isVisibilityEligible(UUID providerId);
 
-    /** Subscrições {@code ACTIVE} cujo {@code current_period_end} já passou — candidatas ao job de expiração. */
+    /** Subscrições {@code ACTIVE} cujo {@code current_period_end} já passou — candidatas ao job de expiração. *
+     * @deprecated substituído por createPending(…, PayerAccount)/beginCharge/confirmPayment — removido no plano 004b.
+     */
+    @Deprecated(forRemoval = true)
     java.util.List<Subscription> findActiveSubscriptionsPastPeriodEnd(Instant now);
 
-    /** Subscrições atualmente em {@code PAST_DUE} — candidatas ao varrimento de janela/tentativas. */
+    /** Subscrições atualmente em {@code PAST_DUE} — candidatas ao varrimento de janela/tentativas. *
+     * @deprecated substituído por createPending(…, PayerAccount)/beginCharge/confirmPayment — removido no plano 004b.
+     */
+    @Deprecated(forRemoval = true)
     java.util.List<Subscription> findPastDueSubscriptions();
 
     /** Todas as subscrições no estado indicado — usado pela reconciliação para varrer candidatas por estado. */
     java.util.List<Subscription> findByStatus(SubscriptionStatus status);
+
+    // --- ADR-0018: pagador, preço acordado, ciclo de renovação conduzido por nós ---
+
+    /**
+     * Cria (ou reutiliza) a subscrição {@code PENDING} do prestador. Fixa o
+     * <b>preço acordado</b> = preço atual do plano (D8) e o pagador (D5).
+     * Uma {@code PENDING} existente é reapontada ao plano pedido, com novo preço
+     * e pagador; {@code ACTIVE}/{@code PAST_DUE} devolve-se intacta. Plano
+     * inativo: {@link IllegalArgumentException} (só no checkout — renovações
+     * ignoram {@code active}, D20).
+     */
+    Subscription createPending(UUID providerId, UUID planId, PayerAccount payer);
+
+    /** Troca o pagador de uma subscrição não-terminal (D5); terminal → {@link IllegalStateException}. */
+    Subscription changePayer(UUID subscriptionId, PayerAccount payer);
+
+    /**
+     * Abre um ciclo de cobrança sem publicar evento de pagamento (D4/D14):
+     * {@code PENDING} com pagador → bilhete de primeira cobrança
+     * ({@code cycleStart = null}); {@code ACTIVE} com período terminado e sem
+     * não-renovação → CAS para {@code PAST_DUE} com
+     * {@code grace_ends_at = fim do período anterior + 3 dias} e bilhete
+     * ({@code cycleStart = fim do período}); {@code PAST_DUE} dentro da graça →
+     * novo bilhete ("pagar agora"/repetição). Qualquer outro caso: vazio. O
+     * montante é sempre o preço acordado (D8).
+     */
+    Optional<ChargeTicket> beginCharge(UUID subscriptionId, Instant now);
+
+    /** Publica {@code SubscriptionChargeRequested} (sem MSISDN) quando o push é enviado; não muda estado. */
+    void chargeRequested(UUID subscriptionId, Instant cycleStart, Instant expiresAt);
+
+    /**
+     * Aplica um pagamento confirmado por evento verificado do gateway ou pela
+     * reconciliação. O período calcula-o {@code billing} (D15): primeira
+     * cobrança {@code [paidAt, paidAt+1 mês)}; renovação
+     * {@code [cycleStart, cycleStart+1 mês)} — âncora fixa. Compare-and-set:
+     * {@code APPLIED} uma única vez; {@code ALREADY_APPLIED} em repetição;
+     * {@code TERMINAL} sem reativar (D16).
+     */
+    PaymentApplication confirmPayment(UUID subscriptionId, Instant cycleStart, Instant paidAt);
+
+    /** Subscrições {@code ACTIVE} com período terminado e sem não-renovação — candidatas ao push de renovação. */
+    List<UUID> findDueForRenewal(Instant now, int limit);
+
+    /** Declara a não-renovação ({@code ACTIVE}/{@code PAST_DUE}); terminal → {@link IllegalStateException}. */
+    Subscription declareNonRenewal(UUID subscriptionId);
+
+    /** Retira a não-renovação ({@code PENDING}/{@code ACTIVE}/{@code PAST_DUE}); terminal → {@link IllegalStateException}. */
+    Subscription withdrawNonRenewal(UUID subscriptionId);
 }

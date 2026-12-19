@@ -205,18 +205,17 @@ class SubscriptionLifecycleStateMachineTest {
     }
 
     @Test
-    void visibilityEligibilityDeniesPastDueThatNeverHadAPeriod() {
-        // PENDING cujo primeiro pagamento falha vai a PAST_DUE sem nunca ter tido
-        // current_period_end (NULL). NULL >= tolerância dá "desconhecido" em SQL,
-        // que nega — deliberado, não se "corrige" com COALESCE (ADR-0011 D5).
+    void firstChargeFailureLeavesPendingAndDeniesVisibility() {
+        // ADR-0018 D4: a falha da primeira cobrança deixa a subscrição PENDING (nunca PAST_DUE).
         UUID provider = providerId();
         Subscription subscription = lifecycle.createPending(provider, planId(), "stripe");
 
-        Subscription pastDue = lifecycle.markPastDue(subscription.id(), Instant.now());
+        Subscription afterFailure = lifecycle.markPastDue(subscription.id(), Instant.now());
 
-        assertThat(pastDue.currentPeriodEnd()).isNull();
-        assertThat(pastDue.status().grantsVisibility()).isTrue();
+        assertThat(afterFailure.currentPeriodEnd()).isNull();
+        assertThat(afterFailure.status()).isEqualTo(SubscriptionStatus.PENDING);
         assertThat(lifecycle.isVisibilityEligible(provider)).isFalse();
+        assertThat(publishedEvents).isEmpty();
     }
 
     // --- GET /v1/subscriptions/me: findMostRecentByProvider ---
