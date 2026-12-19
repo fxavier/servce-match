@@ -75,9 +75,14 @@ perguntar "porque é que isto está assim?".
 
 ## Registo atual
 
-ADR-0001 a ADR-0009 estão aceites e **sem decisões em aberto** (monólito modular,
-Keycloak, versão do stack, PostGIS, FTS, Redis condicional, pagamentos
-multi-gateway, app Flutter, autenticação nativa).
+O índice completo, com estados, está em `docs/adr/README.md` (ADR-0001 a
+ADR-0019). Substituições em vigor relevantes: ADR-0007 (pagamentos multi-gateway
+do mercado português) e ADR-0014 (versão da API Stripe) foram **substituídos** pelo
+ADR-0018 (iMaliWay, renovação por push); o ADR-0015 está parcialmente substituído
+pelo mesmo; o ADR-0004 está parcialmente substituído pelo ADR-0017 (distrito
+moçambicano como região); o ADR-0011 D4 foi emendado pelo ADR-0018 D13 (graça no
+literal de visibilidade). O ADR-0017 regista uma exceção **única** à regra aditiva
+do ADR-0008.
 
 ADR-0003 fixa a baseline em Spring Boot 3.5.x + Spring Modulith 1.4.x + Java 21
 LTS, com critérios explícitos para a migração futura a Boot 4.x. Migrar não é

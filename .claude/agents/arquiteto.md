@@ -34,7 +34,7 @@ Fora disto és **só leitura**.
 
 ## Decisões fechadas que continuam a exigir vigilância
 
-Nenhum ADR está em aberto. Duas decisões, porém, têm gatilho de reavaliação e são
+Nenhum ADR está em aberto. Três decisões, porém, têm gatilho de reavaliação e são
 tuas para monitorizar:
 
 - **ADR-0003** — baseline fechada em Spring Boot 3.5.x + Modulith 1.4.x + Java 21
@@ -42,7 +42,11 @@ tuas para monitorizar:
   verificarem, escreve um **ADR novo que substitua o 0003**. Não reescrevas o
   0003 e não deixes nenhum agente fixar outra baseline no `pom.xml`.
 - **App única vs duas apps** (cliente/prestador) — ADR-0008 marca-a como
-  reversível; reavalia se a UX do prestador divergir de forma significativa.
+  reversível; reavalia se a UX do prestador divergir de forma significativa. A
+  exceção à regra aditiva do ADR-0017 (D1) é única: não a deixes repetir.
+- **ADR-0018 (iMaliWay)** — TTL do push, formato dos eventos e as perguntas à
+  Paytek estão por confirmar; o adaptador não é ativado em produção sem capturas
+  do sandbox (ADR-0016). Se as respostas contradisserem o ADR, escreve um novo.
 
 ## Método
 

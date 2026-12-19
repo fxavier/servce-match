@@ -1,6 +1,6 @@
 ---
 name: payment-webhook-hardening
-description: Como receber e processar webhooks de gateways de pagamento no ServiMatch de forma segura — verificação de assinatura, idempotência com garantia de base de dados, reentregas e desordem, reconciliação e especificidades de Multibanco e MB WAY. Usa ao integrar Stripe, Eupago, IfthenPay ou qualquer gateway.
+description: Como receber e processar webhooks de gateways de pagamento no ServiMatch de forma segura — verificação de assinatura, idempotência com garantia de base de dados, reentregas e desordem, reconciliação e especificidades do push por carteira móvel (iMaliWay: M-Pesa, e-Mola, mKesh, iMali). Usa ao integrar o iMaliWay ou qualquer gateway.
 ---
 
 # Webhooks de pagamento
@@ -14,7 +14,9 @@ Trata-o com o cuidado correspondente.
    o framework desserializar e re-serializar antes, a verificação falha ou, pior,
    passa a validar outra coisa.
 2. **Verificar a assinatura** com o segredo do gateway, em comparação de tempo
-   constante. Falha → `401`/`400` e fim. Nada chega ao domínio.
+   constante, **e o *timestamp*** quando o gateway o assina (iMaliWay: HMAC-SHA256
+   sobre `timestamp + "." + corpo`; rejeitar acima de 5 minutos). Falha →
+   `401`/`400` e fim. Nada chega ao domínio.
 3. **Persistir o evento em bruto** com UNIQUE em `(gateway, raw_event_id)`.
    Violação da constraint → já processado → responde `200` e termina. A
    idempotência tem de estar na **base de dados**: verificação só em memória não
@@ -32,17 +34,22 @@ evento com o estado atual e **ignora o que é mais antigo** em vez de o aplicar 
 regredir uma subscrição ativa para falhada por causa de um evento atrasado é uma
 falha visível para o cliente.
 
-## Especificidades do mercado português
+## Especificidades do mercado moçambicano (ADR-0018)
 
-- **Multibanco**: a referência é de **uso único**. Não existe débito recorrente.
-  A renovação é **por fatura**: gerar nova referência, notificar, aguardar
-  confirmação. Modelar Multibanco como cartão é o erro estrutural mais provável
-  deste módulo.
-- **MB WAY**: confirmação é assíncrona e depende de ação do utilizador na app;
-  há timeout e há rejeição. O estado `PENDING` tem de ser um estado real do
-  domínio, com expiração.
-- **Stripe (cartão)**: renovação automática nativa; o ciclo de vida vem do
-  gateway e o domínio segue-o, não o duplica.
+- **Push USSD por carteira móvel**: a confirmação é assíncrona e depende de o
+  pagador aprovar no telemóvel; há expiração (TTL configurável, omissão 15 min) e
+  há rejeição. A cobrança pendente é um estado real do domínio, com expiração.
+- **Não há débito recorrente**: cada ciclo é um push novo, conduzido por nós.
+  Modelar a carteira móvel como se fosse cartão com renovação automática é o erro
+  estrutural mais provável deste módulo.
+- **A referência é nossa**: `partner_transaction_id` (12 alfanuméricos) gravado
+  **antes** do pedido; `406` (referência repetida) resolve-se por `status(ref)`,
+  nunca gerando outra. No máximo um push vivo por (subscrição, ciclo).
+- **Nome do evento** aparece em duas grafias na documentação
+  (`PAYMENT.SUCCESS` / `payment.success`): ler de forma tolerante.
+- **Fixtures**: até haver capturas do sandbox, os exemplos documentados servem a
+  suíte hermética, marcados como "documentados, não capturados"; não autorizam
+  produção (ADR-0016).
 
 ## Reconciliação
 
@@ -68,6 +75,5 @@ introduzida artificialmente; corpo malformado não gera 500.
 
 ## Referências
 
-- Stripe webhooks: https://docs.stripe.com/webhooks
-- Stripe Billing: https://docs.stripe.com/billing
-- Eupago: https://eupago.readme.io/ ; IfthenPay: https://ifthenpay.com/docs/
+- iMaliWay — API e webhooks: https://imaliway.co.mz/doc2/doc.html
+- RFC 2104 (HMAC): https://www.rfc-editor.org/rfc/rfc2104

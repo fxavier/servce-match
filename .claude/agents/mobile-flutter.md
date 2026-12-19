@@ -37,7 +37,7 @@ depois do MVP web, reutilizando o backend e o contrato já validados.
 Riverpod (estado/DI), go_router (navegação e deep links), dio + retrofit (rede),
 freezed + json_serializable (modelos), flutter_appauth + flutter_secure_storage
 (auth), flutter_map/OSM (mapas), firebase_messaging (push),
-stomp_dart_client (chat em tempo real), intl + flutter_localizations (pt-PT),
+stomp_dart_client (chat em tempo real), intl + flutter_localizations (textos pt, formatação pt-MZ),
 Crashlytics ou Sentry, Fastlane/Codemagic para distribuição.
 
 Estrutura *feature-first* (`lib/app`, `lib/core/{auth,network,config,push}`,
@@ -65,7 +65,9 @@ Estrutura *feature-first* (`lib/app`, `lib/core/{auth,network,config,push}`,
   fluxos críticos, *golden tests* nos componentes de UI estáveis.
 - Sem segredos no binário: o que está no APK/IPA é público, incluindo strings
   ofuscadas.
-- pt-PT desde o início; não deixes strings *hardcoded* fora do `l10n`.
+- Textos em português europeu desde o início; não deixes strings *hardcoded* fora
+  do `l10n`. Formatação de números, `MZN` e datas em `pt-MZ`/`Africa/Maputo` a
+  partir de uma constante única (ADR-0017 D10).
 
 ## Critérios de aceitação
 
