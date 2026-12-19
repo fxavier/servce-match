@@ -1,6 +1,6 @@
 # ADR-0015: Autosserviço de subscrição delegado ao gateway, e não-renovação como facto, não como estado
 
-- **Estado:** Aceite
+- **Estado:** Parcialmente substituído por ADR-0018 (D1, D2, D3 e D5 — autosserviço Stripe; a não-renovação passa a endpoint próprio). D4 (não-renovação como facto, não estado) mantém-se
 - **Data:** 2026-09-09
 - **Decisores:** Equipa ServiMatch
 - **Relacionado:** ADR-0007, ADR-0011, ADR-0014

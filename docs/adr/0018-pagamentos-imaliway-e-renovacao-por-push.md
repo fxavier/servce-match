@@ -1,0 +1,324 @@
+# ADR-0018: Pagamentos iMaliWay e renovação por push
+
+- **Estado:** Aceite
+- **Data:** 2026-12-19
+- **Decisores:** humano (dono do produto), `arquiteto`
+- **Relacionado:** ADR-0007 (substituído), ADR-0011 (D4 emendado), ADR-0014
+  (substituído), ADR-0015 (D1, D2, D3 e D5 substituídos; D4 mantém-se), ADR-0016
+  (mantém-se, com exceção temporária), ADR-0017, ADR-0019
+- **Decisões do ledger registadas:** D3, D4 (corrigido por D14), D5, D8, D12, D13,
+  D14, D15, D16, D17 (run `mozambique-market`)
+
+## Contexto e Problema
+
+Com Moçambique como único mercado (ADR-0017), os gateways do ADR-0007 — Stripe
+(cartão), Eupago/IfthenPay (MB WAY, Multibanco) e PayPal — deixam de servir. Em
+Moçambique paga-se sobretudo por **carteira móvel** (M-Pesa, e-Mola, mKesh) e o
+cartão é minoritário.
+
+O dono do produto escolheu o **iMaliWay** (Paytek) como gateway. Da documentação
+pública (https://imaliway.co.mz/doc2/doc.html, lida em 2026-12-19):
+
+- `POST /payments` com `payment_type=push` envia um pedido de pagamento **USSD**
+  ao número do pagador; `payment_method` ∈ `mpesa`, `emola`, `mkesh`, `imali`.
+- `partner_transaction_id` é **nosso**, com exatamente 12 caracteres
+  alfanuméricos; reutilizá-lo devolve `406`.
+- `GET /payments/status` devolve `PENDING`, `SUCCESS`, `FAILED` ou `EXPIRED`.
+- Webhooks assinados com **HMAC-SHA256** sobre `timestamp + "." + corpo em bruto`
+  (cabeçalhos `X-Webhook-Id`, `X-Webhook-Timestamp`, `X-Webhook-Signature`);
+  a documentação manda rejeitar *timestamps* com mais de 5 minutos; reentrega até
+  10 tentativas em 72 h.
+- `expiration_datetime` do push é **opcional, com omissão de 2 minutos**; o máximo
+  aceite não está documentado.
+- `amount` é decimal em meticais, **mínimo 10 MT**.
+- Recorrência só existe como variante de *Pay-By-Link* (`type=RECURRING`), sem
+  descrição de como cada ciclo é cobrado. Reembolsos não são documentados.
+
+Não há débito automático documentado sobre carteira móvel. A renovação mensal tem
+por isso de ser **conduzida por nós**: no fim de cada período, pedimos o pagamento
+e o prestador aprova-o no telemóvel. Isto muda o ciclo de vida da subscrição, a
+semântica de `PAST_DUE` e, por consequência, o literal de visibilidade do
+ADR-0011.
+
+O código atual tem ainda um defeito que esta mudança torna visível:
+`WebhookIngestService` (linha 188 em `feat/arquiteto/mozambique-market`) passa uma
+subscrição `PENDING` a `PAST_DUE` quando o **primeiro** pagamento falha. Com push,
+uma primeira tentativa falhada (prestador não viu o USSD) é o caso normal e não pode
+gerar estado de dívida.
+
+## Fatores de Decisão
+
+- **Só comportamento documentado** do gateway; o que está por confirmar não pode
+  ser pilar do desenho.
+- **O estado da subscrição tem um dono** (`billing`, ADR-0011 D3) e a regra de
+  visibilidade **um literal** (ADR-0011 D4, CLAUDE.md §4).
+- **Falha fechada**: nenhum atraso de *job* pode prolongar visibilidade sem limite.
+- **Nunca cobrar mais do que foi aceite** pelo prestador.
+- **Um push vivo por ciclo**: dois USSD seguidos para o mesmo mês são cobrança
+  duplicada à espera de acontecer.
+- Requisitos de webhook do CLAUDE.md §4 (assinatura, idempotência por
+  `raw_event_id`, reconciliação) **não se negociam**.
+
+## Opções Consideradas
+
+### Gateway
+
+1. **iMaliWay** (agregador: M-Pesa, e-Mola, mKesh, iMali num só contrato).
+2. **Integração direta por operador** (API M-Pesa da Vodacom, e-Mola, mKesh).
+3. **Gateway internacional de cartão** como único meio.
+
+### Renovação
+
+1. **Recorrência do gateway** (*Pay-By-Link* `RECURRING`).
+2. **Push por ciclo conduzido por nós**, com período de graça.
+3. **Renovação manual**: o prestador volta à app e paga quando quiser.
+
+### Forma da fronteira `billing` ↔ `payments` (design-it-twice, nó A3)
+
+1. **Interface mínima** — *port* de 3 métodos, `ChargeStatus` único.
+2. **Flexibilidade máxima** — *capabilities*, 7 desfechos, instrumentos e
+   finalidades tipados.
+3. **Caller comum trivial** — módulo profundo `SubscriptionCharging.charge` sobre a
+   *port* atual de 6 métodos.
+4. **Híbrido 3 + 1** — o módulo profundo do 3 sobre a *port* de 3 métodos do 1.
+
+## Decisão
+
+### D3 — iMaliWay como gateway único, atrás da *port* `PaymentGateway`
+
+- O iMaliWay é o **único** gateway. A *port* `PaymentGateway` mantém-se como a
+  abstração (um segundo gateway entra como adaptador novo, sem tocar no domínio).
+- Métodos oferecidos: `mpesa`, `emola`, `mkesh`, `imali`.
+- **Stripe, Eupago, IfthenPay e PayPal saem** no run 2 — remoção, não camada por
+  cima: adaptadores, `GatewayFamily`, `GatewayCode`, `ReturnUrlAllowlist`, colunas
+  `gateway_*` de `subscription` e respetivos testes.
+
+### D4 + D14 + D15 — Renovação por push, com graça de 3 dias e fim em `CANCELLED`
+
+- No fim do período, `SubscriptionPeriodEndJob` pede a cobrança da renovação
+  (**push de renovação**) ao número pagador e a subscrição passa de `ACTIVE` a
+  `PAST_DUE`, com `grace_ends_at = fim do período anterior + 3 dias`.
+- O prestador é **avisado quando o push é enviado** (D12: por evento de `billing`).
+- `SUCCESS` dentro da graça → `ACTIVE`.
+- **Fim da graça sem pagamento → `CANCELLED`** (D14). O ledger D4 dizia "expira";
+  fica corrigido: o glossário já define o esgotamento de `PAST_DUE` como
+  **Cancelamento**, e `EXPIRED` mantém o significado de fim de período **sem
+  tentativa** de renovação.
+- **Âncora fixa (D15):** o período renovado é `[fim anterior, fim anterior +
+  intervalo)`. Pagar no terceiro dia de graça não estende o período: não há deriva
+  nem dias gratuitos.
+- Com não-renovação declarada (`cancelAtPeriodEnd`, ADR-0015 D4), não há push: no
+  fim do período a subscrição passa a `CANCELLED`.
+- **A não-renovação passa a ser um endpoint nosso**, em substituição do
+  autosserviço Stripe (ADR-0015 D1, D2, D3, D5): o prestador declara e retira a
+  não-renovação, e altera o número pagador, por rotas do contrato (trabalho do
+  `api-contract`), escritas em `billing`. A *port* perde `supportsSelfService` e
+  `createSelfServiceSession`. ADR-0015 D4 (facto, não estado) mantém-se.
+- **Falha da primeira cobrança deixa a subscrição em `PENDING`** (corrige
+  `WebhookIngestService.java:188`). Só uma subscrição que já teve período pago pode
+  estar em `PAST_DUE`.
+- A recorrência *Pay-By-Link* `RECURRING` **não é usada**; fica como pergunta à
+  Paytek.
+
+### D5 — Número pagador em `billing`
+
+- `payerMsisdn` é um facto de `billing`, ligado à subscrição: indicado no primeiro
+  *checkout* e editável pelo prestador.
+- Validado **à entrada** em E.164 moçambicano: `+258 8[2-7]XXXXXXX`. O adaptador é
+  responsável por converter para o formato local que a API espera.
+- O operador é **sugerido** pelo prefixo e **escolhido** pelo prestador (há
+  portabilidade de número).
+- **Nunca em log**; **mascarado** em todas as respostas da API e em `toString`.
+  Eventos publicados por `billing` não o transportam.
+
+### D8 — A renovação cobra o preço acordado
+
+A subscrição guarda o **preço acordado** no *checkout*; cada push de renovação
+cobra esse valor, não o preço corrente do plano. A gestão de preços pelo
+administrador está no ADR-0019.
+
+### D12 — Fronteira híbrida: módulo profundo sobre uma *port* de três métodos
+
+**`payments.SubscriptionCharging.charge(subscriptionId)`** é o único ponto de
+cobrança, partilhado por *checkout* inicial, "pagar agora", *job* de renovação e
+reconciliação. Internamente:
+
+1. **Persistir antes de chamar**: em transação, `billing` aceita iniciar a
+   cobrança (compare-and-set sobre o estado) e `payments` grava o pagamento com a
+   sua referência de 12 caracteres (`partner_transaction_id`) **antes** do pedido
+   HTTP.
+2. Pedido HTTP **fora de transação**.
+3. Atualização condicional do pagamento com o resultado.
+
+Um **índice único parcial** garante no máximo **um push vivo por (subscrição,
+ciclo)**. Um `406` (referência repetida) resolve-se consultando `status(ref)`, não
+gerando outra.
+
+A **port `PaymentGateway`** passa a ter três métodos:
+
+- `requestCharge(Charge) → ChargeStatus`
+- `receive(rawBody, headers) → Inbound` — verificação de assinatura, *timestamp* e
+  *parsing* **fundidos**: é impossível, por tipo, obter um estado de um corpo não
+  verificado.
+- `status(ChargeRef) → ChargeStatus`
+
+`ChargeStatus` é **um único vocabulário** (pendente, sucesso, falha, expirado, não
+encontrado, inalcançável) para resposta síncrona, webhook e reconciliação, aplicado
+por **um único `ChargeOutcomeApplier`**. A identidade do gateway deixa de ser um
+método da *port*.
+
+**`billing` calcula o período** (D15) e aplica-o com **compare-and-set**: confirmar
+um pagamento de um ciclo já pago é um no-op. A **notificação** do push enviado sai
+de um **evento publicado por `billing`**, sem o número pagador, consumido por
+`notifications` — sem dependência de módulo nova.
+
+Nada do design 2 é adotado.
+
+### D13 — Visibilidade durante a graça: o literal único muda, e continua em `billing`
+
+O push USSD pode não ser visto de imediato; a graça existe para não punir minutos
+de atraso. Por isso a subscrição em graça **concede visibilidade**. Este ponto
+**emenda o ADR-0011 D4** (o que se mantém do ADR-0011: resolução na leitura, um
+dono, um literal).
+
+O literal de visibilidade passa a ser:
+
+```
+(status ∈ {ACTIVE, PAST_DUE} ∧ current_period_end ≥ now − tolerância)
+∨ (status = PAST_DUE ∧ grace_ends_at > now)
+```
+
+- Continua a ser **um único literal, publicado só por `billing`**
+  (`SubscriptionVisibilitySql` / `SubscriptionLifecycle.isVisibilityEligible`).
+  `matching` e `search` consomem o fragmento; ninguém o reescreve.
+- `grace_ends_at` é coluna de `billing`, escrita **só** pela transição para
+  `PAST_DUE` da renovação e limpa no regresso a `ACTIVE`. Tem escritor
+  identificável (ADR-0011 D9).
+- **Falha fechada mantida**: o fim da graça é comparado **na leitura**; um
+  `GraceExpiryJob` atrasado não prolonga visibilidade. `grace_ends_at` nulo nega
+  (subscrição `PENDING` nunca recebe graça — ADR-0011 D5 mantém-se).
+- `EXPIRED` e `CANCELLED` nunca concedem visibilidade.
+
+### D16 — `SUCCESS` depois de estado terminal
+
+Um pagamento confirmado para uma subscrição já `CANCELLED`/`EXPIRED` é **registado
+e marcado para operações**; **não** reativa a subscrição. O reembolso é manual
+(a capacidade de reembolso do iMaliWay não está documentada).
+
+### D17 — TTL do push configurável, omissão 15 minutos
+
+O TTL do push é configuração, com omissão **15 minutos**, enviado explicitamente
+em `expiration_datetime`. É **provisório até medição no sandbox**: a documentação
+fixa a omissão em 2 minutos mas não diz o máximo aceite. Se o sandbox recusar 15
+minutos, o valor desce por configuração, sem ADR novo.
+
+### Webhooks — invariantes que se mantêm
+
+O CLAUDE.md §4 aplica-se sem alteração: verificar assinatura (aqui, HMAC-SHA256
+com *timestamp* dentro de 5 minutos) antes de qualquer efeito; idempotência por
+`raw_event_id` (`X-Webhook-Id`) com restrição única; job de reconciliação que usa
+`status(ref)` para cobranças pendentes; nunca ativar subscrição a partir de evento
+não verificado. A leitura do nome do evento tolera as duas grafias que a própria
+documentação usa (`PAYMENT.SUCCESS` e `payment.success`) — o princípio de leitura
+tolerante do ADR-0014 sobrevive à sua substituição.
+
+### ADR-0016 — capturas do sandbox pendentes
+
+O ADR-0016 continua em vigor. **Exceção temporária e delimitada:** como as
+credenciais de sandbox ainda não existem, o adaptador é construído primeiro contra
+os **exemplos documentados** em https://imaliway.co.mz/doc2/doc.html. Essas
+*fixtures* ficam identificadas como "documentadas, não capturadas" e **não
+autorizam ativar o iMaliWay em produção**: a ativação exige substituí-las por
+capturas do sandbox e uma execução da suíte viva.
+
+Perguntas em aberto à Paytek (do ledger):
+
+- Base URL: `paytek-africa.net:11901/api/partners/imaliway/v2` (documentação) vs
+  `api.imaliway.co.mz/v1` (página inicial).
+- Cartões/PayPal anunciados na página inicial e ausentes de `payment_method`.
+- Formato do nome do evento: `PAYMENT.SUCCESS` vs `payment.success`.
+- `RECURRING` (*Pay-By-Link*): como cobra cada ciclo (re-aprovação ou token)?
+- Credenciais de sandbox.
+- Acrescentadas aqui: máximo aceite em `expiration_datetime` (D17); se a conta
+  `imali` é endereçada pelo MSISDN ou por um número de conta distinto; existência
+  de reembolso por API (D16).
+
+## Racional
+
+**Gateway.** O iMaliWay dá os três operadores e o iMali num só contrato, com
+webhook assinado, consulta de estado e referência nossa única — as três peças que
+o *hardening* atual já pressupõe. A integração direta por operador triplicaria
+contratos, assinaturas e reconciliação. Cartão como único meio exclui a maioria
+dos prestadores.
+
+**Renovação.** A recorrência do gateway não está documentada no ponto que
+interessa (como cada ciclo é cobrado) e poria o estado da subscrição a depender
+de um mecanismo opaco — o ADR-0014 mostrou o custo disso. A renovação manual
+perde prestadores por esquecimento. O push por ciclo usa só comportamento
+documentado e mantém o estado num dono.
+
+**Fronteira (híbrido 3 + 1).** O design 3 dá profundidade ao chamador: quatro
+pontos de entrada, uma operação. O design 1 impõe a ordem de segurança pelo tipo
+(não há estado sem verificação) e um só vocabulário de desfecho, o que elimina o
+ramo divergente entre webhook e reconciliação. O design 2 tinha, segundo o seu
+próprio autor, 30–40 % de superfície sem adaptador em produção.
+
+**Graça visível (D13).** Esconder o prestador no minuto em que o USSD é enviado
+puniria o caso normal (pagamento com alguns minutos ou horas de atraso). Três dias,
+comparados na leitura, dão a tolerância sem abrir uma falha aberta.
+
+## Consequências
+
+**Positivas**
+
+- Pagamento pelos meios que o mercado usa, num só contrato.
+- O ciclo de vida da subscrição fica inteiramente em `billing`, sem depender de
+  recorrência opaca do gateway.
+- Um ponto de cobrança e um vocabulário de desfecho: webhook, resposta síncrona e
+  reconciliação aplicam o mesmo código.
+- Remove três adaptadores e a capacidade de autosserviço assimétrica do ADR-0015.
+- Corrige o defeito `PENDING → PAST_DUE` na primeira cobrança.
+
+**Negativas / Custos**
+
+- **Fornecedor único**: indisponibilidade do iMaliWay impede novas subscrições e
+  renovações. A *port* torna a troca localizada, não gratuita.
+- **Renovação depende de ação do prestador** todos os meses; haverá churn por
+  push ignorado que o débito automático evitaria. A graça mitiga, não elimina.
+- **O literal de visibilidade fica mais complexo** (dois ramos) e muda um
+  invariante de segurança auditado; `matching`, `search` e os testes do ADR-0011
+  têm de ser revistos com ele.
+- **Visibilidade sem pagamento até 3 dias** por ciclo — custo de receita aceite.
+- **Adaptador construído sem capturas**: até haver sandbox, a suíte hermética
+  testa a nossa leitura da documentação, que é exatamente o risco descrito no
+  ADR-0016. A produção fica bloqueada até à captura.
+- **Reembolso manual** (D16) é trabalho operacional sem ferramenta.
+- O **número pagador é PII nova** em `billing`, com obrigações de mascaramento,
+  retenção e apagamento.
+- O TTL (D17) e o formato do evento estão por medir; valores provisórios podem
+  mudar depois do sandbox.
+
+## Alternativas rejeitadas
+
+- **Manter Stripe/Eupago/IfthenPay:** não servem o mercado.
+- **Integração direta por operador:** três integrações para o valor de uma.
+- **Cartão como meio único:** exclui a maioria dos prestadores.
+- **Recorrência `RECURRING` do *Pay-By-Link*:** comportamento por ciclo não
+  documentado; fica como pergunta, não como pilar.
+- **Renovação manual sem push:** perde prestadores por esquecimento.
+- **Esconder durante a graça:** pune o caso normal.
+- **Fim da graça → `EXPIRED`:** contradiz o glossário (`EXPIRED` = sem tentativa).
+- **Âncora no momento do pagamento:** deriva do ciclo e oferece dias de graça.
+- **Reativar automaticamente após `SUCCESS` tardio:** um estado terminal deixaria
+  de ser terminal.
+- **Design 2 (*capabilities*):** superfície morta em produção.
+
+## Ligações
+
+- iMaliWay — documentação da API (push, estado, webhooks, *Pay-By-Link*), lida em
+  2026-12-19: https://imaliway.co.mz/doc2/doc.html
+- RFC 2104 (HMAC): https://www.rfc-editor.org/rfc/rfc2104
+- ITU-T E.164: https://www.itu.int/rec/T-REC-E.164
+- Estudo A3 (design-it-twice, três desenhos comparados): artefacto de trabalho do
+  run `mozambique-market`, não versionado; as conclusões vinculativas estão neste
+  ADR.

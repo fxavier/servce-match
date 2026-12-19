@@ -10,17 +10,18 @@ Registo de decisões arquiteturais no formato [MADR](https://adr.github.io/madr/
 | [ADR-0004](0004-geolocalizacao-matching-postgis.md) | Geolocalização e matching com PostGIS | Aceite — parcialmente substituído por [ADR-0017](0017-mercado-mocambique.md) (só o significado de `region_code`: distrito moçambicano) |
 | [ADR-0005](0005-pesquisa-postgresql-fts.md) | Pesquisa com PostgreSQL Full-Text Search primeiro | Aceite |
 | [ADR-0006](0006-redis-condicional.md) | Redis condicional (single vs multi-instância) | Aceite |
-| [ADR-0007](0007-pagamentos-multi-gateway.md) | Estratégia de pagamentos multi-gateway | Aceite |
+| [ADR-0007](0007-pagamentos-multi-gateway.md) | Estratégia de pagamentos multi-gateway | Substituído por [ADR-0018](0018-pagamentos-imaliway-e-renovacao-por-push.md) |
 | [ADR-0008](0008-app-movel-flutter.md) | Aplicação móvel Flutter (multi-cliente, app única, fast-follow) | Aceite — exceção única à regra aditiva registada no [ADR-0017](0017-mercado-mocambique.md) (D1) |
 | [ADR-0009](0009-autenticacao-clientes-nativos.md) | Autenticação de clientes nativos (RFC 8252 / AppAuth + PKCE) | Aceite — parcialmente substituído por [ADR-0012](0012-autenticacao-first-party-sobre-keycloak.md) (delimita o âmbito ao mobile; o mobile mantém-se inalterado) |
 | [ADR-0010](0010-acesso-sql-entre-modulos.md) | Acesso a tabelas de outro módulo: leitura sob condições, escrita proibida | Aceite |
-| [ADR-0011](0011-elegibilidade-do-prestador-resolvida-na-leitura.md) | Elegibilidade do prestador resolvida na leitura, sem projeção desnormalizada | Aceite |
+| [ADR-0011](0011-elegibilidade-do-prestador-resolvida-na-leitura.md) | Elegibilidade do prestador resolvida na leitura, sem projeção desnormalizada | Aceite — D4 emendado por [ADR-0018](0018-pagamentos-imaliway-e-renovacao-por-push.md) (D13: graça no literal de visibilidade) |
 | [ADR-0012](0012-autenticacao-first-party-sobre-keycloak.md) | Autenticação por credenciais *first-party* sobre o Keycloak | Aceite |
 | [ADR-0013](0013-seed-de-demonstracao-dev-only.md) | Dados de demonstração como *seed* dev-only, fora das migrações versionadas | Aceite |
-| [ADR-0014](0014-versao-da-api-stripe-fixada-no-codigo.md) | Versão da API Stripe fixada no código, com leitura tolerante à forma do payload | Aceite |
-| [ADR-0015](0015-autosservico-de-subscricao-e-nao-renovacao.md) | Autosserviço de subscrição delegado ao gateway, e não-renovação como facto, não como estado | Aceite |
-| [ADR-0016](0016-testes-de-integracao-de-gateway-com-payloads-capturados.md) | Testes de gateway com payloads capturados, e verificação periódica contra o fornecedor real | Aceite |
+| [ADR-0014](0014-versao-da-api-stripe-fixada-no-codigo.md) | Versão da API Stripe fixada no código, com leitura tolerante à forma do payload | Substituído por [ADR-0018](0018-pagamentos-imaliway-e-renovacao-por-push.md) |
+| [ADR-0015](0015-autosservico-de-subscricao-e-nao-renovacao.md) | Autosserviço de subscrição delegado ao gateway, e não-renovação como facto, não como estado | Parcialmente substituído por [ADR-0018](0018-pagamentos-imaliway-e-renovacao-por-push.md) (D1–D3, D5; D4 mantém-se) |
+| [ADR-0016](0016-testes-de-integracao-de-gateway-com-payloads-capturados.md) | Testes de gateway com payloads capturados, e verificação periódica contra o fornecedor real | Aceite (exceção temporária para o iMaliWay até haver capturas do sandbox — ADR-0018) |
 | [ADR-0017](0017-mercado-mocambique.md) | Mercado Moçambique — moradas por distrito, MZN e `pt-MZ`, com uma quebra de contrato única | Aceite |
+| [ADR-0018](0018-pagamentos-imaliway-e-renovacao-por-push.md) | Pagamentos iMaliWay e renovação por push | Aceite |
 
 ## Estados possíveis
 
@@ -40,6 +41,9 @@ que as substitua** (nunca a uma edição do original):
   se a UX do prestador divergir de forma significativa. A exceção à regra aditiva
   do ADR-0017 (D1) é única: deixa de ser defensável assim que houver um cliente
   publicado.
+- **ADR-0018** — TTL do push (D17) e formato dos eventos são provisórios até haver
+  capturas do sandbox iMaliWay; a ativação em produção exige substituir as
+  *fixtures* documentadas por capturas (ADR-0016).
 - **ADR-0012** — o *grant* usado não é especificado pelo OAuth 2.1 e é proibido
   pela RFC 9700 §2.4. Substituição obrigatória assim que houver MFA, verificação
   de email como *required action* do IdP, login social/federação, termos com

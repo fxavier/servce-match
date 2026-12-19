@@ -1,6 +1,6 @@
 # ADR-0007: Estratégia de pagamentos multi-gateway
 
-- **Estado:** Aceite
+- **Estado:** Substituído por ADR-0018
 - **Data:** 2026-07-24
 - **Decisores:** Equipa ServiMatch
 - **Relacionado:** ADR-0002

@@ -1,6 +1,6 @@
 # ADR-0014: Versão da API Stripe fixada no código, com leitura tolerante à forma do payload
 
-- **Estado:** Aceite
+- **Estado:** Substituído por ADR-0018
 - **Data:** 2026-09-09
 - **Decisores:** Equipa ServiMatch
 - **Relacionado:** ADR-0007, ADR-0011
