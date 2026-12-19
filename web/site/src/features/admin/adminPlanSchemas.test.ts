@@ -18,6 +18,12 @@ describe('toUpdatePlanBody', () => {
     if (!result.ok) expect(result.errors.price).toBe('O preço mínimo é 10 MT.');
   });
 
+  it('rejeita o ponto de milhares com uma mensagem de preço inválido (nunca adivinha)', () => {
+    const result = toUpdatePlanBody({ ...VALID, price: '1.500,00' });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.errors.price).toMatch(/preço válido/);
+  });
+
   it('aceita exatamente 10 MT', () => {
     expect(toUpdatePlanBody({ ...VALID, price: '10' }).ok).toBe(true);
   });

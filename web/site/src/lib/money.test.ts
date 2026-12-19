@@ -20,12 +20,26 @@ describe('formatMoney', () => {
 });
 
 describe('meticaisToCents', () => {
-  it('converte texto de input em centavos inteiros (vírgula decimal)', () => {
+  it('aceita espaço (também insecável) como agrupamento e vírgula decimal', () => {
     expect(meticaisToCents('39,90')).toBe(3990);
     expect(meticaisToCents('100')).toBe(10000);
+    expect(meticaisToCents('1 500,00')).toBe(150000);
+    expect(meticaisToCents('1\u00a0500,00')).toBe(150000);
     expect(meticaisToCents('1 200,50')).toBe(120050);
+    expect(meticaisToCents('1500,5')).toBe(150050);
     expect(meticaisToCents('1500 MT')).toBe(150000);
-    expect(meticaisToCents('1.500,00 MTn')).toBe(150000);
+    expect(meticaisToCents('1500,00 MTn')).toBe(150000);
+  });
+
+  it('aceita um único ponto final seguido de 1–2 dígitos como decimal', () => {
+    expect(meticaisToCents('1500.00')).toBe(150000);
+    expect(meticaisToCents('1500.5')).toBe(150050);
+  });
+
+  it('rejeita (em vez de adivinhar) qualquer outro uso do ponto', () => {
+    expect(meticaisToCents('1.500,00')).toBeUndefined();
+    expect(meticaisToCents('1.500.000')).toBeUndefined();
+    expect(meticaisToCents('1.500')).toBeUndefined();
   });
 
   it('devolve undefined para texto inválido ou vazio', () => {
