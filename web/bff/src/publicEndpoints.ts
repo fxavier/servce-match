@@ -17,6 +17,10 @@
  * Se alterares esta lista, `SecurityConfig.PUBLIC_GET_ENDPOINTS` (backend) e
  * `security: []` (contrato) têm de mudar também — os três têm de concordar.
  *
+ * `GET /v1/regions` (ADR-0017 D2) é dado de referência público: o seletor de
+ * distrito do registo e da pesquisa precisa dele antes de haver sessão. Só `GET`,
+ * caminho exato.
+ *
  * Exclusão deliberada: `POST /v1/webhooks/payments/{gateway}` também tem
  * `security: []` no contrato, mas não é "público" no sentido de "qualquer
  * visitante o pode chamar" — é autenticado pela assinatura do gateway de
@@ -37,6 +41,7 @@ export function isPublicApiEndpoint(method: string, path: string): boolean {
   if (method !== 'GET') return false;
 
   if (path === '/v1/categories') return true;
+  if (path === '/v1/regions') return true;
   if (path === '/v1/subscription-plans') return true;
   if (path === '/v1/app/version-status') return true;
   if (path === '/v1/search/providers') return true;

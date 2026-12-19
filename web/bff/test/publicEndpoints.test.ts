@@ -5,6 +5,7 @@ describe('isPublicApiEndpoint — allowlist por MÉTODO + CAMINHO (não por pref
   it.each([
     ['GET', '/v1/categories'],
     ['GET', '/v1/subscription-plans'],
+    ['GET', '/v1/regions'],
     ['GET', '/v1/app/version-status'],
     ['GET', '/v1/search/providers'],
     ['GET', '/v1/providers/prov-123'],
@@ -24,6 +25,8 @@ describe('isPublicApiEndpoint — allowlist por MÉTODO + CAMINHO (não por pref
     ['POST', '/v1/categories'],
     ['PUT', '/v1/categories'],
     ['DELETE', '/v1/categories'],
+    ['POST', '/v1/regions'],
+    ['PUT', '/v1/regions'],
     // Endpoints de domínio comuns, sempre protegidos.
     ['GET', '/v1/requests'],
     ['POST', '/v1/requests'],
