@@ -32,8 +32,9 @@ void main() {
     expect(find.text('valor: 42'), findsOneWidget);
   });
 
-  testWidgets('lista vazia usa o emptyBuilder em vez do dataBuilder',
-      (tester) async {
+  testWidgets('lista vazia usa o emptyBuilder em vez do dataBuilder', (
+    tester,
+  ) async {
     await pumpApp(
       tester,
       AsyncValueView<List<int>>(
@@ -67,28 +68,27 @@ void main() {
     },
   );
 
-  testWidgets(
-    'erro do servidor mostra o title/detail do ProblemDetails',
-    (tester) async {
-      final problem = ServerProblemException(
-        const ProblemDetails(
-          title: 'Subscrição necessária',
-          status: 403,
-          detail: 'É preciso ativar a subscrição.',
-          type: 'https://errors.servimatch.pt/subscription-required',
-        ),
-      );
+  testWidgets('erro do servidor mostra o title/detail do ProblemDetails', (
+    tester,
+  ) async {
+    final problem = ServerProblemException(
+      const ProblemDetails(
+        title: 'Subscrição necessária',
+        status: 403,
+        detail: 'É preciso ativar a subscrição.',
+        type: 'https://errors.servimatch.pt/subscription-required',
+      ),
+    );
 
-      await pumpApp(
-        tester,
-        AsyncValueView<int>(
-          value: AsyncError<int>(problem, StackTrace.empty),
-          dataBuilder: (context, data) => Text('$data'),
-        ),
-      );
+    await pumpApp(
+      tester,
+      AsyncValueView<int>(
+        value: AsyncError<int>(problem, StackTrace.empty),
+        dataBuilder: (context, data) => Text('$data'),
+      ),
+    );
 
-      expect(find.text('Subscrição necessária'), findsOneWidget);
-      expect(find.text('É preciso ativar a subscrição.'), findsOneWidget);
-    },
-  );
+    expect(find.text('Subscrição necessária'), findsOneWidget);
+    expect(find.text('É preciso ativar a subscrição.'), findsOneWidget);
+  });
 }

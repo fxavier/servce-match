@@ -23,9 +23,9 @@ Address _$AddressFromJson(Map<String, dynamic> json) {
 mixin _$Address {
   String? get line1 => throw _privateConstructorUsedError;
   String? get line2 => throw _privateConstructorUsedError;
-  String? get postalCode => throw _privateConstructorUsedError;
   String? get city => throw _privateConstructorUsedError;
   String? get regionCode => throw _privateConstructorUsedError;
+  String? get provinceCode => throw _privateConstructorUsedError;
   String? get country => throw _privateConstructorUsedError;
   GeoPoint? get location => throw _privateConstructorUsedError;
 
@@ -46,9 +46,9 @@ abstract class $AddressCopyWith<$Res> {
   $Res call({
     String? line1,
     String? line2,
-    String? postalCode,
     String? city,
     String? regionCode,
+    String? provinceCode,
     String? country,
     GeoPoint? location,
   });
@@ -73,9 +73,9 @@ class _$AddressCopyWithImpl<$Res, $Val extends Address>
   $Res call({
     Object? line1 = freezed,
     Object? line2 = freezed,
-    Object? postalCode = freezed,
     Object? city = freezed,
     Object? regionCode = freezed,
+    Object? provinceCode = freezed,
     Object? country = freezed,
     Object? location = freezed,
   }) {
@@ -91,11 +91,6 @@ class _$AddressCopyWithImpl<$Res, $Val extends Address>
                     ? _value.line2
                     : line2 // ignore: cast_nullable_to_non_nullable
                         as String?,
-            postalCode:
-                freezed == postalCode
-                    ? _value.postalCode
-                    : postalCode // ignore: cast_nullable_to_non_nullable
-                        as String?,
             city:
                 freezed == city
                     ? _value.city
@@ -105,6 +100,11 @@ class _$AddressCopyWithImpl<$Res, $Val extends Address>
                 freezed == regionCode
                     ? _value.regionCode
                     : regionCode // ignore: cast_nullable_to_non_nullable
+                        as String?,
+            provinceCode:
+                freezed == provinceCode
+                    ? _value.provinceCode
+                    : provinceCode // ignore: cast_nullable_to_non_nullable
                         as String?,
             country:
                 freezed == country
@@ -147,9 +147,9 @@ abstract class _$$AddressImplCopyWith<$Res> implements $AddressCopyWith<$Res> {
   $Res call({
     String? line1,
     String? line2,
-    String? postalCode,
     String? city,
     String? regionCode,
+    String? provinceCode,
     String? country,
     GeoPoint? location,
   });
@@ -174,9 +174,9 @@ class __$$AddressImplCopyWithImpl<$Res>
   $Res call({
     Object? line1 = freezed,
     Object? line2 = freezed,
-    Object? postalCode = freezed,
     Object? city = freezed,
     Object? regionCode = freezed,
+    Object? provinceCode = freezed,
     Object? country = freezed,
     Object? location = freezed,
   }) {
@@ -192,11 +192,6 @@ class __$$AddressImplCopyWithImpl<$Res>
                 ? _value.line2
                 : line2 // ignore: cast_nullable_to_non_nullable
                     as String?,
-        postalCode:
-            freezed == postalCode
-                ? _value.postalCode
-                : postalCode // ignore: cast_nullable_to_non_nullable
-                    as String?,
         city:
             freezed == city
                 ? _value.city
@@ -206,6 +201,11 @@ class __$$AddressImplCopyWithImpl<$Res>
             freezed == regionCode
                 ? _value.regionCode
                 : regionCode // ignore: cast_nullable_to_non_nullable
+                    as String?,
+        provinceCode:
+            freezed == provinceCode
+                ? _value.provinceCode
+                : provinceCode // ignore: cast_nullable_to_non_nullable
                     as String?,
         country:
             freezed == country
@@ -228,9 +228,9 @@ class _$AddressImpl implements _Address {
   const _$AddressImpl({
     this.line1,
     this.line2,
-    this.postalCode,
     this.city,
     this.regionCode,
+    this.provinceCode,
     this.country,
     this.location,
   });
@@ -243,11 +243,11 @@ class _$AddressImpl implements _Address {
   @override
   final String? line2;
   @override
-  final String? postalCode;
-  @override
   final String? city;
   @override
   final String? regionCode;
+  @override
+  final String? provinceCode;
   @override
   final String? country;
   @override
@@ -255,7 +255,7 @@ class _$AddressImpl implements _Address {
 
   @override
   String toString() {
-    return 'Address(line1: $line1, line2: $line2, postalCode: $postalCode, city: $city, regionCode: $regionCode, country: $country, location: $location)';
+    return 'Address(line1: $line1, line2: $line2, city: $city, regionCode: $regionCode, provinceCode: $provinceCode, country: $country, location: $location)';
   }
 
   @override
@@ -265,11 +265,11 @@ class _$AddressImpl implements _Address {
             other is _$AddressImpl &&
             (identical(other.line1, line1) || other.line1 == line1) &&
             (identical(other.line2, line2) || other.line2 == line2) &&
-            (identical(other.postalCode, postalCode) ||
-                other.postalCode == postalCode) &&
             (identical(other.city, city) || other.city == city) &&
             (identical(other.regionCode, regionCode) ||
                 other.regionCode == regionCode) &&
+            (identical(other.provinceCode, provinceCode) ||
+                other.provinceCode == provinceCode) &&
             (identical(other.country, country) || other.country == country) &&
             (identical(other.location, location) ||
                 other.location == location));
@@ -281,9 +281,9 @@ class _$AddressImpl implements _Address {
     runtimeType,
     line1,
     line2,
-    postalCode,
     city,
     regionCode,
+    provinceCode,
     country,
     location,
   );
@@ -306,9 +306,9 @@ abstract class _Address implements Address {
   const factory _Address({
     final String? line1,
     final String? line2,
-    final String? postalCode,
     final String? city,
     final String? regionCode,
+    final String? provinceCode,
     final String? country,
     final GeoPoint? location,
   }) = _$AddressImpl;
@@ -320,11 +320,11 @@ abstract class _Address implements Address {
   @override
   String? get line2;
   @override
-  String? get postalCode;
-  @override
   String? get city;
   @override
   String? get regionCode;
+  @override
+  String? get provinceCode;
   @override
   String? get country;
   @override

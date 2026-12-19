@@ -12,12 +12,12 @@ import 'package:mocktail/mocktail.dart';
 class _MockAuthRepository extends Mock implements AuthRepository {}
 
 AuthSession _session({DateTime? expiry}) => AuthSession(
-      user: const AppUser(subject: 'sub-1', roles: {UserRole.customer}),
-      accessToken: 'access-token-1',
-      accessTokenExpiry: expiry ?? DateTime.now().add(const Duration(minutes: 5)),
-      refreshToken: 'refresh-token-1',
-      idToken: 'id-token-1',
-    );
+  user: const AppUser(subject: 'sub-1', roles: {UserRole.customer}),
+  accessToken: 'access-token-1',
+  accessTokenExpiry: expiry ?? DateTime.now().add(const Duration(minutes: 5)),
+  refreshToken: 'refresh-token-1',
+  idToken: 'id-token-1',
+);
 
 void main() {
   late _MockAuthRepository repository;
@@ -35,8 +35,9 @@ void main() {
 
   group('restoreSession (arranque)', () {
     test('sessão válida em secure storage -> authenticated', () async {
-      when(() => repository.restoreSession())
-          .thenAnswer((_) async => _session());
+      when(
+        () => repository.restoreSession(),
+      ).thenAnswer((_) async => _session());
 
       // build() já dispara restoreSession via Future.microtask.
       container.read(authControllerProvider);
@@ -44,10 +45,7 @@ void main() {
 
       final state = container.read(authControllerProvider);
       expect(state, isA<AuthStateAuthenticated>());
-      expect(
-        (state as AuthStateAuthenticated).user.subject,
-        'sub-1',
-      );
+      expect((state as AuthStateAuthenticated).user.subject, 'sub-1');
     });
 
     test('sem refresh token guardado -> unauthenticated(loggedOut)', () async {
@@ -86,8 +84,9 @@ void main() {
       'cancelado pelo utilizador no browser -> unauthenticated (caso de erro)',
       () async {
         when(() => repository.restoreSession()).thenAnswer((_) async => null);
-        when(() => repository.login())
-            .thenThrow(const AuthCancelledException());
+        when(
+          () => repository.login(),
+        ).thenThrow(const AuthCancelledException());
 
         final controller = container.read(authControllerProvider.notifier);
         await pumpMicrotasks();
@@ -105,8 +104,7 @@ void main() {
   });
 
   test('logout limpa a sessão e chama o repositório', () async {
-    when(() => repository.restoreSession())
-        .thenAnswer((_) async => _session());
+    when(() => repository.restoreSession()).thenAnswer((_) async => _session());
     when(() => repository.logout()).thenAnswer((_) async {});
 
     final controller = container.read(authControllerProvider.notifier);
@@ -126,26 +124,28 @@ void main() {
   });
 
   group('ensureFreshAccessToken (usado pelo interceptor HTTP)', () {
-    test('devolve o token em memória se não estiver perto de expirar',
-        () async {
-      when(() => repository.restoreSession())
-          .thenAnswer((_) async => _session());
+    test(
+      'devolve o token em memória se não estiver perto de expirar',
+      () async {
+        when(
+          () => repository.restoreSession(),
+        ).thenAnswer((_) async => _session());
 
-      final controller = container.read(authControllerProvider.notifier);
-      await pumpMicrotasks();
+        final controller = container.read(authControllerProvider.notifier);
+        await pumpMicrotasks();
 
-      final token = await controller.ensureFreshAccessToken();
+        final token = await controller.ensureFreshAccessToken();
 
-      expect(token, 'access-token-1');
-      // Não deve ter chamado restoreSession outra vez (só o do arranque).
-      verify(() => repository.restoreSession()).called(1);
-    });
+        expect(token, 'access-token-1');
+        // Não deve ter chamado restoreSession outra vez (só o do arranque).
+        verify(() => repository.restoreSession()).called(1);
+      },
+    );
 
     test('renova quando o token está perto de expirar', () async {
       when(() => repository.restoreSession()).thenAnswer(
-        (_) async => _session(
-          expiry: DateTime.now().add(const Duration(seconds: 5)),
-        ),
+        (_) async =>
+            _session(expiry: DateTime.now().add(const Duration(seconds: 5))),
       );
 
       final controller = container.read(authControllerProvider.notifier);
@@ -158,29 +158,30 @@ void main() {
       verify(() => repository.restoreSession()).called(2);
     });
 
-    test('sessão expirada ao renovar -> unauthenticated(sessionExpired)',
-        () async {
-      when(() => repository.restoreSession()).thenAnswer(
-        (_) async => _session(
-          expiry: DateTime.now().add(const Duration(seconds: 5)),
-        ),
-      );
+    test(
+      'sessão expirada ao renovar -> unauthenticated(sessionExpired)',
+      () async {
+        when(() => repository.restoreSession()).thenAnswer(
+          (_) async =>
+              _session(expiry: DateTime.now().add(const Duration(seconds: 5))),
+        );
 
-      final controller = container.read(authControllerProvider.notifier);
-      await pumpMicrotasks();
+        final controller = container.read(authControllerProvider.notifier);
+        await pumpMicrotasks();
 
-      // A partir daqui o refresh token deixou de ser válido.
-      when(() => repository.restoreSession()).thenAnswer((_) async => null);
+        // A partir daqui o refresh token deixou de ser válido.
+        when(() => repository.restoreSession()).thenAnswer((_) async => null);
 
-      final token = await controller.ensureFreshAccessToken();
+        final token = await controller.ensureFreshAccessToken();
 
-      expect(token, isNull);
-      final state = container.read(authControllerProvider);
-      expect(state, isA<AuthStateUnauthenticated>());
-      expect(
-        (state as AuthStateUnauthenticated).reason,
-        AuthUnauthenticatedReason.sessionExpired,
-      );
-    });
+        expect(token, isNull);
+        final state = container.read(authControllerProvider);
+        expect(state, isA<AuthStateUnauthenticated>());
+        expect(
+          (state as AuthStateUnauthenticated).reason,
+          AuthUnauthenticatedReason.sessionExpired,
+        );
+      },
+    );
   });
 }

@@ -11,27 +11,32 @@ class _MockServiMatchApi extends Mock implements ServiMatchApi {}
 class _FakeCreateServiceRequest extends Fake implements CreateServiceRequest {}
 
 CreateServiceRequest _input() => const CreateServiceRequest(
-      categoryId: 'cat-1',
-      title: 'Fuga de água na cozinha',
-      address: Address(city: 'Lisboa', postalCode: '1000-001'),
-    );
+  categoryId: 'cat-1',
+  title: 'Fuga de água na cozinha',
+  address: Address(
+    city: 'Maputo',
+    regionCode: 'MOZ.011.001',
+    provinceCode: 'MZ-MPM',
+    country: 'MZ',
+  ),
+);
 
 ServiceRequest _draft() => ServiceRequest(
-      id: 'req-1',
-      customerId: 'cust-1',
-      title: 'Fuga de água na cozinha',
-      status: RequestStatus.draft,
-      createdAt: DateTime.utc(2026, 1, 1),
-    );
+  id: 'req-1',
+  customerId: 'cust-1',
+  title: 'Fuga de água na cozinha',
+  status: RequestStatus.draft,
+  createdAt: DateTime.utc(2026, 1, 1),
+);
 
 ServiceRequest _published() => ServiceRequest(
-      id: 'req-1',
-      customerId: 'cust-1',
-      title: 'Fuga de água na cozinha',
-      status: RequestStatus.published,
-      createdAt: DateTime.utc(2026, 1, 1),
-      publishedAt: DateTime.utc(2026, 1, 1),
-    );
+  id: 'req-1',
+  customerId: 'cust-1',
+  title: 'Fuga de água na cozinha',
+  status: RequestStatus.published,
+  createdAt: DateTime.utc(2026, 1, 1),
+  publishedAt: DateTime.utc(2026, 1, 1),
+);
 
 void main() {
   setUpAll(() {
@@ -58,11 +63,13 @@ void main() {
           idempotencyKey: any(named: 'idempotencyKey'),
         ),
       ).thenAnswer((_) async => _draft());
-      when(() => api.publishRequest('req-1'))
-          .thenAnswer((_) async => _published());
+      when(
+        () => api.publishRequest('req-1'),
+      ).thenAnswer((_) async => _published());
 
-      final controller =
-          container.read(createRequestControllerProvider.notifier);
+      final controller = container.read(
+        createRequestControllerProvider.notifier,
+      );
       await controller.submit(_input());
 
       final state = container.read(createRequestControllerProvider);
@@ -82,8 +89,9 @@ void main() {
         ),
       ).thenThrow(Exception('falha simulada do servidor'));
 
-      final controller =
-          container.read(createRequestControllerProvider.notifier);
+      final controller = container.read(
+        createRequestControllerProvider.notifier,
+      );
       await controller.submit(_input());
 
       final state = container.read(createRequestControllerProvider);

@@ -104,7 +104,16 @@ class AppLocalizationsPt extends AppLocalizations {
   String get requestFormCityLabel => 'Cidade';
 
   @override
-  String get requestFormPostalCodeLabel => 'Código postal';
+  String get requestFormProvinceLabel => 'Província';
+
+  @override
+  String get requestFormDistrictLabel => 'Distrito';
+
+  @override
+  String get requestFormLine1Label => 'Rua/avenida e bairro';
+
+  @override
+  String get requestFormLine2Label => 'Ponto de referência';
 
   @override
   String get requestFormUrgencyLabel => 'Urgência';

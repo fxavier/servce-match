@@ -36,7 +36,7 @@ interface a partir do OpenAPI para esta combinação).
 
 Cobertura atual (suficiente para autenticar → criar pedido → ver
 propostas): `getAppVersionStatus`, `registerDeviceToken`,
-`deleteDeviceToken`, `listCategories`, `createRequest`, `getRequest`,
+`deleteDeviceToken`, `listCategories`, `listRegions`, `createRequest`, `getRequest`,
 `publishRequest`, `listRequestProposals`.
 
 Por implementar em rondas seguintes (mesma abordagem, mesmo comando): as

@@ -36,23 +36,17 @@ final goRouterProvider = Provider<GoRouter>((ref) {
         path: '/splash',
         builder: (context, state) => const _SplashPlaceholder(),
       ),
-      GoRoute(
-        path: '/login',
-        builder: (context, state) => const LoginScreen(),
-      ),
-      GoRoute(
-        path: '/home',
-        builder: (context, state) => const HomeScreen(),
-      ),
+      GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
+      GoRoute(path: '/home', builder: (context, state) => const HomeScreen()),
       GoRoute(
         path: '/requests/new',
         builder: (context, state) => const CreateRequestScreen(),
       ),
       GoRoute(
         path: '/requests/:requestId/proposals',
-        builder: (context, state) => ProposalsScreen(
-          requestId: state.pathParameters['requestId']!,
-        ),
+        builder:
+            (context, state) =>
+                ProposalsScreen(requestId: state.pathParameters['requestId']!),
       ),
     ],
   );
