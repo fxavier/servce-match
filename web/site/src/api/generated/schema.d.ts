@@ -85,6 +85,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/regions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar províncias e distritos
+         * @description Divisão administrativa de Moçambique usada em moradas e cobertura (ADR-0017 D2):
+         *     províncias (ISO 3166-2:MZ) com os seus distritos (P-code). Dados de referência,
+         *     mudam só por migração. Público e cacheável (`Cache-Control: public, max-age=86400`).
+         */
+        get: operations["listRegions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/uploads": {
         parameters: {
             query?: never;
@@ -506,9 +528,10 @@ export interface paths {
         put?: never;
         /**
          * Subscrever plano
-         * @description Inicia a subscrição de um plano para o prestador autenticado. Devolve dados para
-         *     completar o pagamento (ex.`checkoutUrl` ou referência). **Role:** `PROVIDER`.
-         *     A subscrição só fica `ACTIVE` após confirmação do pagamento por **webhook**.
+         * @description Inicia a subscrição de um plano para o prestador autenticado e envia um pedido de
+         *     pagamento por *push* (iMaliWay, ADR-0018) ao número pagador indicado. A subscrição
+         *     **nunca** fica `ACTIVE` nesta resposta: só após confirmação do pagamento por **webhook**
+         *     verificado ou por reconciliação. **Role:** `PROVIDER`.
          */
         post: operations["createSubscription"];
         delete?: never;
@@ -544,6 +567,73 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/subscriptions/me/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pagar agora
+         * @description Envia um pedido de pagamento por *push* para o ciclo em dívida: subscrição `PENDING`
+         *     cujo primeiro *push* falhou ou expirou, ou `PAST_DUE`. **Role:** `PROVIDER`.
+         */
+        post: operations["payMySubscriptionNow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/subscriptions/me/payer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Alterar o número pagador
+         * @description Substitui o número pagador e a carteira da subscrição (ADR-0018 D5). **Não** reenvia
+         *     nenhum *push*. **Role:** `PROVIDER`.
+         */
+        put: operations["changeMyPayer"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/subscriptions/me/non-renewal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Declarar não-renovação
+         * @description Marca a subscrição para não renovar no fim do período (`cancelAtPeriodEnd: true`);
+         *     o acesso mantém-se até `currentPeriodEnd`. **Role:** `PROVIDER`.
+         */
+        post: operations["declareNonRenewal"];
+        /**
+         * Retirar a não-renovação
+         * @description Desfaz a não-renovação (`cancelAtPeriodEnd: false`). **Role:** `PROVIDER`.
+         */
+        delete: operations["withdrawNonRenewal"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/webhooks/payments/{gateway}": {
         parameters: {
             query?: never;
@@ -555,8 +645,9 @@ export interface paths {
         put?: never;
         /**
          * Webhook de pagamento
-         * @description Recebe eventos do gateway (Stripe/Eupago/IfthenPay). **Não** usa OAuth: é autenticado
-         *     pela **assinatura** do gateway (header próprio). Processamento **idempotente** por `raw_event_id`.
+         * @description Recebe eventos do iMaliWay. **Não** usa OAuth: é autenticado por HMAC-SHA256
+         *     (`X-Webhook-Signature: sha256=…`, `X-Webhook-Timestamp`, janela de 5 min) e é
+         *     idempotente por `X-Webhook-Id`.
          */
         post: operations["paymentWebhook"];
         delete?: never;
@@ -585,6 +676,48 @@ export interface paths {
          *     `APPROVED → SUSPENDED`; qualquer outra devolve `409`. **Role:** `ADMIN`.
          */
         patch: operations["decideProviderApproval"];
+        trace?: never;
+    };
+    "/v1/admin/subscription-plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar todos os planos
+         * @description Todos os planos, incluindo inativos (ADR-0019). **Role:** `ADMIN`.
+         */
+        get: operations["listAllSubscriptionPlans"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/subscription-plans/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Atualizar um plano
+         * @description Substituição total dos campos editáveis de um plano existente (ADR-0019 D7/D9); não há
+         *     criação nem remoção. Sem `Idempotency-Key`: o `PUT` com substituição total é idempotente
+         *     por natureza. **Role:** `ADMIN`.
+         */
+        put: operations["updateSubscriptionPlan"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
 }
@@ -645,14 +778,25 @@ export interface components {
             lon: number;
         };
         Address: {
+            /** @description Rua/avenida e bairro (texto livre). */
             line1?: string;
+            /** @description Ponto de referência (texto livre). */
             line2?: string;
-            /** @example 1000-001 */
-            postalCode?: string;
             city?: string;
-            /** @description Código de região administrativa (concelho/distrito). */
+            /**
+             * @description ISO 3166-2:MZ. Tem de coincidir com a província do distrito, senão 400; se omitido, o servidor deriva-o do distrito e devolve-o.
+             * @example MZ-MPM
+             */
+            provinceCode?: string;
+            /**
+             * @description Distrito (P-code admin2 OCHA COD-AB, ADR-0017 D2). Tem de existir em GET /v1/regions, senão 400.
+             * @example MOZ.011.001
+             */
             regionCode?: string;
-            /** @example PT */
+            /**
+             * @description ISO 3166-1 alpha-2; só MZ é aceite.
+             * @example MZ
+             */
             country?: string;
             location?: components["schemas"]["GeoPoint"];
         };
@@ -667,6 +811,19 @@ export interface components {
             name: string;
             active: boolean;
         };
+        Province: {
+            /** @example MZ-MPM */
+            code: string;
+            /** @example Cidade de Maputo */
+            name: string;
+            districts: components["schemas"]["District"][];
+        };
+        District: {
+            /** @example MOZ.011.001 */
+            code: string;
+            /** @example KaMpfumo */
+            name: string;
+        };
         /** @enum {string} */
         UrgencyLevel: "LOW" | "NORMAL" | "HIGH" | "URGENT";
         /** @enum {string} */
@@ -678,10 +835,11 @@ export interface components {
         Money: {
             /**
              * Format: int64
-             * @example 4500
+             * @description MZN em centavos.
+             * @example 150000
              */
             amountCents: number;
-            /** @example EUR */
+            /** @example MZN */
             currency: string;
         };
         ImageRef: {
@@ -760,7 +918,11 @@ export interface components {
             categoryId: string;
             title: string;
             description?: string;
-            address: components["schemas"]["Address"];
+            /**
+             * @description Morada do pedido. O distrito (`regionCode`) é obrigatório na criação: o backend não
+             *     faz geocodificação, pelo que um pedido sem distrito não corresponde a nenhum prestador.
+             */
+            address: components["schemas"]["Address"] & Record<string, never>;
             urgency?: components["schemas"]["UrgencyLevel"];
             /** @description Texto livre com disponibilidade do cliente. */
             availability?: string;
@@ -824,11 +986,14 @@ export interface components {
             /** Format: uri */
             avatarUrl?: string | null;
         };
-        /** @description Zona de cobertura do prestador expressa por região administrativa. */
+        /** @description Zona de cobertura do prestador expressa por distrito. */
         ProviderZone: {
-            /** @description Código de região administrativa (concelho/distrito). */
+            /**
+             * @description Distrito (P-code admin2 OCHA COD-AB, ADR-0017 D2).
+             * @example MOZ.011.001
+             */
             regionCode: string;
-            /** @description Nome apresentável da região. */
+            /** @description Nome do distrito. */
             label: string;
         };
         /** @description Contagem de avaliações por número de estrelas (1 a 5). */
@@ -865,7 +1030,7 @@ export interface components {
             headline: string;
             bio?: string;
             categoryIds: string[];
-            /** @description Zonas de cobertura por região administrativa (modo `ADMIN_REGION`). */
+            /** @description Zonas de cobertura por distrito (modo `ADMIN_REGION`). */
             regionCodes: string[];
             /**
              * @description IDs de imagens previamente carregadas com `purpose: PROVIDER_PORTFOLIO`
@@ -1026,33 +1191,70 @@ export interface components {
             hasBadge?: boolean;
             active: boolean;
         };
-        CreateSubscription: {
+        /**
+         * @description Carteira móvel do número pagador (ADR-0018 D5; a carteira iMali fica de fora até a Paytek esclarecer o endereçamento — ledger D22).
+         * @enum {string}
+         */
+        PaymentWallet: "MPESA" | "EMOLA" | "MKESH";
+        /** @description Número pagador (D5). Nunca devolvido por extenso. */
+        PayerAccount: {
+            /** @example +258840000012 */
+            payerMsisdn: string;
+            wallet: components["schemas"]["PaymentWallet"];
+        };
+        /** @description Pagador com o número mascarado; o número completo nunca é devolvido. */
+        MaskedPayer: {
+            /** @example +258 84 ••• ••12 */
+            maskedMsisdn: string;
+            wallet: components["schemas"]["PaymentWallet"];
+        };
+        /**
+         * @description Resultado da tentativa de cobrança por *push*. O estado da subscrição fica `PENDING`
+         *     em qualquer dos casos; este valor distingue o que a UI deve mostrar.
+         *     - `PUSH_SENT`: pedido enviado — confirme no telemóvel.
+         *     - `ALREADY_PENDING`: já há um pedido vivo para este ciclo.
+         *     - `PAYER_REJECTED`: o gateway recusou (saldo, conta, limite).
+         *     - `OUTCOME_UNKNOWN`: sem resposta conclusiva; o estado resolve-se por webhook/reconciliação — consulte `GET /v1/subscriptions/me`.
+         * @enum {string}
+         */
+        ChargeAttemptStatus: "PUSH_SENT" | "ALREADY_PENDING" | "PAYER_REJECTED" | "OUTCOME_UNKNOWN";
+        ChargeAttempt: {
+            chargeStatus: components["schemas"]["ChargeAttemptStatus"];
+            wallet: components["schemas"]["PaymentWallet"];
+            /** @example +258 84 ••• ••12 */
+            maskedMsisdn: string;
+        };
+        CreateSubscription: components["schemas"]["PayerAccount"] & {
             /** Format: uuid */
             planId: string;
-            /** @enum {string} */
-            gateway: "stripe" | "eupago" | "ifthenpay" | "paypal";
-            /**
-             * Format: uri
-             * @description URL de retorno pós-checkout (web/deep link mobile).
-             */
-            returnUrl?: string;
         };
-        /** @description Dados para o cliente completar o pagamento. */
+        /** @description Resultado do arranque da subscrição; o pagamento confirma-se no telemóvel do pagador. */
         SubscriptionCheckout: {
             /** Format: uuid */
             subscriptionId: string;
             status: components["schemas"]["SubscriptionStatus"];
-            /**
-             * Format: uri
-             * @description Redirecionar (ex.Stripe).
-             */
-            checkoutUrl?: string | null;
-            /** @description Referência para métodos como Multibanco. */
-            paymentReference?: {
-                entity?: string;
-                reference?: string;
-                amount?: components["schemas"]["Money"];
-            } | null;
+            wallet: components["schemas"]["PaymentWallet"];
+            /** @example +258 84 ••• ••12 */
+            maskedMsisdn: string;
+            chargeStatus: components["schemas"]["ChargeAttemptStatus"];
+        };
+        /** @description Substituição total dos campos editáveis (ADR-0019 D9). Moeda fixa MZN; preço ≥ 1000 centavos (10 MT, mínimo do iMaliWay). Alterar o preço só afeta subscrições novas (D8); limites, boost e selo afetam todos os subscritores de imediato. */
+        UpdateSubscriptionPlan: {
+            name: string;
+            /** @description Moeda fixa MZN; mínimo 1000 centavos (10 MT). */
+            price: components["schemas"]["Money"] & {
+                amountCents?: unknown;
+                /** @constant */
+                currency?: "MZN";
+            };
+            /** @description null = ilimitado */
+            maxCategories: number | null;
+            /** @description null = ilimitado */
+            maxAreas: number | null;
+            /** @description Limite de entrada apenas (0 a 100; ADR-0019 D9). */
+            rankingBoost: number;
+            hasBadge: boolean;
+            active: boolean;
         };
         Subscription: {
             /** Format: uuid */
@@ -1066,7 +1268,16 @@ export interface components {
             currentPeriodStart?: string;
             /** Format: date-time */
             currentPeriodEnd?: string;
+            /** @description Não-renovação declarada pelo prestador (POST /v1/subscriptions/me/non-renewal). */
             cancelAtPeriodEnd?: boolean;
+            /** @description Preço acordado no checkout; as renovações cobram este valor (ADR-0019 D8). */
+            agreedPrice?: components["schemas"]["Money"];
+            payer?: components["schemas"]["MaskedPayer"] | null;
+            /**
+             * Format: date-time
+             * @description Fim do período de graça quando PAST_DUE (ADR-0018 D13).
+             */
+            graceEndsAt?: string | null;
         };
         /**
          * @description Estado de aprovação do prestador (`approval_status`). `PENDING` é o valor inicial;
@@ -1285,6 +1496,36 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Category"][];
+                };
+            };
+        };
+    };
+    listRegions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Províncias, cada uma com os seus distritos, ordenados por nome. */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Province"][];
+                };
+            };
+            /** @description Limite de pedidos excedido. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -1760,7 +2001,7 @@ export interface operations {
                 lat?: number;
                 /** @description Longitude do ponto de referência (WGS84). */
                 lon?: number;
-                /** @description Código de região administrativa (alternativa a lat/lon). */
+                /** @description Distrito (P-code admin2 OCHA COD-AB, ADR-0017 D2); alternativa a lat/lon. */
                 regionCode?: string;
                 /** @description Texto livre (full-text search). */
                 q?: string;
@@ -2017,6 +2258,7 @@ export interface operations {
                     "application/json": components["schemas"]["SubscriptionCheckout"];
                 };
             };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["UnprocessableEntity"];
@@ -2053,12 +2295,148 @@ export interface operations {
             };
         };
     };
+    payMySubscriptionNow: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Chave para tornar o `POST` idempotente (repetições devolvem o mesmo resultado). */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pedido processado; consultar `chargeStatus`. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChargeAttempt"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Nada a pagar agora (subscrição `ACTIVE` dentro do período, ou em estado terminal). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    changeMyPayer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayerAccount"];
+            };
+        };
+        responses: {
+            /** @description Pagador atualizado. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Subscription"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Subscrição em estado terminal. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    declareNonRenewal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Não-renovação declarada. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Subscription"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description A subscrição não está `ACTIVE` nem `PAST_DUE`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    withdrawNonRenewal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Não-renovação retirada. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Subscription"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Subscrição em estado terminal. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     paymentWebhook: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                gateway: "stripe" | "eupago" | "ifthenpay" | "paypal";
+                gateway: "imaliway";
             };
             cookie?: never;
         };
@@ -2131,6 +2509,58 @@ export interface operations {
                 };
             };
             422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    listAllSubscriptionPlans: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Lista completa de planos. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionPlan"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    updateSubscriptionPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSubscriptionPlan"];
+            };
+        };
+        responses: {
+            /** @description Plano atualizado. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionPlan"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
 }
