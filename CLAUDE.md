@@ -1,6 +1,7 @@
 # ServiMatch — Guia do Monorepo (contexto para agentes)
 
-Marketplace B2C que liga clientes a prestadores de serviços locais em Portugal.
+Marketplace B2C que liga clientes a prestadores de serviços locais em Moçambique
+(mercado único desde o ADR-0017; pagamentos pelo ADR-0018).
 Fonte de verdade da arquitetura: **`docs/ARQUITETURA.md`** e os **ADR** em `docs/adr/`.
 Contrato de API: **`docs/api/openapi.yaml`** (OpenAPI 3.1).
 
@@ -141,7 +142,7 @@ dependência de módulo nova, pedes, com motivo. É o que impede que
 
 ## 4. Invariantes de segurança (não negociáveis)
 
-Derivam dos ADR 0002, 0009, 0011, 0012 e 0013. Qualquer PR que os viole é
+Derivam dos ADR 0002, 0009, 0011, 0012, 0013 e 0018. Qualquer PR que os viole é
 rejeitado, sem exceção.
 
 - O backend é **apenas OAuth2 Resource Server**. Não emite tokens, não faz hash
@@ -180,12 +181,14 @@ rejeitado, sem exceção.
 - **A elegibilidade resolve-se na leitura, nunca a partir de estado projetado**
   (ADR-0011). O facto "subscrição" só é respondido por `billing`
   (`SubscriptionLifecycle`); o facto "aprovação" só por `providers`. Não se copia
-  o estado da subscrição para outra tabela, e o conjunto de estados que concede
-  visibilidade (`ACTIVE`/`PAST_DUE` + período válido) tem **um único literal** no
-  código, publicado por `billing`. Quem duplica a regra reabre o defeito.
-- Webhooks de pagamento: verificar assinatura, ser idempotentes (`raw_event_id`
-  único) e ter job de reconciliação. Nunca ativar subscrição a partir de um
-  evento não verificado.
+  o estado da subscrição para outra tabela, e a regra que concede visibilidade
+  (`ACTIVE`/`PAST_DUE` + período válido, ou `PAST_DUE` dentro do período de graça
+  — ADR-0018 D13) tem **um único literal** no código, publicado por `billing`, e
+  compara o fim do período e o fim da graça **na leitura** (falha fechada). Quem
+  duplica a regra reabre o defeito.
+- Webhooks de pagamento: verificar assinatura (e o *timestamp*, quando o gateway
+  o assina), ser idempotentes (`raw_event_id` único) e ter job de reconciliação.
+  Nunca ativar subscrição a partir de um evento não verificado.
 - Uploads: validar por *magic bytes*, nunca por extensão; servir por URL assinado
   com expiração.
 - **Dados de demonstração nunca chegam a produção** (ADR-0013). Vivem em
@@ -194,7 +197,8 @@ rejeitado, sem exceção.
   Configuração sozinha não é barreira: `SPRING_FLYWAY_LOCATIONS` no ambiente
   sobrepõe-se a qualquer `application*.yml`. Nenhum teste pode ler `db/seed`.
 - Segredos não entram no repositório. `.env.example` sim, `.env` não.
-- PII em logs: proibida. Correlacionar por `correlation_id`, não por email.
+- PII em logs: proibida — incluindo o número pagador (`payerMsisdn`, ADR-0018 D5),
+  que sai sempre mascarado na API. Correlacionar por `correlation_id`, não por email.
 
 ## 5. Convenções
 
@@ -202,6 +206,9 @@ rejeitado, sem exceção.
   pelo ADR-0003; a migração para Boot 4.x tem critérios definidos e exige ADR novo.
 - **Erros HTTP**: RFC 9457 Problem Details, `type` sob `https://errors.servimatch.pt/`.
 - **Dinheiro**: sempre `amountCents` (inteiro) + `currency` ISO-4217. Nunca `double`.
+  Mercado monomoeda `MZN` (centavos de metical); nenhum `EUR` em código novo.
+- **Locale e fuso** (ADR-0017 D10): formatação `pt-MZ` numa constante única por
+  cliente; apresentação e *jobs* de período em `Africa/Maputo`; armazenamento em UTC.
 - **Paginação**: cursor, envelope `{ items, page: { nextCursor } }`.
 - **Escritas não idempotentes**: aceitar cabeçalho `Idempotency-Key`.
 - **Idioma**: código, identificadores e mensagens de commit em inglês;
