@@ -1,6 +1,6 @@
 ---
 name: backend-payments
-description: Implementa subscrições e pagamentos — porta de domínio PaymentGateway com o adaptador iMaliWay (M-Pesa, e-Mola, mKesh, iMali por push USSD), renovação por push com período de graça, gestão de planos pelo administrador, ciclo de vida da subscrição, receção idempotente de webhooks assinados e reconciliação. Usa-o para faturação, planos, gating por subscrição e integração com gateways.
+description: Implementa subscrições e pagamentos — porta de domínio PaymentGateway com o adaptador iMaliWay (M-Pesa, e-Mola e mKesh por push USSD), renovação por push com período de graça, gestão de planos pelo administrador, ciclo de vida da subscrição, receção idempotente de webhooks assinados e reconciliação. Usa-o para faturação, planos, gating por subscrição e integração com gateways.
 tools: Read, Write, Edit, Glob, Grep, Bash, WebFetch
 model: sonnet
 ---
@@ -26,10 +26,14 @@ Uma **porta de domínio `PaymentGateway`** com três métodos — `requestCharge
 `ChargeOutcomeApplier`. O domínio não conhece o fornecedor; conhece "cobrar",
 "renovar", "não renovar" e eventos.
 
-- **iMaliWay** (Paytek) — gateway único; métodos `mpesa`, `emola`, `mkesh`,
-  `imali`, todos por **push USSD** ao número pagador.
-- Os adaptadores Stripe e Eupago/IfthenPay do mercado anterior (ADR-0007,
-  substituído) **saem** — remoção, não camada por cima.
+- **iMaliWay** (Paytek) — gateway único e o **único** adaptador; carteiras
+  aceites `MPESA`, `EMOLA`, `MKESH`, todas por **push USSD** ao número pagador.
+- A carteira `imali` está **excluída** (ADR-0018 D3): a conta é um número de 9
+  dígitos, não um MSISDN, e o endereçamento é pergunta em aberto à Paytek. Não a
+  acrescentes ao enum nem ao adaptador sem novo ADR.
+- Não há adaptadores Stripe, Eupago, IfthenPay nem PayPal: são do mercado
+  anterior (ADR-0007, substituído) e **removem-se** — remoção, não camada por
+  cima. Não os uses como referência de implementação.
 
 **Realidade que o desenho tem de refletir:** não há débito automático documentado
 sobre carteira móvel. A renovação é **conduzida por nós**: no fim do período,

@@ -108,7 +108,8 @@ Um caminho tem **um único agente com direito de escrita**. Os restantes podem l
 | `backend/**/modules/{billing,payments}/**` — exceto `package-info.java` | `backend-payments` |
 | `backend/src/main/resources/db/migration/**` | `db-migrations` |
 | `backend/src/main/resources/db/seed/**` (dados de demonstração dev-only, ADR-0013) | `db-migrations` |
-| `backend/src/test/**` (testes de integração transversais) | `qa-e2e` |
+| `backend/src/test/resources/{stripe,imaliway}/**` (*fixtures* dos adaptadores de pagamento) | `backend-payments` |
+| `backend/src/test/**` (testes de integração transversais) — exceto `test/resources/{stripe,imaliway}/**` | `qa-e2e` |
 | `web/**` | `web-frontend` |
 | `mobile/**` | `mobile-flutter` |
 | `infra/**`, `.github/workflows/**` | `platform-infra` |
@@ -131,6 +132,9 @@ Mapa das capacidades que não estavam atribuídas:
 | `GET`/`POST /v1/conversations/{id}/messages` | `modules/chat` | `backend-domain` |
 | `POST /v1/uploads` | `modules/uploads` | `backend-platform` |
 | `POST`/`DELETE /v1/device-tokens` | `modules/notifications` | `backend-platform` |
+| `GET /v1/regions` | `modules/geo` | `backend-matching` |
+| `GET /v1/admin/subscription-plans`, `PUT /v1/admin/subscription-plans/{code}` | `modules/billing` (escrita) + controlador em `modules/payments/web` | `backend-payments` |
+| `POST /v1/subscriptions/me/payments`, `PUT /v1/subscriptions/me/payer`, `POST`/`DELETE /v1/subscriptions/me/non-renewal` | `modules/payments` | `backend-payments` |
 | `GET /v1/app/version-status` | `platform/appversion` | `backend-platform` |
 
 **`package-info.java` é declaração de fronteira, não implementação.** O

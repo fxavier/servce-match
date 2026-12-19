@@ -7,7 +7,7 @@
   (substituído), ADR-0015 (D1, D2, D3 e D5 substituídos; D4 mantém-se), ADR-0016
   (mantém-se, com exceção temporária), ADR-0017, ADR-0019
 - **Decisões do ledger registadas:** D3, D4 (corrigido por D14), D5, D8, D12, D13,
-  D14, D15, D16, D17 (run `mozambique-market`)
+  D14, D15, D16, D17, D22 (run `mozambique-market`)
 
 ## Contexto e Problema
 
@@ -20,7 +20,8 @@ O dono do produto escolheu o **iMaliWay** (Paytek) como gateway. Da documentaç�
 pública (https://imaliway.co.mz/doc2/doc.html, lida em 2026-12-19):
 
 - `POST /payments` com `payment_type=push` envia um pedido de pagamento **USSD**
-  ao número do pagador; `payment_method` ∈ `mpesa`, `emola`, `mkesh`, `imali`.
+  ao número do pagador; a documentação lista `payment_method` ∈ `mpesa`, `emola`,
+  `mkesh`, `imali` (este último excluído por D3 — ver perguntas em aberto).
 - `partner_transaction_id` é **nosso**, com exatamente 12 caracteres
   alfanuméricos; reutilizá-lo devolve `406`.
 - `GET /payments/status` devolve `PENDING`, `SUCCESS`, `FAILED` ou `EXPIRED`.
@@ -63,7 +64,7 @@ gerar estado de dívida.
 
 ### Gateway
 
-1. **iMaliWay** (agregador: M-Pesa, e-Mola, mKesh, iMali num só contrato).
+1. **iMaliWay** (agregador: M-Pesa, e-Mola e mKesh num só contrato).
 2. **Integração direta por operador** (API M-Pesa da Vodacom, e-Mola, mKesh).
 3. **Gateway internacional de cartão** como único meio.
 
@@ -88,7 +89,12 @@ gerar estado de dívida.
 
 - O iMaliWay é o **único** gateway. A *port* `PaymentGateway` mantém-se como a
   abstração (um segundo gateway entra como adaptador novo, sem tocar no domínio).
-- Métodos oferecidos: `mpesa`, `emola`, `mkesh`, `imali`.
+- Métodos aceites: `MPESA`, `EMOLA`, `MKESH` (mapeados para `mpesa`, `emola`,
+  `mkesh` no adaptador). A carteira `imali` fica **excluída** até a Paytek
+  esclarecer o seu endereçamento: a conta iMali é um número de conta de 9 dígitos,
+  não um MSISDN, e o número pagador só é validado como MSISDN. Não se adivinha o
+  formato; a inclusão futura é aditiva (novo valor de enum) e exige resposta
+  escrita da Paytek.
 - **Stripe, Eupago, IfthenPay e PayPal saem** no run 2 — remoção, não camada por
   cima: adaptadores, `GatewayFamily`, `GatewayCode`, `ReturnUrlAllowlist`, colunas
   `gateway_*` de `subscription` e respetivos testes.
@@ -239,13 +245,15 @@ Perguntas em aberto à Paytek (do ledger):
 - Formato do nome do evento: `PAYMENT.SUCCESS` vs `payment.success`.
 - `RECURRING` (*Pay-By-Link*): como cobra cada ciclo (re-aprovação ou token)?
 - Credenciais de sandbox.
-- Acrescentadas aqui: máximo aceite em `expiration_datetime` (D17); se a conta
-  `imali` é endereçada pelo MSISDN ou por um número de conta distinto; existência
+- Acrescentadas aqui: máximo aceite em `expiration_datetime` (D17); existência
   de reembolso por API (D16).
+- **Carteira `imali` (excluída por D3 até resposta):** é endereçada pelo MSISDN
+  ou pelo número de conta de 9 dígitos? Se pela conta, que campo do pedido a
+  transporta e como se valida?
 
 ## Racional
 
-**Gateway.** O iMaliWay dá os três operadores e o iMali num só contrato, com
+**Gateway.** O iMaliWay dá os três operadores num só contrato, com
 webhook assinado, consulta de estado e referência nossa única — as três peças que
 o *hardening* atual já pressupõe. A integração direta por operador triplicaria
 contratos, assinaturas e reconciliação. Cartão como único meio exclui a maioria

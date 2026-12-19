@@ -5,7 +5,7 @@
 - **Decisores:** humano (dono do produto), `arquiteto`
 - **Relacionado:** ADR-0011 (D7, superfície `/v1/admin/**`), ADR-0013 (V15),
   ADR-0017, ADR-0018 (D8)
-- **Decisões do ledger registadas:** D7, D8, D9 (run `mozambique-market`)
+- **Decisões do ledger registadas:** D7, D8, D9, D26 (run `mozambique-market`)
 
 ## Contexto e Problema
 
@@ -74,6 +74,10 @@ Por **plano existente**: `price`, `name`, `max_categories`, `max_areas`,
 - **Moeda fixa `MZN`**: o campo de moeda não é editável.
 - O preço tem de ser positivo e **≥ 10 MT** (1 000 centavos) — mínimo do iMaliWay
   para `amount` (ADR-0018). Abaixo disso o push seria recusado no gateway.
+- **`ranking_boost` (`rankingBoost` no contrato) é um inteiro entre 0 e 100,
+  inclusive** (ledger D26). Fora do intervalo → `400` Problem Details. O limite
+  impede que um valor introduzido por engano faça o *boost* dominar a relevância
+  do ranking.
 - **Limites, `ranking_boost` e `has_badge` aplicam-se de imediato a todos os
   subscritores do plano** (regra de produto). O preço não: segue D8.
 
@@ -118,6 +122,9 @@ subscritor criaria planos fantasma impossíveis de explicar.
 - Uma alteração de preço por engano aplica-se a todos os *checkouts* seguintes até
   ser corrigida — não há fluxo de aprovação a dois.
 - Abre mais uma rota `/v1/admin/**`, com testes de autorização próprios.
+- **O teto de 100 é uma escolha de produto, não derivada do ranking**: se a
+  fórmula de relevância mudar de escala, o intervalo tem de ser revisto em
+  conjunto. Alargá-lo depois é aditivo; apertá-lo não é (ADR-0008).
 
 ## Alternativas rejeitadas
 
