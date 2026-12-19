@@ -35,7 +35,7 @@ INSERT INTO message (id, conversation_id, sender_id, body, sent_at, read_at) VAL
     ('6d8bbf28-22ba-5798-94f3-9510f399d179', '3e57f9cf-896d-50bb-8421-b62d2a1977b3', 'ca0edb3e-b5f6-580e-9267-0db35b037d0a', 'Perfeito, isso poupa-nos tempo. Consegue estar em casa numa sexta-feira de manhã para eu começar a preparação das paredes?', now() - make_interval(mins => 400), now() - make_interval(mins => 390)),
     ('c7171f62-2c24-5970-9e99-9fd14de4e398', '3e57f9cf-896d-50bb-8421-b62d2a1977b3', 'af3ddf84-3a13-56ec-beca-cfd0589e44ff', 'Pode ser sexta-feira de manhã, sim.', now() - make_interval(mins => 240), NULL),
     ('e70cdfc7-3b89-5345-ae74-2f8b7b09f242', '3e57f9cf-896d-50bb-8421-b62d2a1977b3', 'ca0edb3e-b5f6-580e-9267-0db35b037d0a', 'Combinado. Levo tudo o que preciso, só confirme a morada exata por favor.', now() - make_interval(mins => 238), NULL),
-    ('88c4de89-1fed-5109-9c30-2ffee8d05cac', '3e57f9cf-896d-50bb-8421-b62d2a1977b3', 'af3ddf84-3a13-56ec-beca-cfd0589e44ff', 'Av. Rio de Janeiro 12, campainha "3º Dto".', now() - make_interval(mins => 235), NULL)
+    ('88c4de89-1fed-5109-9c30-2ffee8d05cac', '3e57f9cf-896d-50bb-8421-b62d2a1977b3', 'af3ddf84-3a13-56ec-beca-cfd0589e44ff', 'Av. Eduardo Mondlane 12, porta do 3º andar.', now() - make_interval(mins => 235), NULL)
 ON CONFLICT (id) DO NOTHING;
 
 -- Marca de água de leitura por participante (V20): derivada das próprias
