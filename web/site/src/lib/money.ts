@@ -1,11 +1,12 @@
 import type { Money } from '../services/types';
+import { MARKET_LOCALE } from './locale';
 
 const formatterCache = new Map<string, Intl.NumberFormat>();
 
 function formatterFor(currency: string): Intl.NumberFormat {
   let formatter = formatterCache.get(currency);
   if (!formatter) {
-    formatter = new Intl.NumberFormat('pt-PT', { style: 'currency', currency });
+    formatter = new Intl.NumberFormat(MARKET_LOCALE, { style: 'currency', currency });
     formatterCache.set(currency, formatter);
   }
   return formatter;
@@ -15,15 +16,15 @@ function formatterFor(currency: string): Intl.NumberFormat {
  * Formata dinheiro a partir de `amountCents` (inteiro) + `currency`
  * (CLAUDE.md §5). A única operação em vírgula flutuante é esta divisão por
  * 100 para *apresentação*; nunca se soma, subtrai ou compara dinheiro em
- * `number` — isso faz-se sempre sobre os cêntimos inteiros.
+ * `number` — isso faz-se sempre sobre os centavos inteiros.
  */
 export function formatMoney(money: Money): string {
   return formatterFor(money.currency).format(money.amountCents / 100);
 }
 
-/** Converte um valor introduzido em euros (string do input, ex. "39,90") para cêntimos inteiros. */
-export function eurosToCents(input: string): number | undefined {
-  const normalized = input.trim().replace(/\s|€/g, '').replace(/\./g, '').replace(',', '.');
+/** Converte um valor introduzido em meticais (string do input, ex. "39,90") para centavos inteiros. */
+export function meticaisToCents(input: string): number | undefined {
+  const normalized = input.trim().replace(/\s|MTn|MT/gi, '').replace(/\./g, '').replace(',', '.');
   if (normalized === '') return undefined;
   if (!/^\d+(\.\d{1,2})?$/.test(normalized)) return undefined;
   const [whole, fraction = ''] = normalized.split('.');
@@ -31,7 +32,7 @@ export function eurosToCents(input: string): number | undefined {
   return Number.isFinite(cents) ? cents : undefined;
 }
 
-/** Formata cêntimos como euros para reintroduzir num input mascarado (ex. `3990` -> "39,90"). */
-export function centsToEurosInput(cents: number): string {
+/** Formata centavos como meticais para reintroduzir num input mascarado (ex. `3990` -> "39,90"). */
+export function centsToMeticaisInput(cents: number): string {
   return (cents / 100).toFixed(2).replace('.', ',');
 }

@@ -5,7 +5,8 @@ import { Input } from '../../components/ui/Input';
 import { Textarea } from '../../components/ui/Textarea';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { RatingStars } from '../../components/ui/RatingStars';
-import { eurosToCents, formatMoney } from '../../lib/money';
+import { MARKET_CURRENCY } from '../../lib/locale';
+import { formatMoney, meticaisToCents } from '../../lib/money';
 import { fieldErrorsFrom, isSubscriptionRequired, throwProblem, toProblem } from '../../lib/problem';
 import { services } from '../../services';
 import type { Proposal } from '../../services/types';
@@ -26,7 +27,7 @@ export function ProposalForm({ requestId, providerName, providerRating, provider
   const [leadTimeDays, setLeadTimeDays] = useState('3');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
-  const cents = eurosToCents(priceInput);
+  const cents = meticaisToCents(priceInput);
 
   const mutation = useMutation({
     mutationFn: async () => {
@@ -38,7 +39,7 @@ export function ProposalForm({ requestId, providerName, providerRating, provider
         });
       }
       return services.proposals.create(requestId, {
-        price: { amountCents: cents, currency: 'EUR' },
+        price: { amountCents: cents, currency: MARKET_CURRENCY },
         description,
         leadTimeDays: Number(leadTimeDays) || undefined,
       });
@@ -66,7 +67,7 @@ export function ProposalForm({ requestId, providerName, providerRating, provider
   return (
     <div className="grid gap-8 lg:grid-cols-[1fr_320px]">
       <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
-        <Field id="proposal-price" label="Preço (EUR)" required error={fieldErrors.price} hint="Ex.: 75,00">
+        <Field id="proposal-price" label="Preço (MZN)" required error={fieldErrors.price} hint="Ex.: 1500,00">
           <Input
             id="proposal-price"
             inputMode="decimal"
@@ -116,7 +117,7 @@ export function ProposalForm({ requestId, providerName, providerRating, provider
           <p className="text-card-title font-display font-semibold text-foreground">{providerName}</p>
           <RatingStars value={providerRating} count={providerRatingCount} className="mt-1" />
           <p className="mt-3 font-display text-2xl font-bold tabular-nums text-foreground">
-            {cents !== undefined ? formatMoney({ amountCents: cents, currency: 'EUR' }) : '— €'}
+            {cents !== undefined ? formatMoney({ amountCents: cents, currency: MARKET_CURRENCY }) : '— MTn'}
           </p>
           {leadTimeDays ? <p className="mt-1 text-caption text-muted">Prazo: {leadTimeDays} dia(s)</p> : null}
           {description ? <p className="mt-3 text-body text-muted">{description}</p> : null}

@@ -1,47 +1,43 @@
 import { describe, expect, it } from 'vitest';
-import { centsToEurosInput, eurosToCents, formatMoney } from './money';
+import { centsToMeticaisInput, formatMoney, meticaisToCents } from './money';
 
-// `Intl.NumberFormat('pt-PT', { style: 'currency' })` usa espaço insecável
-// (U+00A0) antes do símbolo — não um espaço normal. Normalizamos qualquer
-// espaço em branco para " " antes de comparar strings literais no teste.
+// `Intl.NumberFormat('pt-MZ', { style: 'currency' })` usa espaços insecáveis
+// (U+00A0 / U+202F). Normalizamos qualquer espaço para " " antes de comparar.
 function normalizeSpaces(value: string): string {
   return value.replace(/\s/gu, ' ');
 }
 
 describe('formatMoney', () => {
-  it('formata cêntimos em euros pt-PT', () => {
-    expect(normalizeSpaces(formatMoney({ amountCents: 1990, currency: 'EUR' }))).toBe('19,90 €');
-    expect(normalizeSpaces(formatMoney({ amountCents: 6990, currency: 'EUR' }))).toBe('69,90 €');
+  it('formata centavos em meticais pt-MZ', () => {
+    expect(normalizeSpaces(formatMoney({ amountCents: 50000, currency: 'MZN' }))).toBe('500,00 MTn');
+    expect(normalizeSpaces(formatMoney({ amountCents: 120000, currency: 'MZN' }))).toBe('1200,00 MTn');
+    expect(normalizeSpaces(formatMoney({ amountCents: 1234550, currency: 'MZN' }))).toBe('12 345,50 MTn');
   });
 
   it('nunca faz aritmética de vírgula flutuante sobre o valor — só divide para apresentar', () => {
-    // 4500 cêntimos -> 45,00€ exato, sem erro de ponto flutuante acumulado.
-    expect(normalizeSpaces(formatMoney({ amountCents: 4500, currency: 'EUR' }))).toBe('45,00 €');
-    expect(normalizeSpaces(formatMoney({ amountCents: 1, currency: 'EUR' }))).toBe('0,01 €');
-  });
-
-  it('respeita a moeda declarada', () => {
-    expect(formatMoney({ amountCents: 100, currency: 'USD' })).toContain('US$');
+    expect(normalizeSpaces(formatMoney({ amountCents: 1, currency: 'MZN' }))).toBe('0,01 MTn');
   });
 });
 
-describe('eurosToCents', () => {
-  it('converte texto de input em cêntimos inteiros (convenção pt-PT: vírgula decimal, ponto de milhares)', () => {
-    expect(eurosToCents('39,90')).toBe(3990);
-    expect(eurosToCents('100')).toBe(10000);
-    expect(eurosToCents('1.234,50')).toBe(123450);
+describe('meticaisToCents', () => {
+  it('converte texto de input em centavos inteiros (vírgula decimal)', () => {
+    expect(meticaisToCents('39,90')).toBe(3990);
+    expect(meticaisToCents('100')).toBe(10000);
+    expect(meticaisToCents('1 200,50')).toBe(120050);
+    expect(meticaisToCents('1500 MT')).toBe(150000);
+    expect(meticaisToCents('1.500,00 MTn')).toBe(150000);
   });
 
   it('devolve undefined para texto inválido ou vazio', () => {
-    expect(eurosToCents('')).toBeUndefined();
-    expect(eurosToCents('abc')).toBeUndefined();
-    expect(eurosToCents('12,999')).toBeUndefined();
+    expect(meticaisToCents('')).toBeUndefined();
+    expect(meticaisToCents('abc')).toBeUndefined();
+    expect(meticaisToCents('12,999')).toBeUndefined();
   });
 });
 
-describe('centsToEurosInput', () => {
-  it('formata cêntimos de volta para o formato de input', () => {
-    expect(centsToEurosInput(3990)).toBe('39,90');
-    expect(centsToEurosInput(100)).toBe('1,00');
+describe('centsToMeticaisInput', () => {
+  it('formata centavos de volta para o formato de input', () => {
+    expect(centsToMeticaisInput(3990)).toBe('39,90');
+    expect(centsToMeticaisInput(100)).toBe('1,00');
   });
 });

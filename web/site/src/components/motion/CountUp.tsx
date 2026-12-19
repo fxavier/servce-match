@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useInView, useReducedMotion } from 'motion/react';
+import { MARKET_LOCALE } from '../../lib/locale';
 
 export interface CountUpProps {
   value: number;
@@ -38,7 +39,7 @@ export function CountUp({ value, durationMs = 1200, suffix = '', prefix = '', fo
   return (
     <span ref={ref} className={className}>
       {prefix}
-      {formatter ? formatter(display) : display.toLocaleString('pt-PT')}
+      {formatter ? formatter(display) : display.toLocaleString(MARKET_LOCALE)}
       {suffix}
     </span>
   );

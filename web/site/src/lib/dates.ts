@@ -1,17 +1,20 @@
+import { MARKET_LOCALE, MARKET_TIME_ZONE } from './locale';
+
 /**
  * O contrato transporta datas em ISO 8601/RFC 3339 UTC (CLAUDE.md §5).
- * `Date` já as interpreta como UTC ao fazer `parse`; formata-se sempre no
- * fuso local do browser para apresentação.
+ * `Date` já as interpreta como UTC ao fazer `parse`; apresenta-se sempre em
+ * o fuso do mercado (ADR-0017 D10), nunca no fuso do browser.
  */
 export function formatDateTime(iso: string): string {
-  return new Intl.DateTimeFormat('pt-PT', {
+  return new Intl.DateTimeFormat(MARKET_LOCALE, {
     dateStyle: 'medium',
     timeStyle: 'short',
+    timeZone: MARKET_TIME_ZONE,
   }).format(new Date(iso));
 }
 
 export function formatDate(iso: string): string {
-  return new Intl.DateTimeFormat('pt-PT', { dateStyle: 'medium' }).format(new Date(iso));
+  return new Intl.DateTimeFormat(MARKET_LOCALE, { dateStyle: 'medium', timeZone: MARKET_TIME_ZONE }).format(new Date(iso));
 }
 
 const RELATIVE_UNITS: { unit: Intl.RelativeTimeFormatUnit; ms: number }[] = [
@@ -22,7 +25,7 @@ const RELATIVE_UNITS: { unit: Intl.RelativeTimeFormatUnit; ms: number }[] = [
   { unit: 'minute', ms: 60 * 1000 },
 ];
 
-const relativeFormatter = new Intl.RelativeTimeFormat('pt-PT', { numeric: 'auto' });
+const relativeFormatter = new Intl.RelativeTimeFormat(MARKET_LOCALE, { numeric: 'auto' });
 
 /** "há 12 min", "há 3 h", "ontem" — usado nos eyebrows Plex Mono de metadados (§5.2). */
 export function formatRelativeTime(iso: string, now: Date = new Date()): string {
