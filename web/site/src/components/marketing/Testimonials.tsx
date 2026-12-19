@@ -6,13 +6,13 @@ const TESTIMONIALS = [
     quote:
       'Publiquei o pedido às 9h e às 13h já tinha três orçamentos comparáveis. Escolhi o Carlos e a fuga ficou resolvida no mesmo dia.',
     author: 'Mariana Costa',
-    location: 'Lisboa',
+    location: 'Maputo',
   },
   {
     quote:
       'Como prestador, a diferença é não perder tempo a negociar com quem só quer "só perguntar". Chegam pedidos já qualificados da minha zona.',
     author: 'Carlos Silva',
-    location: 'Canalizações Silva & Filhos · Lisboa',
+    location: 'Canalizações Silva & Filhos · Maputo',
   },
 ];
 

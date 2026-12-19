@@ -6,8 +6,8 @@ import type { ProvidersService } from '../interfaces';
  * `GET /v1/search/providers` devolve `ProviderSummary` — sem `bio`,
  * `location`, zonas nem portfólio (só `GET /v1/providers/{id}`/`me` têm
  * isso). Devolver `ProviderSummary` tal como veio, em vez de fabricar um
- * `ProviderProfile` com valores por omissão (ex. localização fixa em
- * Lisboa) — um marcador de mapa inventado é pior do que não ter mapa.
+ * `ProviderProfile` com valores por omissão (ex. localização fixa numa
+ * cidade) — um marcador de mapa inventado é pior do que não ter mapa.
  */
 export const providersServiceHttp: ProvidersService = {
   async search(params) {

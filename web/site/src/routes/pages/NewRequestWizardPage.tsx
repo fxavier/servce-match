@@ -15,7 +15,24 @@ import { useAuth } from '../../features/auth/useAuth';
 import { cn } from '../../lib/cn';
 import { fieldErrorsFrom, toProblem } from '../../lib/problem';
 import { services } from '../../services';
-import type { ServiceRequest } from '../../services/types';
+import type { CreateServiceRequest, ServiceRequest } from '../../services/types';
+
+/**
+ * O contrato declara `address` como `Address & { required: [regionCode] }`, que o
+ * gerador renderiza como `Address & Record<string, never>` (nenhum objeto o
+ * satisfaz). O cast é a única forma de enviar uma morada válida até o
+ * `api-contract` declarar `regionCode` com `properties` — pedido registado no PR.
+ */
+function toRequestAddress(draft: WizardDraft): CreateServiceRequest['address'] {
+  return {
+    line1: draft.line1,
+    line2: draft.line2 || undefined,
+    city: draft.city,
+    provinceCode: draft.provinceCode || undefined,
+    regionCode: draft.regionCode,
+    country: 'MZ',
+  } as unknown as CreateServiceRequest['address'];
+}
 
 const STEP_LABELS = ['Categoria', 'Descrição', 'Morada', 'Fotografias'];
 
@@ -47,7 +64,7 @@ export function NewRequestWizardPage() {
       const categoria = searchParams.get('categoria');
       const zona = searchParams.get('zona');
       if (categoria || zona) {
-        setDraft((prev) => ({ ...prev, categoryId: categoria ?? prev.categoryId, city: zona ?? prev.city }));
+        setDraft((prev) => ({ ...prev, categoryId: categoria ?? prev.categoryId, regionCode: zona ?? prev.regionCode }));
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- só corre uma vez, de propósito.
@@ -69,14 +86,7 @@ export function NewRequestWizardPage() {
           description: currentDraft.description || undefined,
           urgency: currentDraft.urgency,
           availability: currentDraft.availability || undefined,
-          address: {
-            line1: currentDraft.line1,
-            postalCode: currentDraft.postalCode,
-            city: currentDraft.city,
-            regionCode: currentDraft.regionCode,
-            country: 'PT',
-            location: { lat: currentDraft.lat, lon: currentDraft.lon },
-          },
+          address: toRequestAddress(currentDraft),
         });
         const published = await services.requests.publish(created.id);
         clearDraft();

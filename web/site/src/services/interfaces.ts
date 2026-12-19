@@ -14,6 +14,10 @@ import type {
   CreateServiceRequest,
   CreateSubscription,
   CreateUpload,
+  ChargeAttempt,
+  PayerAccount,
+  Province,
+  UpdateSubscriptionPlan,
   Message,
   MessagePage,
   Proposal,
@@ -98,6 +102,18 @@ export interface SubscriptionsService {
   listPlans(): Promise<SubscriptionPlan[]>;
   current(): Promise<Subscription | undefined>;
   create(body: CreateSubscription): Promise<SubscriptionCheckout>;
+  /** `POST /v1/subscriptions/me/payments` — nova tentativa de cobrança por push. */
+  payNow(idempotencyKey: string): Promise<ChargeAttempt>;
+  /** `PUT /v1/subscriptions/me/payer` — troca o número/carteira pagador (ADR-0018 D5). */
+  changePayer(body: PayerAccount): Promise<Subscription>;
+  /** `POST`/`DELETE /v1/subscriptions/me/non-renewal` — não-renovação, não cancelamento. */
+  declareNonRenewal(): Promise<Subscription>;
+  withdrawNonRenewal(): Promise<Subscription>;
+}
+
+export interface RegionsService {
+  /** `GET /v1/regions` — províncias com os seus distritos (dado de referência, ADR-0017 D2). */
+  list(): Promise<Province[]>;
 }
 
 export interface UploadsService {
@@ -126,6 +142,10 @@ export interface AdminService {
    * idempotência; ver `platform/idempotency`).
    */
   decideProviderApproval(providerId: string, body: UpdateProviderApproval, idempotencyKey: string): Promise<ProviderApproval>;
+  /** `GET /v1/admin/subscription-plans` — todos os planos, incluindo inativos (ADR-0019). */
+  listAllPlans(): Promise<SubscriptionPlan[]>;
+  /** `PUT /v1/admin/subscription-plans/{code}` — o servidor é a autoridade sobre a validação. */
+  updatePlan(code: string, body: UpdateSubscriptionPlan): Promise<SubscriptionPlan>;
 }
 
 export interface Services {
@@ -139,4 +159,5 @@ export interface Services {
   uploads: UploadsService;
   providerDashboard: ProviderDashboardService;
   admin: AdminService;
+  regions: RegionsService;
 }

@@ -6,10 +6,11 @@ import { Chip } from '../../components/ui/Chip';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { Field } from '../../components/ui/Field';
 import { Input } from '../../components/ui/Input';
+import { Select } from '../../components/ui/Select';
 import { SkeletonText } from '../../components/ui/Skeleton';
 import { Textarea } from '../../components/ui/Textarea';
 import { useCategories } from '../../features/categories/useCategories';
-import { REGIONS } from '../../constants/regions';
+import { useRegions } from '../../features/regions/useRegions';
 import { toProblem } from '../../lib/problem';
 import { services } from '../../services';
 
@@ -32,6 +33,8 @@ import { services } from '../../services';
 export function ProviderProfileEditPage() {
   const queryClient = useQueryClient();
   const { data: categories } = useCategories();
+  const { data: provinces } = useRegions();
+  const [provinceCode, setProvinceCode] = useState('');
   const [saved, setSaved] = useState(false);
   const [headline, setHeadline] = useState('');
   const [bio, setBio] = useState('');
@@ -53,6 +56,11 @@ export function ProviderProfileEditPage() {
     setCategoryIds(categories.filter((category) => profile.categoryNames.includes(category.name)).map((category) => category.id));
     setRegionCodes(profile.zones.map((zone) => zone.regionCode));
   }, [profile, categories]);
+
+  // Distritos da província escolhida + os já selecionados noutras províncias
+  // (continuam visíveis, para não se perderem de vista ao navegar).
+  const allDistricts = (provinces ?? []).flatMap((province) => province.districts.map((district) => ({ ...district, provinceCode: province.code })));
+  const visibleDistricts = allDistricts.filter((district) => district.provinceCode === provinceCode || regionCodes.includes(district.code));
 
   const hasExistingPortfolio = (profile?.portfolioImageUrls.length ?? 0) > 0;
 
@@ -142,16 +150,26 @@ export function ProviderProfileEditPage() {
             </div>
           </div>
 
-          <div>
-            <span className="text-sm font-medium text-foreground">Zonas de atuação</span>
+          <fieldset>
+            <legend className="text-sm font-medium text-foreground">Distritos de atuação</legend>
+            <div className="mt-2 max-w-xs">
+              <Select aria-label="Província" value={provinceCode} onChange={(event) => setProvinceCode(event.target.value)}>
+                <option value="">Escolha a província</option>
+                {(provinces ?? []).map((province) => (
+                  <option key={province.code} value={province.code}>
+                    {province.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
             <div className="mt-2 flex flex-wrap gap-2">
-              {REGIONS.map((region) => (
-                <Chip key={region.code} selected={regionCodes.includes(region.code)} onClick={() => toggleRegion(region.code)}>
-                  {region.label}
+              {visibleDistricts.map((district) => (
+                <Chip key={district.code} selected={regionCodes.includes(district.code)} onClick={() => toggleRegion(district.code)}>
+                  {district.name}
                 </Chip>
               ))}
             </div>
-          </div>
+          </fieldset>
 
           {hasExistingPortfolio ? (
             <div className="flex flex-col gap-2 rounded-md border border-orange-500/30 bg-orange-500/5 p-3.5">

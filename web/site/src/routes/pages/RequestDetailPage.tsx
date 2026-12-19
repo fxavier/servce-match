@@ -7,6 +7,7 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { SkeletonText } from '../../components/ui/Skeleton';
 import { RequestStatusStepper } from '../../features/requests/RequestStatusStepper';
+import { districtName, useRegions } from '../../features/regions/useRegions';
 import { ProposalsComparisonList } from '../../features/proposals/ProposalsComparisonList';
 import { formatMoney } from '../../lib/money';
 import { toProblem } from '../../lib/problem';
@@ -16,6 +17,7 @@ import type { Proposal } from '../../services/types';
 export function RequestDetailPage() {
   const { requestId } = useParams<{ requestId: string }>();
   const queryClient = useQueryClient();
+  const { data: provinces } = useRegions();
   const [confirmProposalId, setConfirmProposalId] = useState<string | undefined>(undefined);
 
   const requestQuery = useQuery({
@@ -80,8 +82,7 @@ export function RequestDetailPage() {
         <div>
           <dt className="inline">Morada: </dt>
           <dd className="inline font-medium text-foreground">
-            {request.address?.city ?? '—'}
-            {request.address?.postalCode ? `, ${request.address.postalCode}` : ''}
+            {[request.address?.line1, request.address?.city, districtName(provinces, request.address?.regionCode)].filter(Boolean).join(', ') || '—'}
           </dd>
         </div>
         <div>

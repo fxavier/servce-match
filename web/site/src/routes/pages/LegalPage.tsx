@@ -20,7 +20,7 @@ export function TermsPage() {
         <p className="mt-3 text-caption text-muted">Última atualização: janeiro de 2026 (documento de protótipo).</p>
       </Reveal>
       <LegalSection title="1. Objeto">
-        O ServiMatch é um marketplace que liga clientes a prestadores de serviços locais em Portugal. A plataforma
+        O ServiMatch é um marketplace que liga clientes a prestadores de serviços locais em Moçambique. A plataforma
         facilita o contacto e o acordo entre as partes; a execução do serviço é sempre um acordo direto entre cliente
         e prestador.
       </LegalSection>
@@ -52,7 +52,7 @@ export function PrivacyPage() {
       </Reveal>
       <LegalSection title="1. Dados que recolhemos">
         Nome, email, morada aproximada e conteúdo dos pedidos/propostas que publica. Para prestadores, também dados
-        de faturação da subscrição, tratados pelo gateway de pagamento — nunca guardamos dados de cartão.
+        de faturação da subscrição, tratados pelo operador de carteira móvel (M-Pesa, e-Mola, mKesh) — guardamos apenas o número mascarado.
       </LegalSection>
       <LegalSection title="2. Como usamos os dados">
         Para operar o matching, mostrar perfis públicos, processar subscrições e comunicar consigo sobre a sua conta.

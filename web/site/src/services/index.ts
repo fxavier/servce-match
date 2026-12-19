@@ -4,6 +4,7 @@ import { chatServiceHttp } from './http/chatService';
 import { providerDashboardServiceHttp } from './http/providerDashboardService';
 import { providersServiceHttp } from './http/providersService';
 import { proposalsServiceHttp } from './http/proposalsService';
+import { regionsServiceHttp } from './http/regionsService';
 import { requestsServiceHttp } from './http/requestsService';
 import { reviewsServiceHttp } from './http/reviewsService';
 import { subscriptionsServiceHttp } from './http/subscriptionsService';
@@ -27,6 +28,7 @@ export const services: Services = {
   uploads: uploadsServiceHttp,
   providerDashboard: providerDashboardServiceHttp,
   admin: adminServiceHttp,
+  regions: regionsServiceHttp,
 };
 
 export * from './interfaces';

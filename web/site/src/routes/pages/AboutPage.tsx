@@ -6,7 +6,7 @@ export function AboutPage() {
     <div className="mx-auto max-w-3xl px-5 py-[clamp(3rem,6vw,5rem)] sm:px-8">
       <Seo
         title="Sobre nós"
-        description="O ServiMatch liga clientes a prestadores de serviços locais verificados em Portugal."
+        description="O ServiMatch liga clientes a prestadores de serviços locais verificados em Moçambique."
         canonicalPath="/sobre"
       />
       <Reveal>
@@ -25,7 +25,7 @@ export function AboutPage() {
             comissões escondidas sobre o valor do serviço.
           </p>
           <p>
-            Somos uma equipa pequena, focada em Portugal, a construir com cuidado cada detalhe: da verificação de
+            Somos uma equipa pequena, focada em Moçambique, a construir com cuidado cada detalhe: da verificação de
             perfis à forma como apresentamos um preço.
           </p>
         </div>

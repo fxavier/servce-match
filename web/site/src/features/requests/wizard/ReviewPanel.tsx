@@ -1,10 +1,13 @@
 import { useCategories } from '../../categories/useCategories';
+import { districtName, useRegions } from '../../regions/useRegions';
 import type { WizardDraft } from '../wizardSchemas';
 
 const URGENCY_LABEL: Record<string, string> = { LOW: 'Sem pressa', NORMAL: 'Normal', HIGH: 'Prioritário', URGENT: 'Urgente' };
 
 export function ReviewPanel({ draft, photoCount }: { draft: WizardDraft; photoCount: number }) {
   const { data: categories } = useCategories();
+  const { data: provinces } = useRegions();
+  const district = districtName(provinces, draft.regionCode);
   const category = categories?.find((candidate) => candidate.id === draft.categoryId);
 
   return (
@@ -26,7 +29,7 @@ export function ReviewPanel({ draft, photoCount }: { draft: WizardDraft; photoCo
         <div>
           <dt className="text-caption text-muted">Morada</dt>
           <dd className="font-medium text-foreground">
-            {draft.line1 ? `${draft.line1}, ${draft.postalCode} ${draft.city}` : '—'}
+            {draft.line1 ? [draft.line1, draft.city, district].filter(Boolean).join(', ') : '—'}
           </dd>
         </div>
         <div>

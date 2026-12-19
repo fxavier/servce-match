@@ -26,13 +26,23 @@ describe('stepDetailsSchema — validação Zod do passo 2', () => {
 });
 
 describe('stepAddressSchema — validação Zod do passo 3', () => {
-  it('rejeita código postal em formato inválido', () => {
-    const result = stepAddressSchema.safeParse({ line1: 'Rua X, 10', postalCode: '1000001', city: 'Lisboa', regionCode: 'PT-LIS' });
-    expect(result.success).toBe(false);
+  const valid = { line1: 'Av. Julius Nyerere, 120', city: 'Maputo', provinceCode: 'MZ-MPM', regionCode: 'MOZ.011.001' };
+
+  it('aceita morada com distrito e província', () => {
+    expect(stepAddressSchema.safeParse(valid).success).toBe(true);
   });
 
-  it('aceita morada completa com código postal no formato 0000-000', () => {
-    const result = stepAddressSchema.safeParse({ line1: 'Rua X, 10', postalCode: '1000-001', city: 'Lisboa', regionCode: 'PT-LIS' });
-    expect(result.success).toBe(true);
+  it('rejeita distrito em falta com a mensagem do distrito', () => {
+    const result = stepAddressSchema.safeParse({ ...valid, regionCode: '' });
+    expect(result.success).toBe(false);
+    if (!result.success) expect(result.error.issues[0]?.message).toBe('Escolha o distrito.');
+  });
+
+  it('só tem os campos de morada de Moçambique (sem código postal)', () => {
+    expect(Object.keys(stepAddressSchema.shape).sort()).toEqual(['city', 'line1', 'line2', 'provinceCode', 'regionCode']);
+  });
+
+  it('o ponto de referência é opcional', () => {
+    expect(stepAddressSchema.safeParse({ ...valid, line2: 'Junto à farmácia' }).success).toBe(true);
   });
 });
