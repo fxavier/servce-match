@@ -57,3 +57,4 @@ _to_delete/
 # Agent run ledgers and scratch work (agentic-sdlc)
 .scratch/
 .metrics/
+.claude/worktrees/
