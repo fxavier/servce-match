@@ -7,7 +7,7 @@ openapi: 3.1.0
 
 info:
   title: ServiMatch API
-  version: "1.0.0"
+  version: "2.0.0"
   description: |
     Contrato REST do **ServiMatch** — marketplace de serviços locais.
 
@@ -22,10 +22,15 @@ info:
     - **Erros:** formato **Problem Details** (RFC 9457), `application/problem+json`.
     - **Paginação:** por **cursor** (`limit` + `cursor`); a resposta inclui `nextCursor`.
     - **Idempotência:** operações `POST` sensíveis aceitam o header `Idempotency-Key`.
-    - **Dinheiro:** inteiros na menor unidade (`amountCents`) + `currency` (ISO 4217). Nunca vírgula flutuante.
-    - **Datas/horas:** ISO 8601 / RFC 3339, UTC.
+    - **Dinheiro:** inteiros na menor unidade (`amountCents`) + `currency` (ISO 4217). Nunca vírgula
+      flutuante. A moeda é `MZN` e `amountCents` está em **centavos de metical**.
+    - **Datas/horas:** ISO 8601 / RFC 3339, UTC. Os clientes apresentam-nas em `Africa/Maputo`.
     - **Gating de subscrição:** operações de prestador (receber pedidos, propor, conversar) exigem
-      subscrição **ativa**; caso contrário devolvem `403` com `type` específico.
+      uma subscrição que concede visibilidade (ativa, ou em período de graça — ADR-0018 D13);
+      caso contrário devolvem `403` com `type` específico.
+    - **Mercado:** Moçambique (ADR-0017). A versão 2.0.0 é a única quebra controlada autorizada pelo
+      ADR-0017 D1 (morada por distrito, MZN, checkout por *push*); a partir daqui volta a valer a
+      evolução aditiva do ADR-0008.
   contact:
     name: Equipa ServiMatch
   license:
@@ -44,6 +49,8 @@ tags:
     description: Estado de versão da app (force-update) e registo de dispositivos para push.
   - name: Categories
     description: Catálogo de categorias.
+  - name: Regions
+    description: Províncias e distritos de Moçambique (dados de referência).
   - name: Requests
     description: Pedidos de serviço do cliente.
   - name: Proposals
@@ -146,6 +153,33 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/Category' }
+
+  /v1/regions:
+    get:
+      tags: [Regions]
+      summary: Listar províncias e distritos
+      description: |
+        Divisão administrativa de Moçambique usada em moradas e cobertura (ADR-0017 D2):
+        províncias (ISO 3166-2:MZ) com os seus distritos (P-code). Dados de referência,
+        mudam só por migração. Público e cacheável (`Cache-Control: public, max-age=86400`).
+      operationId: listRegions
+      security: []
+      responses:
+        '200':
+          description: Províncias, cada uma com os seus distritos, ordenados por nome.
+          headers:
+            Cache-Control:
+              schema: { type: string, example: "public, max-age=86400" }
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Province' }
+        '429':
+          description: Limite de pedidos excedido.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/ProblemDetails' }
 
   /v1/uploads:
     post:
@@ -717,9 +751,10 @@ paths:
       tags: [Subscriptions & Payments]
       summary: Subscrever plano
       description: |
-        Inicia a subscrição de um plano para o prestador autenticado. Devolve dados para
-        completar o pagamento (ex.`checkoutUrl` ou referência). **Role:** `PROVIDER`.
-        A subscrição só fica `ACTIVE` após confirmação do pagamento por **webhook**.
+        Inicia a subscrição de um plano para o prestador autenticado e envia um pedido de
+        pagamento por *push* (iMaliWay, ADR-0018) ao número pagador indicado. A subscrição
+        **nunca** fica `ACTIVE` nesta resposta: só após confirmação do pagamento por **webhook**
+        verificado ou por reconciliação. **Role:** `PROVIDER`.
       operationId: createSubscription
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -734,6 +769,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/SubscriptionCheckout' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/UnprocessableEntity' }
@@ -766,13 +802,111 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/ProblemDetails' }
 
+  /v1/subscriptions/me/payments:
+    post:
+      tags: [Subscriptions & Payments]
+      summary: Pagar agora
+      description: |
+        Envia um pedido de pagamento por *push* para o ciclo em dívida: subscrição `PENDING`
+        cujo primeiro *push* falhou ou expirou, ou `PAST_DUE`. **Role:** `PROVIDER`.
+      operationId: payMySubscriptionNow
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '202':
+          description: Pedido processado; consultar `chargeStatus`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChargeAttempt' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Nada a pagar agora (subscrição `ACTIVE` dentro do período, ou em estado terminal).
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/ProblemDetails' }
+
+  /v1/subscriptions/me/payer:
+    put:
+      tags: [Subscriptions & Payments]
+      summary: Alterar o número pagador
+      description: |
+        Substitui o número pagador e a carteira da subscrição (ADR-0018 D5). **Não** reenvia
+        nenhum *push*. **Role:** `PROVIDER`.
+      operationId: changeMyPayer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PayerAccount' }
+      responses:
+        '200':
+          description: Pagador atualizado.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Subscription' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Subscrição em estado terminal.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/ProblemDetails' }
+
+  /v1/subscriptions/me/non-renewal:
+    post:
+      tags: [Subscriptions & Payments]
+      summary: Declarar não-renovação
+      description: |
+        Marca a subscrição para não renovar no fim do período (`cancelAtPeriodEnd: true`);
+        o acesso mantém-se até `currentPeriodEnd`. **Role:** `PROVIDER`.
+      operationId: declareNonRenewal
+      responses:
+        '200':
+          description: Não-renovação declarada.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Subscription' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: A subscrição não está `ACTIVE` nem `PAST_DUE`.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/ProblemDetails' }
+    delete:
+      tags: [Subscriptions & Payments]
+      summary: Retirar a não-renovação
+      description: |
+        Desfaz a não-renovação (`cancelAtPeriodEnd: false`). **Role:** `PROVIDER`.
+      operationId: withdrawNonRenewal
+      responses:
+        '200':
+          description: Não-renovação retirada.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Subscription' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Subscrição em estado terminal.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/ProblemDetails' }
+
   /v1/webhooks/payments/{gateway}:
     post:
       tags: [Subscriptions & Payments]
       summary: Webhook de pagamento
       description: |
-        Recebe eventos do gateway (Stripe/Eupago/IfthenPay). **Não** usa OAuth: é autenticado
-        pela **assinatura** do gateway (header próprio). Processamento **idempotente** por `raw_event_id`.
+        Recebe eventos do iMaliWay. **Não** usa OAuth: é autenticado por HMAC-SHA256
+        (`X-Webhook-Signature: sha256=…`, `X-Webhook-Timestamp`, janela de 5 min) e é
+        idempotente por `X-Webhook-Id`.
       operationId: paymentWebhook
       security: []
       parameters:
@@ -781,7 +915,7 @@ paths:
           required: true
           schema:
             type: string
-            enum: [stripe, eupago, ifthenpay, paypal]
+            enum: [imaliway]
       requestBody:
         required: true
         description: Payload cru do gateway (formato específico do fornecedor).
@@ -830,6 +964,53 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/ProblemDetails' }
         '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  /v1/admin/subscription-plans:
+    get:
+      tags: [Admin]
+      summary: Listar todos os planos
+      description: Todos os planos, incluindo inativos (ADR-0019). **Role:** `ADMIN`.
+      operationId: listAllSubscriptionPlans
+      responses:
+        '200':
+          description: Lista completa de planos.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/SubscriptionPlan' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /v1/admin/subscription-plans/{code}:
+    put:
+      tags: [Admin]
+      summary: Atualizar um plano
+      description: |
+        Substituição total dos campos editáveis de um plano existente (ADR-0019 D7/D9); não há
+        criação nem remoção. Sem `Idempotency-Key`: o `PUT` com substituição total é idempotente
+        por natureza. **Role:** `ADMIN`.
+      operationId: updateSubscriptionPlan
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema: { type: string, pattern: '^[a-z0-9-]{1,60}$', example: "professional" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateSubscriptionPlan' }
+      responses:
+        '200':
+          description: Plano atualizado.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SubscriptionPlan' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
 components:
 
@@ -976,12 +1157,20 @@ components:
     Address:
       type: object
       properties:
-        line1: { type: string }
-        line2: { type: string }
-        postalCode: { type: string, example: "1000-001" }
+        line1: { type: string, description: Rua/avenida e bairro (texto livre). }
+        line2: { type: string, description: Ponto de referência (texto livre). }
         city: { type: string }
-        regionCode: { type: string, description: Código de região administrativa (concelho/distrito). }
-        country: { type: string, example: "PT" }
+        provinceCode:
+          type: string
+          pattern: '^MZ-[A-Z]{1,3}$'
+          example: "MZ-MPM"
+          description: ISO 3166-2:MZ. Tem de coincidir com a província do distrito, senão 400; se omitido, o servidor deriva-o do distrito e devolve-o.
+        regionCode:
+          type: string
+          pattern: '^MOZ\.[0-9]{3}\.[0-9]{3}$'
+          example: "MOZ.011.001"
+          description: Distrito (P-code admin2 OCHA COD-AB, ADR-0017 D2). Tem de existir em GET /v1/regions, senão 400.
+        country: { type: string, example: "MZ", description: ISO 3166-1 alpha-2; só MZ é aceite. }
         location: { $ref: '#/components/schemas/GeoPoint' }
 
     Category:
@@ -993,6 +1182,23 @@ components:
         name: { type: string, example: "Canalização" }
         active: { type: boolean }
       required: [id, slug, name, active]
+
+    Province:
+      type: object
+      properties:
+        code: { type: string, pattern: '^MZ-[A-Z]{1,3}$', example: "MZ-MPM" }
+        name: { type: string, example: "Cidade de Maputo" }
+        districts:
+          type: array
+          items: { $ref: '#/components/schemas/District' }
+      required: [code, name, districts]
+
+    District:
+      type: object
+      properties:
+        code: { type: string, pattern: '^MOZ\.[0-9]{3}\.[0-9]{3}$', example: "MOZ.011.001" }
+        name: { type: string, example: "KaMpfumo" }
+      required: [code, name]
 
     UrgencyLevel:
       type: string
@@ -1013,8 +1219,8 @@ components:
     Money:
       type: object
       properties:
-        amountCents: { type: integer, format: int64, minimum: 0, example: 4500 }
-        currency: { type: string, example: "EUR", minLength: 3, maxLength: 3 }
+        amountCents: { type: integer, format: int64, minimum: 0, example: 150000, description: MZN em centavos. }
+        currency: { type: string, example: "MZN", minLength: 3, maxLength: 3 }
       required: [amountCents, currency]
 
     ImageRef:
@@ -1085,7 +1291,14 @@ components:
         categoryId: { type: string, format: uuid }
         title: { type: string, minLength: 3, maxLength: 140 }
         description: { type: string, maxLength: 4000 }
-        address: { $ref: '#/components/schemas/Address' }
+        address:
+          description: |
+            Morada do pedido. O distrito (`regionCode`) é obrigatório na criação: o backend não
+            faz geocodificação, pelo que um pedido sem distrito não corresponde a nenhum prestador.
+          allOf:
+            - $ref: '#/components/schemas/Address'
+            - type: object
+              required: [regionCode]
         urgency: { $ref: '#/components/schemas/UrgencyLevel' }
         availability: { type: string, description: Texto livre com disponibilidade do cliente. }
         imageIds:
@@ -1154,10 +1367,14 @@ components:
 
     ProviderZone:
       type: object
-      description: Zona de cobertura do prestador expressa por região administrativa.
+      description: Zona de cobertura do prestador expressa por distrito.
       properties:
-        regionCode: { type: string, description: Código de região administrativa (concelho/distrito). }
-        label: { type: string, description: Nome apresentável da região. }
+        regionCode:
+          type: string
+          pattern: '^MOZ\.[0-9]{3}\.[0-9]{3}$'
+          example: "MOZ.011.001"
+          description: Distrito (P-code admin2 OCHA COD-AB, ADR-0017 D2).
+        label: { type: string, description: Nome do distrito. }
       required: [regionCode, label]
 
     RatingDistribution:
@@ -1211,8 +1428,8 @@ components:
           items: { type: string, format: uuid }
         regionCodes:
           type: array
-          description: Zonas de cobertura por região administrativa (modo `ADMIN_REGION`).
-          items: { type: string }
+          description: Zonas de cobertura por distrito (modo `ADMIN_REGION`).
+          items: { type: string, pattern: '^MOZ\.[0-9]{3}\.[0-9]{3}$', example: "MOZ.011.001" }
         portfolioImageIds:
           type: array
           description: |
@@ -1378,31 +1595,77 @@ components:
         active: { type: boolean }
       required: [id, code, name, price, interval, active]
 
-    CreateSubscription:
+    PaymentWallet:
+      type: string
+      description: Carteira móvel do número pagador (ADR-0018 D5; a carteira iMali fica de fora até a Paytek esclarecer o endereçamento — ledger D22).
+      enum: [MPESA, EMOLA, MKESH]
+
+    PayerAccount:
+      type: object
+      description: Número pagador (D5). Nunca devolvido por extenso.
+      properties:
+        payerMsisdn: { type: string, pattern: '^\+2588[2-7][0-9]{7}$', example: "+258840000012" }
+        wallet: { $ref: '#/components/schemas/PaymentWallet' }
+      required: [payerMsisdn, wallet]
+
+    MaskedPayer:
+      type: object
+      description: Pagador com o número mascarado; o número completo nunca é devolvido.
+      properties:
+        maskedMsisdn: { type: string, example: "+258 84 ••• ••12" }
+        wallet: { $ref: '#/components/schemas/PaymentWallet' }
+      required: [maskedMsisdn, wallet]
+
+    ChargeAttemptStatus:
+      type: string
+      description: |
+        Resultado da tentativa de cobrança por *push*. O estado da subscrição fica `PENDING`
+        em qualquer dos casos; este valor distingue o que a UI deve mostrar.
+        - `PUSH_SENT`: pedido enviado — confirme no telemóvel.
+        - `ALREADY_PENDING`: já há um pedido vivo para este ciclo.
+        - `PAYER_REJECTED`: o gateway recusou (saldo, conta, limite).
+        - `OUTCOME_UNKNOWN`: sem resposta conclusiva; o estado resolve-se por webhook/reconciliação — consulte `GET /v1/subscriptions/me`.
+      enum: [PUSH_SENT, ALREADY_PENDING, PAYER_REJECTED, OUTCOME_UNKNOWN]
+
+    ChargeAttempt:
       type: object
       properties:
-        planId: { type: string, format: uuid }
-        gateway:
-          type: string
-          enum: [stripe, eupago, ifthenpay, paypal]
-        returnUrl: { type: string, format: uri, description: URL de retorno pós-checkout (web/deep link mobile). }
-      required: [planId, gateway]
+        chargeStatus: { $ref: '#/components/schemas/ChargeAttemptStatus' }
+        wallet: { $ref: '#/components/schemas/PaymentWallet' }
+        maskedMsisdn: { type: string, example: "+258 84 ••• ••12" }
+      required: [chargeStatus, wallet, maskedMsisdn]
+
+    CreateSubscription:
+      allOf:
+        - $ref: '#/components/schemas/PayerAccount'
+        - type: object
+          properties:
+            planId: { type: string, format: uuid }
+          required: [planId]
 
     SubscriptionCheckout:
       type: object
-      description: Dados para o cliente completar o pagamento.
+      description: Resultado do arranque da subscrição; o pagamento confirma-se no telemóvel do pagador.
       properties:
         subscriptionId: { type: string, format: uuid }
         status: { $ref: '#/components/schemas/SubscriptionStatus' }
-        checkoutUrl: { type: [string, "null"], format: uri, description: Redirecionar (ex.Stripe). }
-        paymentReference:
-          type: [object, "null"]
-          description: Referência para métodos como Multibanco.
-          properties:
-            entity: { type: string }
-            reference: { type: string }
-            amount: { $ref: '#/components/schemas/Money' }
-      required: [subscriptionId, status]
+        wallet: { $ref: '#/components/schemas/PaymentWallet' }
+        maskedMsisdn: { type: string, example: "+258 84 ••• ••12" }
+        chargeStatus: { $ref: '#/components/schemas/ChargeAttemptStatus' }
+      required: [subscriptionId, status, wallet, maskedMsisdn, chargeStatus]
+
+    UpdateSubscriptionPlan:
+      type: object
+      description: Substituição total dos campos editáveis (ADR-0019 D9). Moeda fixa MZN; preço ≥ 1000 centavos (10 MT, mínimo do iMaliWay). Alterar o preço só afeta subscrições novas (D8); limites, boost e selo afetam todos os subscritores de imediato.
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        price: { $ref: '#/components/schemas/Money' }
+        maxCategories: { type: [integer, "null"], minimum: 1, description: "null = ilimitado" }
+        maxAreas: { type: [integer, "null"], minimum: 1, description: "null = ilimitado" }
+        rankingBoost: { type: integer, minimum: 0, maximum: 100, description: Limite de entrada apenas (0 a 100; ADR-0019 D26). }
+        hasBadge: { type: boolean }
+        active: { type: boolean }
+      required: [name, price, maxCategories, maxAreas, rankingBoost, hasBadge, active]
 
     Subscription:
       type: object
@@ -1413,7 +1676,15 @@ components:
         status: { $ref: '#/components/schemas/SubscriptionStatus' }
         currentPeriodStart: { type: string, format: date-time }
         currentPeriodEnd: { type: string, format: date-time }
-        cancelAtPeriodEnd: { type: boolean }
+        cancelAtPeriodEnd: { type: boolean, description: Não-renovação declarada pelo prestador (POST /v1/subscriptions/me/non-renewal). }
+        agreedPrice:
+          description: Preço acordado no checkout; as renovações cobram este valor (ADR-0019 D8).
+          $ref: '#/components/schemas/Money'
+        payer:
+          oneOf:
+            - $ref: '#/components/schemas/MaskedPayer'
+            - type: "null"
+        graceEndsAt: { type: [string, "null"], format: date-time, description: Fim do período de graça quando PAST_DUE (ADR-0018 D13). }
       required: [id, providerId, planId, status]
 
     ProviderApprovalStatus:
