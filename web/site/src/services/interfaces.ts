@@ -101,7 +101,8 @@ export interface ReviewsService {
 export interface SubscriptionsService {
   listPlans(): Promise<SubscriptionPlan[]>;
   current(): Promise<Subscription | undefined>;
-  create(body: CreateSubscription): Promise<SubscriptionCheckout>;
+  /** `POST /v1/subscriptions` — `idempotencyKey` por intenção de clique (repetições não duplicam o push). */
+  create(body: CreateSubscription, idempotencyKey: string): Promise<SubscriptionCheckout>;
   /** `POST /v1/subscriptions/me/payments` — nova tentativa de cobrança por push. */
   payNow(idempotencyKey: string): Promise<ChargeAttempt>;
   /** `PUT /v1/subscriptions/me/payer` — troca o número/carteira pagador (ADR-0018 D5). */

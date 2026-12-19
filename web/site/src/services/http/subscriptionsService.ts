@@ -19,8 +19,11 @@ export const subscriptionsServiceHttp: SubscriptionsService = {
     }
     return data;
   },
-  async create(body) {
-    const { data, error } = await api.POST('/v1/subscriptions', { body });
+  async create(body, idempotencyKey) {
+    const { data, error } = await api.POST('/v1/subscriptions', {
+      params: { header: { 'Idempotency-Key': idempotencyKey } },
+      body,
+    });
     if (error) throwProblem(error);
     return data;
   },

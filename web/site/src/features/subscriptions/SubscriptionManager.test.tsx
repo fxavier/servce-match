@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { jsonResponse, methodOf, urlOf } from '../../test/mockFetch';
@@ -74,6 +74,28 @@ describe('SubscriptionManager', () => {
     expect(screen.getByText(/prazo de graça/i)).toHaveTextContent('05/01/2027');
     await user.click(screen.getByRole('button', { name: 'Pagar agora' }));
     expect(await screen.findByText(/confirme o pagamento no telemóvel/i)).toBeInTheDocument();
+  });
+
+  it('depois de expirar o pedido, volta a oferecer "Pagar agora" e "Tentar de novo"', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      install({
+        'POST /v1/subscriptions/me/payments': () => jsonResponse({ chargeStatus: 'PUSH_SENT', wallet: 'MPESA', maskedMsisdn: '+258 84 ••• ••12' }, { status: 202 }),
+        'GET /v1/subscriptions/me': () => jsonResponse({ ...BASE, status: 'PENDING' }),
+      });
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      renderWithProviders(<SubscriptionManager subscription={{ ...BASE, status: 'PENDING' }} />);
+      await user.click(screen.getByRole('button', { name: 'Pagar agora' }));
+      await screen.findByText(/confirme o pagamento no telemóvel/i);
+      expect(screen.queryByRole('button', { name: 'Pagar agora' })).toBeNull();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(15 * 60_000 + 10_000);
+      });
+      expect(screen.getByRole('button', { name: 'Pagar agora' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /tentar de novo/i })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('não mostra "Pagar agora" quando ACTIVE', () => {

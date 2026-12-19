@@ -3,20 +3,20 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Smartphone } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { ErrorState } from '../../components/ui/ErrorState';
-import { Field } from '../../components/ui/Field';
-import { Input } from '../../components/ui/Input';
 import { formatMoney } from '../../lib/money';
 import { toProblem } from '../../lib/problem';
 import { services } from '../../services';
 import type { PaymentWallet, SubscriptionPlan } from '../../services/types';
 import { POLL_INTERVAL_MS, PUSH_TTL_MS, SUBSCRIPTION_QUERY_KEY, phaseFor, usePayNow, type PushPhase } from './pushFlow';
-import { COUNTRY_PREFIX, PAYER_NUMBER_PATTERN, WALLET_OPTIONS, onlyDigits, toMsisdn, walletForDigits } from './payer';
+import { PAYER_NUMBER_PATTERN, toMsisdn, walletForDigits } from './payer';
+import { PayerFields, type PayerValue } from './PayerFields';
 
 
 /** Estado "confirme no telemóvel": faz poll a `GET /v1/subscriptions/me` até ACTIVE ou ao fim do TTL. */
-export function ConfirmOnPhone({ phase }: { phase: Extract<PushPhase, { kind: 'waiting' }> }) {
+export function ConfirmOnPhone({ phase, onExpired }: { phase: Extract<PushPhase, { kind: 'waiting' }>; onExpired: () => void }) {
   const queryClient = useQueryClient();
-  const [expired, setExpired] = useState(false);
+  const onExpiredRef = useRef(onExpired);
+  onExpiredRef.current = onExpired;
 
   const query = useQuery({
     queryKey: SUBSCRIPTION_QUERY_KEY,
@@ -29,7 +29,7 @@ export function ConfirmOnPhone({ phase }: { phase: Extract<PushPhase, { kind: 'w
   useEffect(() => {
     if (active) return;
     const remaining = Math.max(0, PUSH_TTL_MS - (Date.now() - phase.startedAt));
-    const timer = setTimeout(() => setExpired(true), remaining);
+    const timer = setTimeout(() => onExpiredRef.current(), remaining);
     return () => clearTimeout(timer);
   }, [active, phase.startedAt]);
 
@@ -41,13 +41,6 @@ export function ConfirmOnPhone({ phase }: { phase: Extract<PushPhase, { kind: 'w
     return (
       <p role="status" className="surface-card mt-6 p-5 text-body font-medium text-success">
         Subscrição ativa. Obrigado!
-      </p>
-    );
-  }
-  if (expired) {
-    return (
-      <p role="alert" className="surface-card mt-6 p-5 text-body text-foreground">
-        O pedido expirou sem confirmação. Pode tentar de novo.
       </p>
     );
   }
@@ -83,6 +76,18 @@ export function RejectedNotice({ maskedMsisdn, onRetry, pending }: { maskedMsisd
   );
 }
 
+/** Pedido sem confirmação dentro do TTL: volta a oferecer a cobrança via `POST /v1/subscriptions/me/payments`. */
+export function ExpiredNotice({ onRetry, pending }: { onRetry: () => void; pending: boolean }) {
+  return (
+    <div role="alert" className="surface-card mt-6 flex flex-col items-start gap-3 p-5">
+      <p className="text-body text-foreground">O pedido expirou sem confirmação. Pode tentar de novo.</p>
+      <Button type="button" variant="outline" size="sm" onClick={onRetry} loading={pending}>
+        Tentar de novo
+      </Button>
+    </div>
+  );
+}
+
 export interface PushCheckoutProps {
   plan: SubscriptionPlan;
   /** Avisa a página quando há um pedido push em curso (para esconder "Pagar agora"). */
@@ -91,9 +96,7 @@ export interface PushCheckoutProps {
 
 /** Escolher plano: número, carteira, confirmar no telemóvel (ADR-0018). */
 export function PushCheckout({ plan, onPendingChange }: PushCheckoutProps) {
-  const [digits, setDigits] = useState('');
-  const [wallet, setWallet] = useState<PaymentWallet | undefined>(undefined);
-  const [walletTouched, setWalletTouched] = useState(false);
+  const [payer, setPayer] = useState<PayerValue>({ digits: '', wallet: undefined });
   const [numberError, setNumberError] = useState<string | undefined>(undefined);
   const [phase, setPhase] = useState<PushPhase>({ kind: 'idle' });
   const onPendingChangeRef = useRef(onPendingChange);
@@ -105,23 +108,16 @@ export function PushCheckout({ plan, onPendingChange }: PushCheckoutProps) {
 
   const createMutation = useMutation({
     mutationFn: (input: { digits: string; wallet: PaymentWallet }) =>
-      services.subscriptions.create({ planId: plan.id, payerMsisdn: toMsisdn(input.digits), wallet: input.wallet }),
+      services.subscriptions.create({ planId: plan.id, payerMsisdn: toMsisdn(input.digits), wallet: input.wallet }, crypto.randomUUID()),
     onSuccess: (checkout) => setPhase(phaseFor(checkout)),
     // O número completo nunca é mostrado nem guardado depois de submetido.
-    onSettled: () => setDigits(''),
+    onSettled: () => setPayer((previous) => ({ ...previous, digits: '' })),
   });
   const payNowMutation = usePayNow((outcome) => setPhase(phaseFor(outcome)));
 
-  function handleDigits(value: string) {
-    const next = onlyDigits(value);
-    setDigits(next);
-    setNumberError(undefined);
-    const suggested = walletForDigits(next);
-    if (!walletTouched && suggested) setWallet(suggested);
-  }
-
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const { digits, wallet } = payer;
     if (!PAYER_NUMBER_PATTERN.test(digits)) {
       setNumberError('Introduza os 9 dígitos do número, por exemplo 84 123 4567.');
       return;
@@ -143,44 +139,18 @@ export function PushCheckout({ plan, onPendingChange }: PushCheckoutProps) {
         Pagar o plano {plan.name} — {formatMoney(plan.price)}/mês
       </h3>
       <form onSubmit={handleSubmit} noValidate className="mt-4 flex flex-col gap-4">
-        <Field id="payer-number" label="Número de telemóvel" required error={numberError} hint="O pedido de pagamento chega a este número.">
-          <div className="flex items-center gap-2">
-            <span aria-hidden="true" className="font-mono text-body text-muted">
-              {COUNTRY_PREFIX}
-            </span>
-            <Input
-              id="payer-number"
-              inputMode="numeric"
-              autoComplete="off"
-              maxLength={9}
-              value={digits}
-              onChange={(event) => handleDigits(event.target.value)}
-              invalid={Boolean(numberError)}
-              placeholder="841234567"
-            />
-          </div>
-        </Field>
-
-        <fieldset>
-          <legend className="text-sm font-medium text-foreground">Carteira móvel</legend>
-          <div className="mt-2 flex flex-wrap gap-4">
-            {WALLET_OPTIONS.map((option) => (
-              <label key={option.value} className="flex min-h-11 items-center gap-2 text-body text-foreground">
-                <input
-                  type="radio"
-                  name="payer-wallet"
-                  value={option.value}
-                  checked={wallet === option.value}
-                  onChange={() => {
-                    setWallet(option.value);
-                    setWalletTouched(true);
-                  }}
-                />
-                {option.label}
-              </label>
-            ))}
-          </div>
-        </fieldset>
+        <PayerFields
+          id="payer"
+          numberLabel="Número de telemóvel"
+          required
+          value={payer}
+          onChange={(next) => {
+            setNumberError(undefined);
+            setPayer(next);
+          }}
+          error={numberError}
+          hint="O pedido de pagamento chega a este número."
+        />
 
         {createMutation.isError ? <ErrorState problem={toProblem(createMutation.error)} /> : null}
 
@@ -189,7 +159,8 @@ export function PushCheckout({ plan, onPendingChange }: PushCheckoutProps) {
         </Button>
       </form>
 
-      {phase.kind === 'waiting' ? <ConfirmOnPhone phase={phase} /> : null}
+      {phase.kind === 'waiting' ? <ConfirmOnPhone phase={phase} onExpired={() => setPhase({ kind: 'expired' })} /> : null}
+      {phase.kind === 'expired' ? <ExpiredNotice onRetry={() => payNowMutation.mutate()} pending={payNowMutation.isPending} /> : null}
       {phase.kind === 'rejected' ? (
         <RejectedNotice maskedMsisdn={phase.maskedMsisdn} onRetry={() => payNowMutation.mutate()} pending={payNowMutation.isPending} />
       ) : null}

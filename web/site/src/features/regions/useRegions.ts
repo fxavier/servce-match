@@ -25,3 +25,8 @@ export function districtName(provinces: Province[] | undefined, regionCode: stri
 export function provinceOf(provinces: Province[] | undefined, regionCode: string | undefined): Province | undefined {
   return provinces?.find((province) => province.districts.some((district) => district.code === regionCode));
 }
+
+/** Devolve o código só se for um distrito conhecido (ex. vindo de `?zona=`); senão vazio, para a validação obrigatória aparecer. */
+export function knownRegionCode(provinces: Province[], regionCode: string): string {
+  return districtName(provinces, regionCode) === undefined ? '' : regionCode;
+}

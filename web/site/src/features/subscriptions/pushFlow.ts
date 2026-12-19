@@ -17,7 +17,8 @@ export interface PushOutcome {
 export type PushPhase =
   | { kind: 'idle' }
   | { kind: 'waiting'; maskedMsisdn: string; unknown: boolean; startedAt: number }
-  | { kind: 'rejected'; maskedMsisdn: string };
+  | { kind: 'rejected'; maskedMsisdn: string }
+  | { kind: 'expired' };
 
 export function phaseFor(outcome: PushOutcome): PushPhase {
   if (outcome.chargeStatus === 'PAYER_REJECTED') return { kind: 'rejected', maskedMsisdn: outcome.maskedMsisdn };

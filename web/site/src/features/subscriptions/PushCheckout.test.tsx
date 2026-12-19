@@ -177,9 +177,11 @@ describe('PushCheckout', () => {
   it('para o poll ao fim do TTL de 15 minutos', async () => {
     const calls = installFetch({});
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    renderWithProviders(<PushCheckout plan={PLAN} />);
+    const onPendingChange = vi.fn();
+    renderWithProviders(<PushCheckout plan={PLAN} onPendingChange={onPendingChange} />);
     await fillAndSubmit(user);
     await screen.findByText(/confirme o pagamento no telemóvel/i);
+    expect(onPendingChange).toHaveBeenLastCalledWith(true);
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(15 * 60_000 + 10_000);
@@ -189,6 +191,10 @@ describe('PushCheckout', () => {
       await vi.advanceTimersByTimeAsync(60_000);
     });
     expect(calls.me).toBe(polls);
+    expect(onPendingChange).toHaveBeenLastCalledWith(false);
     expect(screen.getByText(/pedido expirou/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /tentar de novo/i }));
+    expect(calls.payNow).toBe(1);
+    expect(await screen.findByText(/confirme o pagamento no telemóvel/i)).toBeInTheDocument();
   });
 });

@@ -11,6 +11,7 @@ import { StepPhotos, type PendingPhoto } from '../../features/requests/wizard/St
 import { ReviewPanel } from '../../features/requests/wizard/ReviewPanel';
 import { clearDraft, loadDraft, saveDraft } from '../../features/requests/draftStorage';
 import { EMPTY_DRAFT, stepAddressSchema, stepCategorySchema, stepDetailsSchema, type WizardDraft } from '../../features/requests/wizardSchemas';
+import { knownRegionCode, useRegions } from '../../features/regions/useRegions';
 import { useAuth } from '../../features/auth/useAuth';
 import { cn } from '../../lib/cn';
 import { fieldErrorsFrom, toProblem } from '../../lib/problem';
@@ -40,6 +41,7 @@ export function NewRequestWizardPage() {
   const navigate = useNavigate();
   const { status } = useAuth();
   const [searchParams] = useSearchParams();
+  const { data: provinces } = useRegions();
 
   const [step, setStep] = useState(0);
   const [draft, setDraft] = useState<WizardDraft>(EMPTY_DRAFT);
@@ -69,6 +71,14 @@ export function NewRequestWizardPage() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- só corre uma vez, de propósito.
   }, []);
+
+  // `?zona=` ou um rascunho antigo podem trazer um código que a API não conhece:
+  // limpa-o para a validação obrigatória do distrito aparecer.
+  useEffect(() => {
+    if (!provinces || !draft.regionCode) return;
+    const known = knownRegionCode(provinces, draft.regionCode);
+    if (known !== draft.regionCode) setDraft((prev) => ({ ...prev, regionCode: known, provinceCode: '' }));
+  }, [provinces, draft.regionCode]);
 
   // Auto-save do rascunho a cada alteração (§7).
   useEffect(() => {

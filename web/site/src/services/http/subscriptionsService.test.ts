@@ -51,3 +51,25 @@ describe('subscriptionsServiceHttp.current', () => {
     await expect(subscriptionsServiceHttp.current()).rejects.toMatchObject({ status: 401 });
   });
 });
+
+describe('subscriptionsServiceHttp.create', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('envia o Idempotency-Key recebido', async () => {
+    let seen: string | null = null;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        seen = input instanceof Request ? input.headers.get('Idempotency-Key') : null;
+        return jsonResponse(
+          { subscriptionId: 's', status: 'PENDING', wallet: 'MPESA', maskedMsisdn: '+258 84 ••• ••12', chargeStatus: 'PUSH_SENT' },
+          { status: 201 },
+        );
+      }),
+    );
+    await subscriptionsServiceHttp.create({ planId: 'p', payerMsisdn: '+258841234512', wallet: 'MPESA' }, 'key-123');
+    expect(seen).toBe('key-123');
+  });
+});
