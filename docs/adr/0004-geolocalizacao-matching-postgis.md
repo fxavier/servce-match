@@ -1,6 +1,6 @@
 # ADR-0004: Geolocalização e matching com PostGIS
 
-- **Estado:** Aceite
+- **Estado:** Aceite — parcialmente substituído por ADR-0017 (D2: significado de `region_code` no modo `ADMIN_REGION` passa a ser o distrito moçambicano; o resto mantém-se)
 - **Data:** 2026-07-24
 - **Decisores:** Equipa ServiMatch
 - **Relacionado:** ADR-0005
