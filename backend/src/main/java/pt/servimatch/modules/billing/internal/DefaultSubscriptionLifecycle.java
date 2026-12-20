@@ -193,9 +193,7 @@ public class DefaultSubscriptionLifecycle implements SubscriptionLifecycle {
 
     private Optional<ChargeTicket> ticketFor(Subscription s, Instant now) {
         boolean first = s.status() == SubscriptionStatus.PENDING;
-        boolean inGrace = s.status() == SubscriptionStatus.PAST_DUE
-                && s.graceEndsAt() != null && s.graceEndsAt().isAfter(now);
-        if (s.payer() == null || !(first || inGrace)) {
+        if (s.payer() == null || !(first || s.renewalChargeWindowOpen(now))) {
             return Optional.empty();
         }
         // D8/D20: cobra-se sempre o preço acordado, nunca o do plano corrente; sem preço acordado não há cobrança.

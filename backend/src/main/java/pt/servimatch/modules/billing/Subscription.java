@@ -26,4 +26,9 @@ public record Subscription(
         String agreedCurrency,
         PayerAccount payer,
         Instant graceEndsAt) {
+
+    /** Janela de cobrança de renovação (ADR-0018 D35). Não é visibilidade: ver D13. */
+    public boolean renewalChargeWindowOpen(Instant now) {
+        return status == SubscriptionStatus.PAST_DUE && graceEndsAt != null && now.isBefore(graceEndsAt);
+    }
 }
