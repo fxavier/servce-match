@@ -7,7 +7,7 @@ import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.stereotype.Component;
 import pt.servimatch.modules.billing.events.SubscriptionActivated;
 import pt.servimatch.modules.billing.events.SubscriptionCancelled;
-import pt.servimatch.modules.billing.events.SubscriptionExpired;
+import pt.servimatch.modules.billing.events.SubscriptionChargeRequested;
 import pt.servimatch.modules.billing.events.SubscriptionPastDue;
 import pt.servimatch.modules.notifications.internal.NotificationDispatcher;
 import pt.servimatch.modules.providers.ProvidersApi;
@@ -19,7 +19,8 @@ import java.util.UUID;
  * Notifica o prestador das transições do ciclo de vida da subscrição
  * ({@code billing}, agente {@code backend-payments}). Reage por evento —
  * {@code billing} nunca chama {@code notifications} diretamente (CLAUDE.md
- * §4). Os quatro eventos vivem em {@code billing.events}, exposto como
+ * §4). Os quatro eventos (ativação, atraso, cancelamento e pedido de cobrança; o
+ * {@code SubscriptionExpired} legado já não é escrito, D29) vivem em {@code billing.events}, exposto como
  * interface nomeada ({@code @NamedInterface("events")}, ver
  * {@code pt.servimatch.modules.billing.events.package-info}) — decisão
  * desta onda para não exigir alterar código de {@code backend-payments}
@@ -62,10 +63,16 @@ class SubscriptionNotificationListener {
                 Map.of("subscriptionId", event.subscriptionId().toString()));
     }
 
+    /**
+     * ADR-0018 D4/D12: avisa o prestador quando o push é enviado. O payload
+     * nunca inclui o número pagador (D5).
+     */
     @ApplicationModuleListener
-    void on(SubscriptionExpired event) {
-        notifyProvider(event.providerId(), "SUBSCRIPTION_EXPIRED",
-                Map.of("subscriptionId", event.subscriptionId().toString()));
+    void on(SubscriptionChargeRequested event) {
+        notifyProvider(event.providerId(),
+                event.cycleStart() == null ? "SUBSCRIPTION_PAYMENT_REQUESTED" : "SUBSCRIPTION_RENEWAL_REQUESTED",
+                Map.of("subscriptionId", event.subscriptionId().toString(),
+                        "expiresAt", event.expiresAt().toString()));
     }
 
     @ApplicationModuleListener
