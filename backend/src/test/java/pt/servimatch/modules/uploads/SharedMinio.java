@@ -31,8 +31,17 @@ final class SharedMinio {
     static final String BUCKET = "servimatch-uploads-test";
     static final String REGION = "eu-west-1";
 
+    /**
+     * Every {@code minio/minio} tag was removed from Docker Hub and quay.io, so the
+     * image is the Chainguard build pinned by digest (same digest as
+     * {@code infra/docker-compose.yml}). Its entrypoint is {@code /usr/bin/minio}.
+     */
+    private static final DockerImageName MINIO_IMAGE = DockerImageName
+            .parse("cgr.dev/chainguard/minio@sha256:d55f7d1f66811a6c43e045dcbda56809e1d7517af3e873db801970799a4a30b1")
+            .asCompatibleSubstituteFor("minio/minio");
+
     private static final GenericContainer<?> CONTAINER = new GenericContainer<>(
-            DockerImageName.parse("minio/minio:RELEASE.2025-09-07T16-13-09Z"))
+            MINIO_IMAGE)
             .withEnv("MINIO_ROOT_USER", ACCESS_KEY)
             .withEnv("MINIO_ROOT_PASSWORD", SECRET_KEY)
             .withCommand("server", "/data")
