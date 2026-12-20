@@ -190,6 +190,10 @@ public class SecurityConfig {
                         // pelo registo público (ADR-0012): métricas de infraestrutura
                         // não são um dado que um cliente da plataforma deva conseguir ler.
                         .requestMatchers("/actuator/**").hasRole("ADMIN")
+                        // Todo o /v1/admin/** exige ADMIN ao nível do URL: um não-admin
+                        // recebe 403 antes de o corpo ser validado (sem 400 a vazar o
+                        // formato do pedido).
+                        .requestMatchers("/v1/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .jwt(jwt -> jwt.decoder(jwtDecoder).jwtAuthenticationConverter(jwtAuthenticationConverter)))
