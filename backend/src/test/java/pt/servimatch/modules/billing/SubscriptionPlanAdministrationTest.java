@@ -2,6 +2,7 @@ package pt.servimatch.modules.billing;
 
 import pt.servimatch.testsupport.SubscriptionFixtures;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -35,6 +36,16 @@ class SubscriptionPlanAdministrationTest {
             plans, new JdbcAuditLogWriter(jdbcClient, new ObjectMapper()));
     private final DefaultSubscriptionLifecycle lifecycle = new DefaultSubscriptionLifecycle(
             plans, new JdbcSubscriptionRepository(jdbcClient), (ApplicationEventPublisher) event -> { });
+
+    /**
+     * Os planos descartáveis ficam ativos na base partilhada e alguns recebem limites
+     * (por exemplo {@code maxAreas = 1}); sem este fecho, o limite mais restritivo entre os
+     * planos ativos (D32) passaria a valer para os testes seguintes, conforme a ordem de execução.
+     */
+    @AfterEach
+    void retireThrowawayPlans() {
+        jdbcClient.sql("UPDATE subscription_plan SET active = false WHERE code LIKE 'test-%'").update();
+    }
 
     private UUID adminUser() {
         UUID id = UUID.randomUUID();
