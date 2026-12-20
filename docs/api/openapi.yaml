@@ -7,7 +7,7 @@ openapi: 3.1.0
 
 info:
   title: ServiMatch API
-  version: "2.2.0"
+  version: "2.3.0"
   description: |
     Contrato REST do **ServiMatch** — marketplace de serviços locais.
 
@@ -773,6 +773,18 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: |
+            Conflito. Duas causas, ambas `problem+json`:
+            (1) existe um *push* ativo e o pedido muda de plano ou de pagador (proteção contra
+            troca de preço); conclua ou aguarde o *push* em curso.
+            (2) limite de *pushes* por subscrição (3/hora, 6/dia, 10 min de espera após *push*
+            falhado); o cabeçalho `Retry-After` indica os segundos a aguardar.
+          headers:
+            Retry-After: { $ref: '#/components/headers/RetryAfter' }
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/ProblemDetails' }
         '422': { $ref: '#/components/responses/UnprocessableEntity' }
 
   /v1/subscriptions/me:
@@ -823,7 +835,13 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: Nada a pagar agora (subscrição `ACTIVE` dentro do período, ou em estado terminal).
+          description: |
+            Conflito. Duas causas: (1) nada a pagar agora (subscrição `ACTIVE` dentro do período,
+            ou em estado terminal); (2) limite de *pushes* por subscrição (3/hora, 6/dia, 10 min
+            após *push* falhado) — neste caso o cabeçalho `Retry-After` indica os segundos a aguardar.
+          headers:
+            Retry-After:
+              $ref: '#/components/headers/RetryAfter'
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/ProblemDetails' }
@@ -852,7 +870,9 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: Subscrição em estado terminal.
+          description: |
+            Conflito: subscrição em estado terminal, ou existe um *push* ativo e o pagador
+            mudaria (aguarde a conclusão ou expiração do *push* em curso).
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/ProblemDetails' }
@@ -1070,6 +1090,11 @@ components:
       required: false
       description: Chave para tornar o `POST` idempotente (repetições devolvem o mesmo resultado).
       schema: { type: string, format: uuid }
+
+  headers:
+    RetryAfter:
+      description: Segundos a aguardar antes de repetir o pedido (RFC 9110, `Retry-After` em delay-seconds).
+      schema: { type: integer, minimum: 0 }
 
   responses:
     BadRequest:

@@ -1406,7 +1406,10 @@ export interface components {
         IdempotencyKey: string;
     };
     requestBodies: never;
-    headers: never;
+    headers: {
+        /** @description Segundos a aguardar antes de repetir o pedido (RFC 9110, `Retry-After` em delay-seconds). */
+        RetryAfter: number;
+    };
     pathItems: never;
 }
 export type $defs = Record<string, never>;
@@ -2270,6 +2273,22 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            /**
+             * @description Conflito. Duas causas, ambas `problem+json`:
+             *     (1) existe um *push* ativo e o pedido muda de plano ou de pagador (proteção contra
+             *     troca de preço); conclua ou aguarde o *push* em curso.
+             *     (2) limite de *pushes* por subscrição (3/hora, 6/dia, 10 min de espera após *push*
+             *     falhado); o cabeçalho `Retry-After` indica os segundos a aguardar.
+             */
+            409: {
+                headers: {
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
             422: components["responses"]["UnprocessableEntity"];
         };
     };
@@ -2328,9 +2347,14 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            /** @description Nada a pagar agora (subscrição `ACTIVE` dentro do período, ou em estado terminal). */
+            /**
+             * @description Conflito. Duas causas: (1) nada a pagar agora (subscrição `ACTIVE` dentro do período,
+             *     ou em estado terminal); (2) limite de *pushes* por subscrição (3/hora, 6/dia, 10 min
+             *     após *push* falhado) — neste caso o cabeçalho `Retry-After` indica os segundos a aguardar.
+             */
             409: {
                 headers: {
+                    "Retry-After": components["headers"]["RetryAfter"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -2365,7 +2389,10 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            /** @description Subscrição em estado terminal. */
+            /**
+             * @description Conflito: subscrição em estado terminal, ou existe um *push* ativo e o pagador
+             *     mudaria (aguarde a conclusão ou expiração do *push* em curso).
+             */
             409: {
                 headers: {
                     [name: string]: unknown;
