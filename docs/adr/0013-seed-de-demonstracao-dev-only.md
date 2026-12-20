@@ -350,6 +350,61 @@ falhado em vez de uma contaminação silenciosa.
   rejeitada — variáveis de ambiente do SO sobrepõem-se ao YAML na ordem de
   `PropertySource` do Spring Boot.
 
+## Adenda — 2026-12-20 (D8): `out-of-order` do Flyway só nos perfis com *seed*
+
+**Contexto.** A banda `V900`–`V999` de D2 tem um efeito que este ADR não
+previu: numa base já semeada, a versão máxima aplicada é `905`, e **toda** a
+migração de referência nova tem número inferior. Com a omissão do Flyway
+(`outOfOrder = false`), o `validate` recusa-a (*"Detected resolved migration not
+applied to database"*) e o arranque falha. Reproduzido a 2026-12-20 com a V26 e a
+V27 (#52); repete-se a cada migração nova, em todas as máquinas com *seed*.
+
+**D8 — Decisão.** `spring.flyway.out-of-order: true` **apenas** em
+`application-local.yml` e `application-dev.yml` — exatamente os perfis que
+acrescentam `classpath:db/seed`. O `application.yml` base e o perfil `prod`
+mantêm a omissão do Flyway (`false`): em produção a ordem continua estrita.
+
+**Racional.** O problema existe só onde existe *seed*, por isso a correção vive
+só onde existe *seed*. As barreiras de D3 ficam intactas: `db/seed` continua fora
+do artefacto de produção e o `SeedLocationsGuard` continua a abortar o arranque
+com `db/seed` sem `local`/`dev`. O `out-of-order` não acrescenta *locations*;
+apenas deixa aplicar, abaixo da `V9xx`, migrações que já seriam resolvidas.
+
+**Alternativa rejeitada — converter o *seed* em *repeatable* (`R__`)**, que
+correm sempre depois das versionadas. Exigiria *scripts* de *seed* totalmente
+idempotentes (D2 só garante `ON CONFLICT DO NOTHING`, não reexecução limpa após
+edição), reexecutados a cada mudança de *checksum*, mais um `repair` ou reset do
+`flyway_schema_history` em todas as bases locais existentes — para o mesmo
+resultado prático. Mantém-se também a objeção já registada na opção 3 e no V15:
+`R__` reexecuta por *checksum*, o que é o comportamento errado para dados.
+
+**Consequências.**
+
+- *Positiva:* migrações novas aplicam-se automaticamente numa base local
+  semeada; bases criadas antes desta correção não precisam de ação.
+- *Negativa:* em `local`/`dev`, uma migração de referência pode ser aplicada
+  **por cima de dados de *seed*** já presentes. Uma migração em `db/migration`
+  **não pode assumir tabela vazia** (p. ex. `ADD COLUMN ... NOT NULL` sem
+  `DEFAULT`, ou restrição nova que o *seed* viole): passa na CI, que não lê
+  `db/seed` (D5), e parte a base de desenvolvimento. Cabe ao `db-migrations`
+  escrever migrações que suportem linhas existentes — o que a produção já exige.
+- *Negativa:* `local`/`dev` e `prod` passam a divergir numa definição do Flyway.
+  Um erro de numeração (migração nova abaixo de uma já aplicada por engano) deixa
+  de ser apanhado em desenvolvimento e só aparece em produção, onde continua a
+  falhar fechado.
+- *Produção não é afetada*, e isso está fixado em teste:
+  `FlywayOutOfOrderProfileTest` (`defaultWithoutProfileIsStrictOrder`,
+  `prodProfileIsStrictOrder`; e `local`/`dev` a `true`). O
+  `FlywayOutOfOrderMigrationIT` demonstra o caminho: V1 + V900 aplicadas, depois
+  V2 falha sem a *flag* e é aplicada com ela.
+
+**Gatilho de reavaliação.** Se os *scripts* de *seed* passarem a ser
+integralmente idempotentes e reexecutáveis, reavaliar `R__` — elimina a
+divergência de configuração entre perfis. Nesse caso, ADR novo.
+
+**Fonte:** Flyway — *Out Of Order* (omissão `false`):
+https://documentation.red-gate.com/fd/out-of-order-224919730.html
+
 ## Ligações
 
 - **Spring Boot — Externalized Configuration**, ordem de `PropertySource`

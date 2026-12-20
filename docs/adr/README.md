@@ -16,7 +16,7 @@ Registo de decisões arquiteturais no formato [MADR](https://adr.github.io/madr/
 | [ADR-0010](0010-acesso-sql-entre-modulos.md) | Acesso a tabelas de outro módulo: leitura sob condições, escrita proibida | Aceite |
 | [ADR-0011](0011-elegibilidade-do-prestador-resolvida-na-leitura.md) | Elegibilidade do prestador resolvida na leitura, sem projeção desnormalizada | Aceite — D4 emendado por [ADR-0018](0018-pagamentos-imaliway-e-renovacao-por-push.md) (D13: graça no literal de visibilidade) |
 | [ADR-0012](0012-autenticacao-first-party-sobre-keycloak.md) | Autenticação por credenciais *first-party* sobre o Keycloak | Aceite |
-| [ADR-0013](0013-seed-de-demonstracao-dev-only.md) | Dados de demonstração como *seed* dev-only, fora das migrações versionadas | Aceite |
+| [ADR-0013](0013-seed-de-demonstracao-dev-only.md) | Dados de demonstração como *seed* dev-only, fora das migrações versionadas | Aceite (adenda 2026-12-20: D8 `out-of-order` do Flyway só em `local`/`dev`) |
 | [ADR-0014](0014-versao-da-api-stripe-fixada-no-codigo.md) | Versão da API Stripe fixada no código, com leitura tolerante à forma do payload | Substituído por [ADR-0018](0018-pagamentos-imaliway-e-renovacao-por-push.md) |
 | [ADR-0015](0015-autosservico-de-subscricao-e-nao-renovacao.md) | Autosserviço de subscrição delegado ao gateway, e não-renovação como facto, não como estado | Parcialmente substituído por [ADR-0018](0018-pagamentos-imaliway-e-renovacao-por-push.md) (D1–D3, D5; D4 mantém-se) |
 | [ADR-0016](0016-testes-de-integracao-de-gateway-com-payloads-capturados.md) | Testes de gateway com payloads capturados, e verificação periódica contra o fornecedor real | Aceite (exceção temporária para o iMaliWay até haver capturas do sandbox — ADR-0018) |
