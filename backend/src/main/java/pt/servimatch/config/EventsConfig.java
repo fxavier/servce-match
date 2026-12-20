@@ -5,7 +5,6 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.modulith.events.CompletedEventPublications;
-import org.springframework.scheduling.annotation.EnableScheduling;
 import pt.servimatch.platform.events.EventPublicationHousekeeping;
 import pt.servimatch.platform.events.EventsProperties;
 
@@ -22,7 +21,6 @@ import pt.servimatch.platform.events.EventsProperties;
  * base de dados real, este bean simplesmente não existe.
  */
 @Configuration
-@EnableScheduling
 @EnableConfigurationProperties(EventsProperties.class)
 public class EventsConfig {
 

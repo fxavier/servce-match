@@ -26,6 +26,11 @@ spring:
       - org.springframework.modulith.events.jdbc.JdbcEventPublicationAutoConfiguration
 
 servimatch:
+  # Jobs @Scheduled desligados nos testes: contextos em cache partilham a BD
+  # (SharedPostgis) e mutariam linhas de outros testes (#43). Os testes de
+  # jobs chamam run() explicitamente.
+  scheduling:
+    enabled: false
   security:
     jwt:
       # URIs sintaticamente válidos mas não contactados durante estes
