@@ -38,7 +38,7 @@ import static org.mockito.Mockito.doAnswer;
  * antes de {@code replacePortfolio}, com a redução ainda não confirmada. Só então arranca a thread 2. O teste espera, a consultar
  * {@code pg_stat_activity}, que a thread 2 fique à espera de um lock ({@code wait_event_type='Lock'})
  * ou termine — e só depois liberta a thread 1. A thread 2 pede para manter as 3
- * zonas (sozinha, aceite: nenhuma é adição). Sem {@code FOR UPDATE} no início, lê as contagens
+ * zonas (sozinha, aceite: nenhuma é adição). Sem o lock ({@code FOR NO KEY UPDATE}) no início, lê as contagens
  * antigas (3 zonas, nenhuma adição), só espera mais tarde, no {@code UPDATE} do perfil, e depois de
  * t1 confirmar repõe a terceira zona acima do limite.
  */
@@ -125,7 +125,7 @@ class ProfileUpdateConcurrencyIntegrationTest {
 
     private boolean waitingOnALock() {
         // Ligação própria: o pool da aplicação (2 ligações) está inteiro nas duas threads do teste.
-        return monitor.sql("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()")
+        return monitor.sql("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database() AND query ILIKE '%provider_profile%'")
                 .query(Long.class).single() > 0;
     }
 

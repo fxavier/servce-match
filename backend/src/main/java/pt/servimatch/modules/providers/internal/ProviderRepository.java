@@ -58,13 +58,16 @@ class ProviderRepository {
     }
 
     /**
-     * {@code SELECT … FOR UPDATE} da linha do perfil, em instrução própria (a leitura de
+     * {@code SELECT … FOR NO KEY UPDATE} da linha do perfil, em instrução própria (a leitura de
      * {@link #findById} não bloqueia). Serializa as atualizações do mesmo perfil: quem chega depois
      * espera pelo commit da primeira e só então lê as contagens que o limite do plano compara.
-     * Exige transação ativa do chamador.
+     * Exige transação ativa do chamador. {@code NO KEY} porque basta para
+     * serializar as atualizações (conflitua com o {@code UPDATE} do perfil e com outro lock igual) e não
+     * bloqueia o {@code INSERT} concorrente de linhas que referenciam {@code provider_profile}
+     * (subscrição, propostas, conversas, pagamentos), que só tomam {@code FOR KEY SHARE}.
      */
     void lockProfile(UUID providerId) {
-        jdbcClient.sql("SELECT id FROM provider_profile WHERE id = :id FOR UPDATE")
+        jdbcClient.sql("SELECT id FROM provider_profile WHERE id = :id FOR NO KEY UPDATE")
                 .param("id", providerId)
                 .query(UUID.class)
                 .optional();
