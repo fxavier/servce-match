@@ -1,5 +1,6 @@
 package pt.servimatch.modules.payments.web;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -55,7 +56,7 @@ public class AdminSubscriptionPlanController {
         PlanChanges changes;
         try {
             changes = new PlanChanges(request.name(), request.price().amountCents(), request.price().currency(),
-                    request.maxCategories(), request.maxAreas(), request.rankingBoost(),
+                    limit(request.maxCategories(), "maxCategories"), limit(request.maxAreas(), "maxAreas"), request.rankingBoost(),
                     request.hasBadge(), request.active());
         } catch (IllegalArgumentException invalid) {
             // A mensagem é só o nome do campo: nunca ecoa o valor recebido.
@@ -67,6 +68,17 @@ public class AdminSubscriptionPlanController {
                 .map(plan -> ResponseEntity.ok((Object) SubscriptionPlanDto.from(plan)));
         return updated.orElseGet(() -> problem(HttpStatus.NOT_FOUND, ProblemType.NOT_FOUND,
                 "Plano não encontrado", "Não existe nenhum plano com esse código."));
+    }
+
+    /** null explícito = ilimitado; qualquer outro valor tem de ser um inteiro (o mínimo é validado em PlanChanges). */
+    private static Integer limit(JsonNode node, String field) {
+        if (node.isNull()) {
+            return null;
+        }
+        if (!node.canConvertToInt() || !node.isIntegralNumber()) {
+            throw new IllegalArgumentException(field);
+        }
+        return node.intValue();
     }
 
     private static ResponseEntity<Object> problem(HttpStatus status, String type, String title, String detail) {

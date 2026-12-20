@@ -46,13 +46,44 @@ public class DefaultSubscriptionPlanAdministration implements SubscriptionPlanAd
             return current;
         }
         plans.update(before.id(), changes);
-        auditLogWriter.record(adminUserId, ACTION, "subscription_plan", before.id(), AuditMetadata.builder()
+        AuditMetadata.Builder metadata = AuditMetadata.builder()
                 .put("code", before.code())
-                .put("changed", String.join(",", changed))
-                .put("from_price", before.priceAmountCents())
-                .put("to_price", changes.priceAmountCents())
-                .build());
+                .put("changed", String.join(",", changed));
+        for (String field : changed) {
+            metadata.put("from_" + field, valueOf(before, field));
+            metadata.put("to_" + field, valueOf(changes, field));
+        }
+        auditLogWriter.record(adminUserId, ACTION, "subscription_plan", before.id(), metadata.build());
         return plans.findByCodeForUpdate(code);
+    }
+
+    /** Valor de um campo editável como texto para a auditoria; limite nulo = ilimitado. Nenhum campo é PII. */
+    private static String valueOf(SubscriptionPlan plan, String field) {
+        return switch (field) {
+            case "name" -> plan.name();
+            case "price" -> Long.toString(plan.priceAmountCents());
+            case "maxCategories" -> limit(plan.maxCategories());
+            case "maxAreas" -> limit(plan.maxAreas());
+            case "rankingBoost" -> Integer.toString(plan.rankingBoost());
+            case "hasBadge" -> Boolean.toString(plan.hasBadge());
+            default -> Boolean.toString(plan.active());
+        };
+    }
+
+    private static String valueOf(PlanChanges changes, String field) {
+        return switch (field) {
+            case "name" -> changes.name();
+            case "price" -> Long.toString(changes.priceAmountCents());
+            case "maxCategories" -> limit(changes.maxCategories());
+            case "maxAreas" -> limit(changes.maxAreas());
+            case "rankingBoost" -> Integer.toString(changes.rankingBoost());
+            case "hasBadge" -> Boolean.toString(changes.hasBadge());
+            default -> Boolean.toString(changes.active());
+        };
+    }
+
+    private static String limit(Integer value) {
+        return value == null ? "unlimited" : value.toString();
     }
 
     private static List<String> changedFields(SubscriptionPlan plan, PlanChanges changes) {

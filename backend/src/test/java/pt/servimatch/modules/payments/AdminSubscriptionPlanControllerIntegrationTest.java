@@ -107,6 +107,7 @@ class AdminSubscriptionPlanControllerIntegrationTest {
 
     @Test
     void adminUpdatesPlanAndGetsContractShape() throws Exception {
+        long auditBefore = premiumAuditRows();
         String response = mockMvc.perform(put("/v1/admin/subscription-plans/" + PREMIUM).with(as("ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON).content(body("Premium Plus", MZN_3000, true, 40, true)))
                 .andExpect(status().isOk())
@@ -123,9 +124,17 @@ class AdminSubscriptionPlanControllerIntegrationTest {
                 .andReturn().getResponse().getContentAsString();
         UUID id = UUID.fromString(JsonPath.read(response, "$.id"));
 
-        Long audited = jdbcClient.sql("SELECT count(*) FROM audit_log WHERE action = 'subscription_plan.updated' AND target_id = :id")
-                .param("id", id).query(Long.class).single();
-        assertThat(audited).isGreaterThanOrEqualTo(1);
+        assertThat(premiumAuditRows()).isEqualTo(auditBefore + 1);
+        UUID actor = jdbcClient.sql("SELECT actor_id FROM audit_log WHERE target_id = :id ORDER BY created_at DESC LIMIT 1")
+                .param("id", id).query(UUID.class).single();
+        UUID adminUser = jdbcClient.sql("SELECT id FROM users WHERE keycloak_sub = 'kc-admin-plans-ADMIN'")
+                .query(UUID.class).single();
+        assertThat(actor).isEqualTo(adminUser);
+    }
+
+    private long premiumAuditRows() {
+        return jdbcClient.sql("SELECT count(*) FROM audit_log WHERE action = 'subscription_plan.updated' "
+                + "AND target_id = (SELECT id FROM subscription_plan WHERE code = 'premium')").query(Long.class).single();
     }
 
     @Test
@@ -152,6 +161,10 @@ class AdminSubscriptionPlanControllerIntegrationTest {
                 body("", MZN_3000, true, 1, true),
                 body("X", MZN_3000, true, 1, true).replace(",\"active\":true", ""),
                 body("X", MZN_3000, true, 1, true).replace("\"maxAreas\":7", "\"maxAreas\":0"),
+                // chave ausente != null explícito: ausente nunca vira "ilimitado"
+                body("X", MZN_3000, true, 1, true).replace("\"maxCategories\":null,", ""),
+                body("X", MZN_3000, true, 1, true).replace("\"maxAreas\":7,", ""),
+                body("X", MZN_3000, true, 1, true).replace("\"maxAreas\":7", "\"maxAreas\":\"7\""),
         };
         for (String json : invalid) {
             mockMvc.perform(put("/v1/admin/subscription-plans/" + PREMIUM).with(as("ADMIN"))
@@ -162,6 +175,16 @@ class AdminSubscriptionPlanControllerIntegrationTest {
         Long price = jdbcClient.sql("SELECT price_amount_cents FROM subscription_plan WHERE code = :c")
                 .param("c", PREMIUM).query(Long.class).single();
         assertThat(price).isEqualTo(snapshot.price());
+    }
+
+    @Test
+    void explicitNullLimitsAreAcceptedAsUnlimited() throws Exception {
+        mockMvc.perform(put("/v1/admin/subscription-plans/" + PREMIUM).with(as("ADMIN"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body("X", MZN_3000, true, 1, true).replace("\"maxAreas\":7", "\"maxAreas\":null")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.maxCategories").isEmpty())
+                .andExpect(jsonPath("$.maxAreas").isEmpty());
     }
 
     @Test

@@ -75,7 +75,11 @@ class SubscriptionPlanAdministrationTest {
                 .param("id", before.id()).query(UUID.class).single()).isEqualTo(admin);
         String metadata = jdbcClient.sql("SELECT metadata::text FROM audit_log WHERE target_id = :id")
                 .param("id", before.id()).query(String.class).single();
-        assertThat(metadata).contains("4500").contains("7000").contains("price");
+        assertThat(metadata).contains("4500").contains("7000").contains("price")
+                .contains("\"from_name\": \"Test Plan\"").contains("\"to_name\": \"Novo nome\"")
+                .contains("\"from_maxCategories\": \"unlimited\"").contains("\"to_maxCategories\": \"5\"")
+                .contains("\"from_rankingBoost\": \"0\"").contains("\"to_rankingBoost\": \"20\"")
+                .contains("\"from_hasBadge\": \"false\"").contains("\"to_hasBadge\": \"true\"");
     }
 
     @Test
@@ -169,5 +173,35 @@ class SubscriptionPlanAdministrationTest {
         ChargeTicket ticket = lifecycle.beginCharge(subscription.id(), Instant.now()).orElseThrow();
         assertThat(ticket.amountCents()).isEqualTo(4500);
         assertThat(lifecycle.findById(subscription.id()).orElseThrow().status()).isEqualTo(SubscriptionStatus.PAST_DUE);
+    }
+
+    @Test
+    void concurrentIdenticalUpdatesAuditExactlyOnce() throws Exception {
+        SubscriptionPlan before = plan(4500);
+        UUID admin = adminUser();
+        java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        // Sem contentor Spring não há @Transactional: o FOR UPDATE só segura o bloqueio dentro de uma transação.
+        javax.sql.DataSource dataSource = TestDatabase.dataSource();
+        JdbcClient txClient = JdbcClient.create(dataSource);
+        DefaultSubscriptionPlanAdministration txAdministration = new DefaultSubscriptionPlanAdministration(
+                new JdbcSubscriptionPlanRepository(txClient), new JdbcAuditLogWriter(txClient, new ObjectMapper()));
+        org.springframework.transaction.support.TransactionTemplate tx =
+                new org.springframework.transaction.support.TransactionTemplate(
+                        new org.springframework.jdbc.datasource.DataSourceTransactionManager(dataSource));
+        List<java.util.concurrent.Future<?>> runs = new java.util.ArrayList<>();
+        for (int i = 0; i < 2; i++) {
+            runs.add(pool.submit(() -> {
+                go.await();
+                return tx.execute(status -> txAdministration.update(before.code(), changes(before, 7000), admin));
+            }));
+        }
+        go.countDown();
+        for (java.util.concurrent.Future<?> run : runs) {
+            run.get();
+        }
+        pool.shutdown();
+
+        assertThat(auditRows(before.id())).isEqualTo(1);
     }
 }
