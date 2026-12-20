@@ -2,8 +2,8 @@
  * Billing — planos de subscrição e ciclo de vida da subscrição do
  * prestador ({@code PENDING → ACTIVE → PAST_DUE → CANCELLED}, com período de
  * graça de 3 dias em {@code PAST_DUE}; ADR-0018 e adenda D27–D30).
- * {@code EXPIRED} é apenas legado: nunca é escrito (D29) e não há evento
- * {@code SubscriptionExpired}.
+ * O estado {@code EXPIRED} foi removido (não existe no enum nem no schema) e
+ * não há evento {@code SubscriptionExpired}.
  *
  * <p>Implementado pelo agente {@code backend-payments} (ver
  * {@code docs/AGENTES.md} e {@code docs/ARQUITETURA.md} §12). Este ficheiro,

@@ -19,8 +19,8 @@ import java.util.UUID;
  * Notifica o prestador das transições do ciclo de vida da subscrição
  * ({@code billing}, agente {@code backend-payments}). Reage por evento —
  * {@code billing} nunca chama {@code notifications} diretamente (CLAUDE.md
- * §4). Os quatro eventos (ativação, atraso, cancelamento e pedido de cobrança; o
- * {@code SubscriptionExpired} legado já não é escrito, D29) vivem em {@code billing.events}, exposto como
+ * §4). Os quatro eventos (ativação, atraso, cancelamento e pedido de cobrança;
+ * não existe evento de expiração, o estado {@code EXPIRED} foi removido) vivem em {@code billing.events}, exposto como
  * interface nomeada ({@code @NamedInterface("events")}, ver
  * {@code pt.servimatch.modules.billing.events.package-info}) — decisão
  * desta onda para não exigir alterar código de {@code backend-payments}

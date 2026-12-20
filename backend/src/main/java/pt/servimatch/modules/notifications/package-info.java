@@ -31,7 +31,7 @@
  *       {@code device_token.user_id}.</li>
  *   <li>{@code billing::events} — interface nomeada (ver
  *       {@code pt.servimatch.modules.billing.events.package-info}), para
- *       {@code SubscriptionActivated}/{@code PastDue}/{@code Expired}/
+ *       {@code SubscriptionActivated}/{@code PastDue}/
  *       {@code Cancelled}.</li>
  * </ul>
  *
