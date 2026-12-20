@@ -41,6 +41,10 @@
     <!-- ADR-0003: baseline fechada. Spring Modulith 1.4.x alinhado com Boot 3.5.x. -->
     <spring-modulith.version>1.4.12</spring-modulith.version>
 
+    <!-- CVE-2026-54291 (HIGH): driver PostgreSQL < 42.7.12. Sobrepõe a versão
+         gerida pelo BOM do Spring Boot; remover quando o BOM a alcançar. -->
+    <postgresql.version>42.7.12</postgresql.version>
+
     <!-- Bucket4j (rate limiting, ADR-0006). Artefactos "_jdk17" são a linha
          ativamente publicada, compatível com Java 17+ (usamos Java 21). -->
     <bucket4j.version>8.19.0</bucket4j.version>

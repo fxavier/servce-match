@@ -27,13 +27,15 @@ class AppLocalizationsPt extends AppLocalizations {
   String get commonOfflineTitle => 'Sem ligação à internet';
 
   @override
-  String get commonOfflineMessage => 'Verifica a tua ligação e tenta novamente.';
+  String get commonOfflineMessage =>
+      'Verifica a tua ligação e tenta novamente.';
 
   @override
   String get commonGenericErrorTitle => 'Algo correu mal';
 
   @override
-  String get commonGenericErrorMessage => 'Não foi possível concluir o pedido. Tenta novamente.';
+  String get commonGenericErrorMessage =>
+      'Não foi possível concluir o pedido. Tenta novamente.';
 
   @override
   String get commonEmptyTitle => 'Nada para mostrar';
@@ -45,7 +47,8 @@ class AppLocalizationsPt extends AppLocalizations {
   String get authLoginTitle => 'Entrar no ServiMatch';
 
   @override
-  String get authLoginSubtitle => 'Encontra prestadores de confiança perto de ti.';
+  String get authLoginSubtitle =>
+      'Encontra prestadores de confiança perto de ti.';
 
   @override
   String get authLoginButton => 'Entrar';
@@ -66,13 +69,15 @@ class AppLocalizationsPt extends AppLocalizations {
   String get versionUpdateRequiredTitle => 'Atualização necessária';
 
   @override
-  String get versionUpdateRequiredMessage => 'Esta versão da app já não é suportada. Atualiza para continuares a usar o ServiMatch.';
+  String get versionUpdateRequiredMessage =>
+      'Esta versão da app já não é suportada. Atualiza para continuares a usar o ServiMatch.';
 
   @override
   String get versionUpdateButton => 'Atualizar agora';
 
   @override
-  String get versionUpdateRecommendedMessage => 'Existe uma nova versão do ServiMatch disponível.';
+  String get versionUpdateRecommendedMessage =>
+      'Existe uma nova versão do ServiMatch disponível.';
 
   @override
   String homeCustomerGreeting(String name) {
@@ -86,7 +91,8 @@ class AppLocalizationsPt extends AppLocalizations {
   String get homeProviderComingSoonTitle => 'Área do prestador';
 
   @override
-  String get homeProviderComingSoonMessage => 'A caixa de entrada de pedidos para prestadores chega numa próxima versão.';
+  String get homeProviderComingSoonMessage =>
+      'A caixa de entrada de pedidos para prestadores chega numa próxima versão.';
 
   @override
   String get requestFormTitle => 'Novo pedido';
@@ -131,7 +137,8 @@ class AppLocalizationsPt extends AppLocalizations {
   String get requestFormValidationRequired => 'Campo obrigatório.';
 
   @override
-  String get requestFormValidationTitleLength => 'O título deve ter entre 3 e 140 carateres.';
+  String get requestFormValidationTitleLength =>
+      'O título deve ter entre 3 e 140 carateres.';
 
   @override
   String get urgencyLow => 'Sem pressa';
@@ -149,7 +156,8 @@ class AppLocalizationsPt extends AppLocalizations {
   String get proposalsTitle => 'Propostas recebidas';
 
   @override
-  String get proposalsEmptyMessage => 'Ainda não há propostas para este pedido.';
+  String get proposalsEmptyMessage =>
+      'Ainda não há propostas para este pedido.';
 
   @override
   String proposalsCountLabel(int count) {
@@ -175,5 +183,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get subscriptionRequiredTitle => 'Subscrição necessária';
 
   @override
-  String get subscriptionRequiredMessage => 'Precisas de uma subscrição ativa para usar esta funcionalidade.';
+  String get subscriptionRequiredMessage =>
+      'Precisas de uma subscrição ativa para usar esta funcionalidade.';
 }
