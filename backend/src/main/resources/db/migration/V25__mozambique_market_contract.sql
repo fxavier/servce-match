@@ -35,9 +35,12 @@ ALTER TABLE subscription
 ALTER TABLE subscription
     ALTER COLUMN agreed_amount_cents SET NOT NULL,
     ALTER COLUMN agreed_currency SET NOT NULL;
--- EXPIRED leaves the subscription status set (ADR-0018 D29 amended): it was never written.
--- V11 declared the CHECK inline, hence the generated name subscription_status_check. The
--- recreate validates existing rows, so it fails loudly if an EXPIRED row exists.
+-- EXPIRED leaves the subscription status set (ADR-0018 D29 amended). main's old
+-- DefaultSubscriptionLifecycle.expire and SubscriptionPeriodEndJob did write it, so a
+-- database migrated from main may hold such rows. EXPIRED was the old end state with no
+-- further attempt; CANCELLED is now the only terminal state. This data change is deliberate.
+UPDATE subscription SET status = 'CANCELLED' WHERE status = 'EXPIRED';
+-- V11 declared the CHECK inline, hence the generated name subscription_status_check.
 ALTER TABLE subscription
     DROP CONSTRAINT subscription_status_check,
     ADD CONSTRAINT subscription_status_check
