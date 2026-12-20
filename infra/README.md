@@ -14,8 +14,8 @@ substituído quanto à escolha do gateway).
 | `postgres` | `postgis/postgis:16-3.4` | `5432` | PostgreSQL + PostGIS + `pg_trgm`; também aloja a base de dados `keycloak` |
 | `keycloak` | `quay.io/keycloak/keycloak:26.7.0` | `8081` (→8080 no container) | IdP único (ADR-0002); realm `servimatch` importado no arranque |
 | `redis` | `redis:8.8.1-alpine` | `6379` | Opcional (ADR-0006) — só com `--profile redis` |
-| `minio` | `minio/minio:RELEASE.2025-09-07T16-13-09Z` | `9000` (API), `9001` (consola) | Substituto local de S3 para uploads |
-| `minio-init` | `minio/mc:RELEASE.2025-08-13T08-35-41Z` | — | Job de arranque: cria o bucket `servimatch-uploads`, garante que é privado, e depois fica em idle (`tail -f /dev/null`) em vez de terminar — um container terminado faz `docker compose up --wait` sair com erro mesmo com exit 0 |
+| `minio` | `cgr.dev/chainguard/minio@sha256:d55f7d1f66811a6c43e045dcbda56809e1d7517af3e873db801970799a4a30b1` | `9000` (API), `9001` (consola) | Substituto local de S3 para uploads |
+| `minio-init` | `cgr.dev/chainguard/minio@sha256:d55f7d1f66811a6c43e045dcbda56809e1d7517af3e873db801970799a4a30b1` (traz `mc` e `/bin/sh`) | — | Job de arranque: cria o bucket `servimatch-uploads`, garante que é privado, e depois fica em idle (`tail -f /dev/null`) em vez de terminar — um container terminado faz `docker compose up --wait` sair com erro mesmo com exit 0 |
 
 Todos os serviços têm healthcheck; `keycloak` e `minio-init` esperam pelas
 suas dependências (`depends_on: condition: service_healthy`) antes de
@@ -370,6 +370,27 @@ automaticamente pelo job `minio-init` e mantido **privado** — os ficheiros
 nunca são servidos diretamente a partir do bucket; o backend emite sempre um
 URL pré-assinado de utilização única e com expiração (`POST /v1/uploads`,
 ver `docs/ARQUITETURA.md` §8.6/§11.2).
+
+### Re-fixar as imagens MinIO
+
+A MinIO deixou de publicar imagens (Docker Hub `minio/minio`, `minio/mc` e
+`quay.io/minio/*` foram removidas), pelo que usamos as builds da Chainguard.
+O nível gratuito só publica `latest`, por isso **fixamos por digest** em vez de
+por tag. A imagem `minio-client` da Chainguard não tem shell, pelo que o job
+`minio-init` usa a imagem do servidor (mesmo digest), que inclui `mc` e `sh`;
+o healthcheck do `minio` usa uma sonda `/dev/tcp` em bash (sem curl/wget). A
+imagem corre como `nonroot`; o serviço usa `user: "0:0"` (só dev) para aceitar
+volumes antigos criados como root.
+
+Para atualizar:
+
+```bash
+docker pull cgr.dev/chainguard/minio:latest
+docker inspect --format '{{index .RepoDigests 0}}' cgr.dev/chainguard/minio:latest
+```
+
+Substituir o digest nos serviços `minio` e `minio-init` de
+`infra/docker-compose.yml` e validar com `up -d --force-recreate minio minio-init`.
 
 ## Estrutura
 
