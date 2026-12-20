@@ -1,6 +1,9 @@
 /**
  * Billing — planos de subscrição e ciclo de vida da subscrição do
- * prestador ({@code PENDING → ACTIVE → PAST_DUE/EXPIRED → CANCELLED}).
+ * prestador ({@code PENDING → ACTIVE → PAST_DUE → CANCELLED}, com período de
+ * graça de 3 dias em {@code PAST_DUE}; ADR-0018 e adenda D27–D30).
+ * {@code EXPIRED} é apenas legado: nunca é escrito (D29) e não há evento
+ * {@code SubscriptionExpired}.
  *
  * <p>Implementado pelo agente {@code backend-payments} (ver
  * {@code docs/AGENTES.md} e {@code docs/ARQUITETURA.md} §12). Este ficheiro,
@@ -50,8 +53,8 @@
  *
  * <p><b>Resolvido nesta revisão (Onda 1b):</b> {@code modules.notifications}
  * passou a consumir {@code SubscriptionActivated}/{@code PastDue}/
- * {@code Expired}/{@code Cancelled} via {@code @ApplicationModuleListener},
- * o que teria partido {@code verify()}. Mover os quatro registos de evento
+ * {@code Cancelled}/{@code ChargeRequested} via {@code @ApplicationModuleListener},
+ * o que teria partido {@code verify()}. Mover os registos de evento
  * para o pacote de topo de {@code billing} alteraria código de
  * {@code backend-payments} — fora do âmbito de escrita deste agente. Em vez
  * disso, {@code billing.events} passou a ter {@code @NamedInterface("events")}

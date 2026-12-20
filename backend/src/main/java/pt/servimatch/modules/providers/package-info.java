@@ -45,8 +45,9 @@
  *   <li>{@code geo} — <b>nova nesta revisão</b> (run mozambique-market,
  *       ADR-0017 D2). Catálogo de distritos ({@code geo.AdminDivisions},
  *       plano 005a) para validar {@code regionCodes} em
- *       {@code PUT /v1/providers/me} e resolver {@code ProviderZone.label},
- *       substituindo {@code internal.RegionCatalog}. {@code geo} é folha —
+ *       {@code PUT /v1/providers/me} e resolver {@code ProviderZone.label} (nome do distrito, vindo de
+ *       {@code geo.AdminDivisions}; o antigo {@code RegionCatalog} já não
+ *       existe). {@code geo} é folha —
  *       sem ciclo.</li>
  * </ul>
  *

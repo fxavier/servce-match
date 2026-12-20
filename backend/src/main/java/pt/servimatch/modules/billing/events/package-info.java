@@ -2,8 +2,8 @@
  * Interface nomeada {@code events} do módulo {@code billing}: os eventos de
  * ciclo de vida da subscrição ({@link pt.servimatch.modules.billing.events.SubscriptionActivated},
  * {@link pt.servimatch.modules.billing.events.SubscriptionPastDue},
- * {@link pt.servimatch.modules.billing.events.SubscriptionExpired},
- * {@link pt.servimatch.modules.billing.events.SubscriptionCancelled}),
+ * {@link pt.servimatch.modules.billing.events.SubscriptionCancelled},
+ * {@link pt.servimatch.modules.billing.events.SubscriptionChargeRequested}),
  * publicados no Event Publication Registry (ADR-0001) e consumidos de forma
  * assíncrona por outros módulos via {@code @ApplicationModuleListener}.
  *
@@ -17,7 +17,7 @@
  * tinha consumidor externo (ver nota, agora resolvida, em
  * {@code pt.servimatch.modules.billing.package-info}).
  *
- * <p>Com {@code modules.notifications} a consumir estes quatro eventos
+ * <p>Com {@code modules.notifications} a consumir estes eventos
  * (Onda 1b), mover os registos para o pacote de topo de {@code billing}
  * exigiria alterar código do agente {@code backend-payments} — fora do
  * âmbito de escrita deste agente ({@code package-info.java} apenas). Expor
