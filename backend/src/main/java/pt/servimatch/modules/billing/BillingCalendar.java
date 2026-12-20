@@ -27,6 +27,16 @@ public final class BillingCalendar {
      */
     public static final Duration LATE_PAYMENT_TOLERANCE = Duration.ofMinutes(15);
 
+    /**
+     * Folga extra (ledger D30) antes de o {@code GraceExpiryJob} cancelar: o job só
+     * cancela depois de {@code grace_ends_at + LATE_PAYMENT_TOLERANCE + CANCEL_MARGIN},
+     * para a reconciliação (mesmo ciclo de 10 min, ordem indefinida) recuperar um
+     * webhook perdido de um push ainda válido <b>antes</b> de o estado ser terminal.
+     * Não altera a janela de aceitação do pagamento nem a visibilidade (D13).
+     * Única constante.
+     */
+    public static final Duration CANCEL_MARGIN = Duration.ofMinutes(30);
+
     private BillingCalendar() {
     }
 

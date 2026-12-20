@@ -124,26 +124,25 @@ public class JdbcPaymentRepository {
                 .update() > 0;
     }
 
-    /** Marca para operações (D16) um pagamento já {@code SUCCEEDED} que o domínio não pôde aplicar. */
-    public void flagForManualReview(ChargeRef ref) {
-        jdbcClient.sql("UPDATE payment SET requires_manual_review = true WHERE transaction_id = :ref")
+    /** Marca para operações (D16); {@code true} só na transição (já marcado = no-op). */
+    public boolean flagForManualReview(ChargeRef ref) {
+        return jdbcClient.sql("UPDATE payment SET requires_manual_review = true WHERE transaction_id = :ref AND NOT requires_manual_review")
                 .param("ref", ref.value())
-                .update();
+                .update() > 0;
     }
 
-    /** {@code true} se outra referência do mesmo (subscrição, ciclo) já está {@code SUCCEEDED}. */
-    public boolean otherSucceededForCycle(UUID subscriptionId, Instant cycleStart, ChargeRef ref) {
+    /** Número de pagamentos {@code SUCCEEDED} do mesmo (subscrição, ciclo); mais de um é cobrança duplicada. */
+    public long countSucceededForCycle(UUID subscriptionId, Instant cycleStart) {
         return jdbcClient.sql("""
-                        SELECT EXISTS (SELECT 1 FROM payment
-                        WHERE subscription_id = :subscriptionId AND transaction_id IS NOT NULL AND transaction_id <> :ref
+                        SELECT count(*) FROM payment
+                        WHERE subscription_id = :subscriptionId AND transaction_id IS NOT NULL
                           AND status = 'SUCCEEDED'
                           AND COALESCE(cycle_paid_from, '-infinity'::timestamptz)
-                              = COALESCE(CAST(:cycleStart AS timestamptz), '-infinity'::timestamptz))
+                              = COALESCE(CAST(:cycleStart AS timestamptz), '-infinity'::timestamptz)
                         """)
                 .param("subscriptionId", subscriptionId)
                 .param("cycleStart", timestamp(cycleStart))
-                .param("ref", ref.value())
-                .query(Boolean.class)
+                .query(Long.class)
                 .single();
     }
 

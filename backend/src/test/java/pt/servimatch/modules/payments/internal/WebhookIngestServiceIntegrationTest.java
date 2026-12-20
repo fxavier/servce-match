@@ -79,10 +79,25 @@ class WebhookIngestServiceIntegrationTest {
         ChargeRef ref = push(subscription);
         String eventId = "evt-" + UUID.randomUUID();
 
-        deliver(eventId, "{\"data\":{\"status\":\"SUCCESS\",\"partner_transaction_id\":\"" + ref + "\"}}");
+        String body = "{\"data\":{\"status\":\"SUCCESS\",\"partner_transaction_id\":\"" + ref + "\"}}";
+        ChargeOutcomeApplier broken = new ChargeOutcomeApplier(h.payments, h.lifecycle, h.clock) {
+            @Override
+            public void apply(ChargeRef r, pt.servimatch.modules.payments.ChargeStatus s) {
+                throw new IllegalStateException("database down");
+            }
+        };
+        new WebhookIngestService(Map.of("imaliway", real), h.eventRepository, h.payments, broken, new ObjectMapper())
+                .ingest("imaliway", body.getBytes(StandardCharsets.UTF_8),
+                        ImaliwayFixtures.signedHeaders(HMAC_KEY, eventId, h.clock.instant().getEpochSecond(), body));
 
         assertThat(h.jdbc.sql("SELECT event_type FROM payment_gateway_event WHERE raw_event_id = :id")
                 .param("id", eventId).query(String.class).single()).isEqualTo("payment.success");
+        h.jdbc.sql("UPDATE payment_gateway_event SET received_at = received_at - interval '10 minutes' WHERE raw_event_id = :id")
+                .param("id", eventId).update();
+        h.reconciliation().reconcile();
+
+        assertThat(status(eventId)).isEqualTo("PROCESSED");
+        assertThat(h.payment(ref).status()).isEqualTo("SUCCEEDED");
     }
 
     @Test

@@ -18,7 +18,6 @@ import pt.servimatch.modules.billing.SubscriptionVisibilitySql;
 import pt.servimatch.modules.billing.events.SubscriptionActivated;
 import pt.servimatch.modules.billing.events.SubscriptionCancelled;
 import pt.servimatch.modules.billing.events.SubscriptionChargeRequested;
-import pt.servimatch.modules.billing.events.SubscriptionExpired;
 import pt.servimatch.modules.billing.events.SubscriptionPastDue;
 import pt.servimatch.platform.observability.CorrelationIdSupport;
 

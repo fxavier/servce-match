@@ -18,8 +18,9 @@ import java.util.List;
  * Fim da graça sem pagamento: {@code PAST_DUE → CANCELLED} (ADR-0018 D14).
  * A visibilidade já deixou de ser concedida na leitura quando
  * {@code grace_ends_at} passou (D13); este job só fixa o estado terminal, e só
- * depois de {@code grace_ends_at + LATE_PAYMENT_TOLERANCE} (D28): um push
- * enviado dentro da graça pode ainda ser pago até lá.
+ * depois de {@code grace_ends_at + LATE_PAYMENT_TOLERANCE + CANCEL_MARGIN}
+ * (D28, D30): um push enviado dentro da graça pode ainda ser pago, e a
+ * reconciliação tem uma folga para o recuperar antes do estado terminal.
  */
 @Component
 public class GraceExpiryJob {
@@ -45,7 +46,8 @@ public class GraceExpiryJob {
     @Transactional
     public int run() {
         Instant now = clock.instant();
-        List<JdbcSubscriptionRepository.CancelledRow> cancelled = repository.cancelGraceExpired(now, BillingCalendar.LATE_PAYMENT_TOLERANCE.toSeconds());
+        List<JdbcSubscriptionRepository.CancelledRow> cancelled = repository.cancelGraceExpired(now,
+                BillingCalendar.LATE_PAYMENT_TOLERANCE.plus(BillingCalendar.CANCEL_MARGIN).toSeconds());
         cancelled.forEach(row -> events.publishEvent(new SubscriptionCancelled(row.id(), row.providerId(), now)));
         if (!cancelled.isEmpty()) {
             log.info("Grace period exhausted, subscriptions cancelled (count={})", cancelled.size());

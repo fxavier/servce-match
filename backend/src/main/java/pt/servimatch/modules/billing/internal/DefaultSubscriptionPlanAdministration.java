@@ -66,7 +66,8 @@ public class DefaultSubscriptionPlanAdministration implements SubscriptionPlanAd
             case "maxAreas" -> limit(plan.maxAreas());
             case "rankingBoost" -> Integer.toString(plan.rankingBoost());
             case "hasBadge" -> Boolean.toString(plan.hasBadge());
-            default -> Boolean.toString(plan.active());
+            case "active" -> Boolean.toString(plan.active());
+            default -> throw new IllegalArgumentException("unknown plan field: " + field);
         };
     }
 
@@ -78,7 +79,8 @@ public class DefaultSubscriptionPlanAdministration implements SubscriptionPlanAd
             case "maxAreas" -> limit(changes.maxAreas());
             case "rankingBoost" -> Integer.toString(changes.rankingBoost());
             case "hasBadge" -> Boolean.toString(changes.hasBadge());
-            default -> Boolean.toString(changes.active());
+            case "active" -> Boolean.toString(changes.active());
+            default -> throw new IllegalArgumentException("unknown plan field: " + field);
         };
     }
 

@@ -146,6 +146,68 @@ class ChargeOutcomeApplierIntegrationTest {
     }
 
     @Test
+    void aPushApprovedInsideTheWindowSurvivesTheGraceJobAndIsAppliedAfterRecovery() {
+        Subscription active = h.activeEndedAgo(Duration.ofHours(1));
+        Instant graceEnd = active.currentPeriodEnd().plus(BillingCalendar.GRACE);
+        h.clock.advance(Duration.between(h.clock.instant(), graceEnd.minus(Duration.ofMinutes(1))));
+        ChargeRef ref = pushFor(active);
+
+        // Webhook perdido: o job corre depois de grace+tolerância e NÃO pode cancelar (D30); a reconciliação recupera depois.
+        h.clock.advance(Duration.between(h.clock.instant(), graceEnd.plus(BillingCalendar.LATE_PAYMENT_TOLERANCE).plusSeconds(1)));
+        new pt.servimatch.modules.billing.internal.GraceExpiryJob(h.subscriptionRepository,
+                (org.springframework.context.ApplicationEventPublisher) h.events::add, h.clock).run();
+        assertThat(h.reload(active.id()).status()).isEqualTo(SubscriptionStatus.PAST_DUE);
+        h.applier.apply(ref, new ChargeStatus.Succeeded(graceEnd.plus(Duration.ofMinutes(13))));
+
+        assertThat(h.reload(active.id()).status()).isEqualTo(SubscriptionStatus.ACTIVE);
+        assertThat(flagged(ref)).isFalse();
+    }
+
+    @Test
+    void aFirstPaymentObservedAfterExpiryStartsThePeriodAtTheExpiryInstant() {
+        Subscription subscription = h.pending(4500);
+        ChargeRef ref = pushFor(subscription);
+        Instant expiresAt = h.payment(ref).expiresAt();
+
+        h.applier.apply(ref, new ChargeStatus.Succeeded(expiresAt.plus(Duration.ofMinutes(40))));
+
+        assertThat(h.reload(subscription.id()).currentPeriodStart()).isEqualTo(expiresAt);
+    }
+
+    @Test
+    void aNonLiveRowReportedUnreachableLongAfterExpiryIsNeverFlaggedAndALiveOneIsFlaggedOnce() {
+        Subscription subscription = h.pending(4500);
+        ChargeRef ref = pushFor(subscription);
+        h.applier.apply(ref, new ChargeStatus.Failed("REJECTED"));
+        h.clock.advance(Duration.ofHours(3));
+
+        h.applier.apply(ref, new ChargeStatus.Unreachable("transport"));
+
+        assertThat(flagged(ref)).isFalse();
+
+        ChargeRef live = pushFor(subscription);
+        h.clock.advance(Duration.ofHours(3));
+        h.applier.apply(live, new ChargeStatus.Unreachable("transport"));
+        assertThat(h.payments.flagForManualReview(live)).as("already flagged, second flag is a no-op").isFalse();
+        assertThat(flagged(live)).isTrue();
+    }
+
+    @Test
+    void twoSucceededPaymentsOfOneCycleAreCountedSoNeitherDuplicateGoesUnflagged() {
+        Subscription subscription = h.pending(4500);
+        ChargeRef first = pushFor(subscription);
+        h.applier.apply(first, new ChargeStatus.Expired());
+        ChargeRef second = pushFor(subscription);
+        h.applier.apply(first, new ChargeStatus.Succeeded(h.clock.instant()));
+        assertThat(h.payments.countSucceededForCycle(subscription.id(), null)).isEqualTo(1);
+
+        h.applier.apply(second, new ChargeStatus.Succeeded(h.clock.instant()));
+
+        assertThat(h.payments.countSucceededForCycle(subscription.id(), null)).isEqualTo(2);
+        assertThat(flagged(second)).isTrue();
+    }
+
+    @Test
     void reapplyingSuccessAfterBillingAlreadyConfirmedTheSameRefIsNotADuplicate() {
         Subscription subscription = h.pending(4500);
         ChargeRef ref = pushFor(subscription);

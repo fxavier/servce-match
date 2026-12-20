@@ -370,6 +370,8 @@ class SubscriptionRenewalCycleTest {
         return new LateScenario(pastDue, previousEnd, pastDue.graceEndsAt());
     }
 
+    private static final Duration CANCEL_DELAY = BillingCalendar.LATE_PAYMENT_TOLERANCE.plus(BillingCalendar.CANCEL_MARGIN);
+
     private void runGraceJobAt(Instant at) {
         new GraceExpiryJob(repository, (ApplicationEventPublisher) events::add, Clock.fixed(at, ZoneOffset.UTC)).run();
     }
@@ -395,7 +397,7 @@ class SubscriptionRenewalCycleTest {
             LateScenario s = pastDueWithElapsedGrace();
             Instant paidAt = s.graceEnd().plus(BillingCalendar.LATE_PAYMENT_TOLERANCE).plus(Duration.ofMinutes(1));
             if (jobRan) {
-                runGraceJobAt(paidAt);
+                runGraceJobAt(s.graceEnd().plus(CANCEL_DELAY).plusSeconds(1));
             }
 
             assertThat(lifecycle.confirmPayment(s.subscription().id(), s.cycleStart(), paidAt))
@@ -413,6 +415,7 @@ class SubscriptionRenewalCycleTest {
         Instant boundary = s.graceEnd().plus(BillingCalendar.LATE_PAYMENT_TOLERANCE);
 
         runGraceJobAt(boundary);
+        assertThat(BillingCalendar.CANCEL_MARGIN).isPositive();
         assertThat(lifecycle.findById(s.subscription().id()).orElseThrow().status()).isEqualTo(SubscriptionStatus.PAST_DUE);
 
         assertThat(lifecycle.confirmPayment(s.subscription().id(), s.cycleStart(), boundary)).isEqualTo(PaymentApplication.TERMINAL);
@@ -421,13 +424,15 @@ class SubscriptionRenewalCycleTest {
     }
 
     @Test
-    void graceJobDoesNotCancelInsideTheToleranceWindowAndCancelsJustAfterIt() {
+    void graceJobDoesNotCancelBeforeTolerancePlusMarginAndCancelsJustAfterIt() {
         LateScenario s = pastDueWithElapsedGrace();
 
-        runGraceJobAt(s.graceEnd().plus(BillingCalendar.LATE_PAYMENT_TOLERANCE).minusSeconds(1));
+        runGraceJobAt(s.graceEnd().plus(BillingCalendar.LATE_PAYMENT_TOLERANCE).plusSeconds(1));
+        assertThat(lifecycle.findById(s.subscription().id()).orElseThrow().status()).isEqualTo(SubscriptionStatus.PAST_DUE);
+        runGraceJobAt(s.graceEnd().plus(CANCEL_DELAY));
         assertThat(lifecycle.findById(s.subscription().id()).orElseThrow().status()).isEqualTo(SubscriptionStatus.PAST_DUE);
 
-        runGraceJobAt(s.graceEnd().plus(BillingCalendar.LATE_PAYMENT_TOLERANCE).plusSeconds(1));
+        runGraceJobAt(s.graceEnd().plus(CANCEL_DELAY).plusSeconds(1));
         assertThat(lifecycle.findById(s.subscription().id()).orElseThrow().status()).isEqualTo(SubscriptionStatus.CANCELLED);
     }
 

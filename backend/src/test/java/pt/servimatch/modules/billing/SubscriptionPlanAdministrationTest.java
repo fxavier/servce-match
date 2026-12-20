@@ -75,6 +75,10 @@ class SubscriptionPlanAdministrationTest {
                 .param("id", before.id()).query(UUID.class).single()).isEqualTo(admin);
         String metadata = jdbcClient.sql("SELECT metadata::text FROM audit_log WHERE target_id = :id")
                 .param("id", before.id()).query(String.class).single();
+        assertThat(jdbcClient.sql("SELECT metadata->>'from_price' FROM audit_log WHERE target_id = :id")
+                .param("id", before.id()).query(String.class).single()).isEqualTo("4500");
+        assertThat(jdbcClient.sql("SELECT metadata->>'to_price' FROM audit_log WHERE target_id = :id")
+                .param("id", before.id()).query(String.class).single()).isEqualTo("7000");
         assertThat(metadata).contains("4500").contains("7000").contains("price")
                 .contains("\"from_name\": \"Test Plan\"").contains("\"to_name\": \"Novo nome\"")
                 .contains("\"from_maxCategories\": \"unlimited\"").contains("\"to_maxCategories\": \"5\"")
@@ -197,10 +201,13 @@ class SubscriptionPlanAdministrationTest {
             }));
         }
         go.countDown();
-        for (java.util.concurrent.Future<?> run : runs) {
-            run.get();
+        try {
+            for (java.util.concurrent.Future<?> run : runs) {
+                run.get(10, java.util.concurrent.TimeUnit.SECONDS);
+            }
+        } finally {
+            pool.shutdownNow();
         }
-        pool.shutdown();
 
         assertThat(auditRows(before.id())).isEqualTo(1);
     }

@@ -235,16 +235,16 @@ public class JdbcSubscriptionRepository {
 
     /**
      * Fim da graça sem pagamento: {@code PAST_DUE → CANCELLED} (D14), só depois de
-     * {@code grace_ends_at + tolerância} (D28). Devolve (id, providerId) de cada linha.
+     * {@code grace_ends_at + atraso} (D28/D30: tolerância mais folga de cancelamento). Devolve (id, providerId) de cada linha.
      */
-    public List<CancelledRow> cancelGraceExpired(Instant now, long toleranceSeconds) {
+    public List<CancelledRow> cancelGraceExpired(Instant now, long delaySeconds) {
         return jdbcClient.sql("""
                         UPDATE subscription SET status = 'CANCELLED', grace_ends_at = NULL
                         WHERE status = 'PAST_DUE' AND grace_ends_at + make_interval(secs => :toleranceSeconds) < :now
                         RETURNING id, provider_id
                         """)
                 .param("now", Timestamp.from(now))
-                .param("toleranceSeconds", (double) toleranceSeconds)
+                .param("toleranceSeconds", (double) delaySeconds)
                 .query((rs, n) -> new CancelledRow((UUID) rs.getObject("id"), (UUID) rs.getObject("provider_id")))
                 .list();
     }

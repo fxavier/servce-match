@@ -106,9 +106,10 @@ public class ChargeOutcomeApplier {
     private void flagStuckLivePush(JdbcPaymentRepository.PaymentRow row, ChargeStatus.Unreachable unreachable) {
         boolean live = JdbcPaymentRepository.LIVE.contains(row.status());
         if (live && row.expiresAt() != null && row.expiresAt().plus(STUCK_AFTER_EXPIRY).isBefore(clock.instant())) {
-            payments.flagForManualReview(row.ref());
-            log.warn("STUCK_LIVE_PUSH: status unavailable long after expiry, flagged for operations (correlation_id={}, ref={}, reason={})",
-                    CorrelationIdSupport.currentOrNull(), row.ref(), unreachable.reason());
+            if (payments.flagForManualReview(row.ref())) {
+                log.warn("STUCK_LIVE_PUSH: status unavailable long after expiry, flagged for operations (correlation_id={}, ref={}, reason={})",
+                        CorrelationIdSupport.currentOrNull(), row.ref(), unreachable.reason());
+            }
         } else {
             log.debug("Charge status unavailable, nothing applied (ref={}, reason={})", row.ref(), unreachable.reason());
         }
@@ -125,6 +126,8 @@ public class ChargeOutcomeApplier {
                     CorrelationIdSupport.currentOrNull(), row.ref());
             return;
         }
+        // TODO_PAYTEK: assume-se que o gateway impõe o expiration_datetime que enviámos (não está documentado);
+        // se não impuser, um pagamento depois de expires_at fica com o instante de expiração, nunca o observado.
         // O gateway impõe o expiration_datetime que enviámos: o pagamento ocorreu até expires_at, mesmo que só
         // o observemos mais tarde (webhook tardio, reconciliação). Senão um push válido dentro da graça seria TERMINAL.
         Instant paidAt = row.expiresAt() != null && row.expiresAt().isBefore(observedAt) ? row.expiresAt() : observedAt;
@@ -132,16 +135,9 @@ public class ChargeOutcomeApplier {
         try {
             PaymentApplication result = billing.confirmPayment(subscriptionId, row.cycleStart(), paidAt);
             // ALREADY_APPLIED da mesma referência é recuperação/corrida webhook-reconciliação: não é duplicado.
-            review = result == PaymentApplication.TERMINAL
-                    || (result == PaymentApplication.ALREADY_APPLIED
-                            && payments.otherSucceededForCycle(subscriptionId, row.cycleStart(), row.ref()));
-            if (result == PaymentApplication.TERMINAL) {
+            review = result == PaymentApplication.TERMINAL;
+            if (review) {
                 log.warn("PAID_AFTER_TERMINAL: payment succeeded after the subscription ended, flagged for operations "
-                        + "(correlation_id={}, subscriptionId={}, ref={})",
-                        CorrelationIdSupport.currentOrNull(), subscriptionId, row.ref());
-            } else if (review) {
-                // Outra referência já pagou este ciclo (ex.: dois pushes aprovados): cobrança duplicada, reembolso manual.
-                log.warn("DUPLICATE_PAYMENT: this cycle was already paid by another charge, flagged for operations "
                         + "(correlation_id={}, subscriptionId={}, ref={})",
                         CorrelationIdSupport.currentOrNull(), subscriptionId, row.ref());
             }
@@ -153,6 +149,12 @@ public class ChargeOutcomeApplier {
                     CorrelationIdSupport.currentOrNull(), subscriptionId, row.ref());
         }
         payments.markSucceeded(row.ref(), review);
+        // Depois de gravar: dois sucessos concorrentes do mesmo ciclo veem ambos a contagem 2 (nenhum fica por assinalar).
+        if (payments.countSucceededForCycle(subscriptionId, row.cycleStart()) > 1 && payments.flagForManualReview(row.ref())) {
+            log.warn("DUPLICATE_PAYMENT: this cycle was already paid by another charge, flagged for operations "
+                    + "(correlation_id={}, subscriptionId={}, ref={})",
+                    CorrelationIdSupport.currentOrNull(), subscriptionId, row.ref());
+        }
     }
 
     private void failIfNeverReachedTheGateway(JdbcPaymentRepository.PaymentRow row) {
