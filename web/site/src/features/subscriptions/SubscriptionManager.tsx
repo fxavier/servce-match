@@ -41,8 +41,8 @@ export function SubscriptionManager({ subscription, checkoutInFlight = false }: 
     onSuccess: (updated) => queryClient.setQueryData(SUBSCRIPTION_QUERY_KEY, updated),
   });
 
-  const canPayNow = (subscription.status === 'PAST_DUE' || subscription.status === 'PENDING') && phase.kind !== 'waiting' && !checkoutInFlight;
   const graceEnded = subscription.status === 'PAST_DUE' && !!subscription.graceEndsAt && Date.parse(subscription.graceEndsAt) <= Date.now();
+  const canPayNow = (subscription.status === 'PAST_DUE' || subscription.status === 'PENDING') && !graceEnded && phase.kind !== 'waiting' && !checkoutInFlight;
   const terminal = subscription.status === 'CANCELLED';
 
   return (
@@ -64,7 +64,7 @@ export function SubscriptionManager({ subscription, checkoutInFlight = false }: 
       {subscription.status === 'PAST_DUE' && subscription.graceEndsAt ? (
         graceEnded ? (
           <p className="text-body text-foreground">
-            Pagamento em atraso. O prazo de graça terminou em {formatDate(subscription.graceEndsAt)}; pague agora para voltar a ficar visível.
+            Pagamento em atraso. O prazo de graça terminou em {formatDate(subscription.graceEndsAt)}. A subscrição vai ser cancelada; poderá subscrever de novo a seguir.
           </p>
         ) : (
           <p className="text-body text-foreground">Pagamento em atraso. Prazo de graça até {formatDate(subscription.graceEndsAt)}.</p>

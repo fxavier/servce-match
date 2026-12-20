@@ -76,12 +76,13 @@ describe('SubscriptionManager', () => {
     expect(await screen.findByText(/confirme o pagamento no telemóvel/i)).toBeInTheDocument();
   });
 
-  it('trata um fim de graça já passado como terminado e continua a oferecer "Pagar agora"', () => {
+  it('trata um fim de graça já passado como terminado e deixa de oferecer "Pagar agora"', () => {
     install();
     renderWithProviders(<SubscriptionManager subscription={{ ...BASE, status: 'PAST_DUE', graceEndsAt: '2020-01-05T10:00:00Z' }} />);
     expect(screen.getByText(/prazo de graça terminou/i)).toHaveTextContent('05/01/2020');
     expect(screen.queryByText(/prazo de graça até/i)).toBeNull();
-    expect(screen.getByRole('button', { name: 'Pagar agora' })).toBeInTheDocument();
+    expect(screen.getByText(/subscrição vai ser cancelada/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Pagar agora' })).toBeNull();
   });
 
   it('depois de expirar o pedido, volta a oferecer "Pagar agora" e "Tentar de novo"', async () => {
