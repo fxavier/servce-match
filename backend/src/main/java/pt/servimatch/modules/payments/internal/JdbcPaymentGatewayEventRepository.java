@@ -155,6 +155,19 @@ public class JdbcPaymentGatewayEventRepository {
                 .list();
     }
 
+    /**
+     * Apaga só quarentena (assinatura inválida, chave sintética {@code quarantine:*}) recebida antes de
+     * {@code cutoff}. Nunca toca num evento verificado: o seu {@code raw_event_id} guarda a idempotência.
+     */
+    public int deleteQuarantinedBefore(Instant cutoff) {
+        return jdbcClient.sql("""
+                        DELETE FROM payment_gateway_event
+                        WHERE signature_verified = false AND raw_event_id LIKE 'quarantine:%' AND received_at < :cutoff
+                        """)
+                .param("cutoff", Timestamp.from(cutoff))
+                .update();
+    }
+
     public Optional<StoredEvent> findById(UUID id) {
         return jdbcClient.sql("""
                         SELECT id, gateway, raw_event_id, event_type, payload::text AS payload_text,
