@@ -45,7 +45,8 @@ pagador (`payerMsisdn`) é PII: nunca em log, mascarado na API e em `toString`.
 
 ## Ciclo de vida da subscrição
 
-`PENDING → ACTIVE → PAST_DUE → ACTIVE | CANCELLED` (e `EXPIRED` para fim sem tentativa)
+`PENDING → ACTIVE → PAST_DUE → ACTIVE | CANCELLED` — `CANCELLED` é o único estado
+terminal; `EXPIRED` foi removido (ADR-0018 D29, adenda 2).
 
 - `PAST_DUE` é o **período de graça** de 3 dias depois do push de renovação
   (`grace_ends_at`); esgotado sem pagamento → `CANCELLED`. Concede visibilidade

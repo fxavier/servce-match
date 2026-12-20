@@ -54,14 +54,16 @@ Implementas `platform.security.UserProvisioningPort` como `@Component` em
 (`ON CONFLICT (keycloak_sub)`); dois pedidos simultâneos do mesmo utilizador novo
 não podem gerar duas linhas nem um 500. Nunca escrevas email nem nome em log.
 
-**Visibilidade derivada da subscrição (ADR-0013).** `visibility_state` é a
-**única** autoridade de elegibilidade. Consomes os eventos de `modules/billing`
-por `@ApplicationModuleListener` e escreves estado **absoluto**, idempotente
-(`WHERE visibility_state <> :alvo`), com a condição de aprovação **dentro** do
-`UPDATE` — decisão e escrita atómicas. `ACTIVE` → `VISIBLE` só se
-`approval_status='APPROVED'`; `PAST_DUE` → no-op; `PENDING`/`EXPIRED`/`CANCELLED`
-→ `HIDDEN`; desconhecido → `HIDDEN` (falha fechada). Não apanhes exceções no
-listener: deixar propagar é o que faz o Event Publication Registry reentregar.
+**Visibilidade resolvida na leitura (ADR-0011, emendado pelo ADR-0018 D13).**
+Não existe `visibility_state` nem projeção do estado da subscrição para
+`provider_profile`. A visibilidade compõe dois factos na leitura: "aprovação"
+(teu, `approval_status='APPROVED'`) e "subscrição concede visibilidade" (só
+`billing`, `SubscriptionLifecycle.isVisibilityEligible` /
+`SubscriptionVisibilitySql`). Nunca reescrevas o conjunto de estados nem compares
+`grace_ends_at` tu próprio; `PENDING` e `CANCELLED` nunca concedem visibilidade e
+estado desconhecido nega (falha fechada). O mesmo vale para limites e
+`premiumBadge`: o reencoding atual de `ACTIVE ∨ PAST_DUE` está registado como
+follow-up F1 do ADR-0018 (adenda 2) — não o alargues.
 
 **APIs de módulo em lote.** Quando outro módulo precisa de dados teus por página,
 expões leitura em lote (`findByIds`), nunca singular — uma variante singular num
