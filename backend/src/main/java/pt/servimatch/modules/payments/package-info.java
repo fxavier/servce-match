@@ -1,7 +1,8 @@
 /**
- * Payments — porta {@code PaymentGateway} e adaptadores (Stripe,
- * Eupago/IfthenPay); receção idempotente de webhooks (por
- * {@code raw_event_id}) e reconciliação. Ver ADR-0007.
+ * Payments — porta {@code PaymentGateway} (3 métodos) com um único adaptador
+ * iMaliWay (cobrança por <i>push</i> USSD M-Pesa/e-Mola/mKesh); receção
+ * idempotente de webhooks (por {@code raw_event_id}) e reconciliação.
+ * Ver ADR-0018 (que supersede o ADR-0007 quanto à escolha de gateway).
  *
  * <p><b>Nunca</b> ativa uma subscrição a partir de um evento não
  * verificado do cliente — só por webhook autenticado do gateway.

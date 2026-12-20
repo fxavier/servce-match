@@ -45,7 +45,7 @@ import pt.servimatch.platform.security.UserProvisioningPort;
  *
  * <p>Por omissão, tudo exige autenticação; as únicas exceções são as
  * operações marcadas {@code security: []} em {@code docs/api/openapi.yaml}
- * (contrato congelado v1.0.0) e os endpoints de saúde do Actuator
+ * (contrato v2.0.0) e os endpoints de saúde do Actuator
  * necessários à orquestração. Qualquer novo endpoint público tem de
  * refletir uma alteração equivalente no contrato — não o contrário.
  *
@@ -64,7 +64,7 @@ public class SecurityConfig {
 
     /**
      * Endpoints públicos, alinhados com {@code security: []} no contrato
-     * (v1.0.0): estado de versão da app, catálogo de categorias, pesquisa de
+     * (v2.0.0): estado de versão da app, catálogo de categorias, pesquisa de
      * prestadores, listagem de planos, divisões administrativas
      * ({@code /v1/regions}), perfil público do prestador e as
      * suas avaliações (páginas indexáveis {@code /prestadores/{id}}).
