@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 import pt.servimatch.modules.billing.BillingCalendar;
 import pt.servimatch.modules.billing.ChargeTicket;
 import pt.servimatch.modules.billing.PayerAccount;
+import pt.servimatch.modules.billing.PaymentInProgressException;
 import pt.servimatch.modules.billing.PaymentApplication;
 import pt.servimatch.modules.billing.Subscription;
 import pt.servimatch.modules.billing.SubscriptionLifecycle;
@@ -27,6 +28,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 /**
  * Implementação de referência de {@link SubscriptionLifecycle}. Cada
@@ -95,7 +97,7 @@ public class DefaultSubscriptionLifecycle implements SubscriptionLifecycle {
 
     @Override
     @Transactional
-    public Subscription createPending(UUID providerId, UUID planId, PayerAccount payer) {
+    public Subscription createPending(UUID providerId, UUID planId, PayerAccount payer, Predicate<UUID> hasLivePush) {
         SubscriptionPlan plan = planRepository.findById(planId)
                 .orElseThrow(() -> new IllegalArgumentException("Unknown plan"));
         if (!plan.active()) {
@@ -103,7 +105,7 @@ public class DefaultSubscriptionLifecycle implements SubscriptionLifecycle {
         }
         Optional<Subscription> existing = subscriptionRepository.findNonTerminalByProvider(providerId);
         if (existing.isPresent()) {
-            return reuseOrKeep(existing.get(), planId, payer);
+            return reuseOrKeep(existing.get(), planId, payer, hasLivePush);
         }
         Optional<Subscription> created = subscriptionRepository.insertPending(providerId, planId, payer);
         if (created.isPresent()) {
@@ -113,27 +115,35 @@ public class DefaultSubscriptionLifecycle implements SubscriptionLifecycle {
         }
         // Corrida entre dois checkouts: o índice único arbitrou; o perdedor lê a vencedora.
         return subscriptionRepository.findNonTerminalByProvider(providerId)
-                .map(winner -> reuseOrKeep(winner, planId, payer))
+                .map(winner -> reuseOrKeep(winner, planId, payer, hasLivePush))
                 .orElseThrow(() -> new IllegalStateException(
                         "Insert skipped by ON CONFLICT but no non-terminal subscription found for provider " + providerId));
     }
 
-    private Subscription reuseOrKeep(Subscription existing, UUID planId, PayerAccount payer) {
+    private Subscription reuseOrKeep(Subscription existing, UUID planId, PayerAccount payer, Predicate<UUID> hasLivePush) {
         if (existing.status() != SubscriptionStatus.PENDING) {
             return existing;
         }
+        // Bloqueia primeiro (instrução própria) e só depois lê o estado e o facto "push vivo": beginCharge faz o
+        // mesmo bloqueio antes de ler o preço, pelo que um push a abrir e um repoint nunca se cruzam.
+        if (!subscriptionRepository.lockById(existing.id())) {
+            return existing;
+        }
+        Subscription current = subscriptionRepository.findById(existing.id()).orElseThrow();
+        if (current.status() != SubscriptionStatus.PENDING) {
+            return current; // entretanto paga: o chamador responde "já subscrito"
+        }
         log.info("Reusing existing PENDING subscription instead of creating a second (correlation_id={}, subscriptionId={})",
                 CorrelationIdSupport.currentOrNull(), existing.id());
-        if (subscriptionRepository.repointPending(existing.id(), planId, payer)) {
-            return subscriptionRepository.findById(existing.id()).orElseThrow();
+        if (hasLivePush.test(existing.id())) {
+            // O preço acordado do push em curso mantém-se; só um retry idêntico é aceite.
+            if (current.planId().equals(planId) && Objects.equals(current.payer(), payer)) {
+                return current;
+            }
+            throw new PaymentInProgressException();
         }
-        // Não alterou nada: ou há um push vivo, ou deixou de ser PENDING. O mesmo plano e pagador é um retry
-        // idempotente (o preço acordado do push em curso mantém-se); qualquer mudança é recusada.
-        Subscription current = subscriptionRepository.findById(existing.id()).orElseThrow();
-        if (current.status() == SubscriptionStatus.PENDING && current.planId().equals(planId) && Objects.equals(current.payer(), payer)) {
-            return current;
-        }
-        throw new IllegalStateException("Subscription cannot be repointed while a payment is in progress");
+        subscriptionRepository.repointPending(existing.id(), planId, payer);
+        return subscriptionRepository.findById(existing.id()).orElseThrow();
     }
 
     @Override
@@ -158,6 +168,10 @@ public class DefaultSubscriptionLifecycle implements SubscriptionLifecycle {
     @Override
     @Transactional
     public Optional<ChargeTicket> beginCharge(UUID subscriptionId, Instant now) {
+        // Bloqueia a linha antes de ler o preço acordado: serializa com o repoint do checkout (TOCTOU).
+        if (!subscriptionRepository.lockById(subscriptionId)) {
+            return Optional.empty();
+        }
         Optional<Subscription> found = subscriptionRepository.findById(subscriptionId);
         if (found.isEmpty() || found.get().payer() == null) {
             return Optional.empty();

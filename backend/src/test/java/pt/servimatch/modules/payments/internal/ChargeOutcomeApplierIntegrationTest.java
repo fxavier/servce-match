@@ -376,7 +376,7 @@ class ChargeOutcomeApplierIntegrationTest {
         h.jdbc.sql("UPDATE subscription_plan SET price_amount_cents = 9900 WHERE id = :id").param("id", planId).update();
 
         // O duplo clique / retry do mesmo plano e pagador: não pode reapreçar a subscrição com o push de 45,00 vivo.
-        Subscription retried = h.lifecycle.createPending(subscription.providerId(), planId, PaymentsHarness.PAYER);
+        Subscription retried = h.lifecycle.createPending(subscription.providerId(), planId, PaymentsHarness.PAYER, h.payments::hasLivePush);
         assertThat(retried.agreedAmountCents()).isEqualTo(4500L);
 
         h.applier.apply(ref, new ChargeStatus.Succeeded(h.clock.instant()));
@@ -392,8 +392,8 @@ class ChargeOutcomeApplierIntegrationTest {
         UUID premium = pt.servimatch.testsupport.TestDatabase.createPlan(h.jdbc, 9900);
 
         org.assertj.core.api.Assertions.assertThatThrownBy(
-                        () -> h.lifecycle.createPending(subscription.providerId(), premium, PaymentsHarness.PAYER))
-                .isInstanceOf(IllegalStateException.class);
+                        () -> h.lifecycle.createPending(subscription.providerId(), premium, PaymentsHarness.PAYER, h.payments::hasLivePush))
+                .isInstanceOf(pt.servimatch.modules.billing.PaymentInProgressException.class);
         assertThat(h.reload(subscription.id()).planId()).isEqualTo(subscription.planId());
         assertThat(h.reload(subscription.id()).agreedAmountCents()).isEqualTo(4500L);
     }

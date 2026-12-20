@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 import pt.servimatch.modules.billing.MobileWallet;
 import pt.servimatch.modules.billing.Msisdn;
 import pt.servimatch.modules.billing.PayerAccount;
+import pt.servimatch.modules.billing.PaymentInProgressException;
 import pt.servimatch.modules.billing.ProviderAccountResolver;
 import pt.servimatch.modules.billing.Subscription;
 import pt.servimatch.modules.billing.SubscriptionLifecycle;
@@ -104,10 +105,11 @@ public class SubscriptionController {
         // O duplo clique reutiliza a PENDING (e o push vivo) em vez de criar uma segunda.
         Subscription subscription;
         try {
-            subscription = subscriptionLifecycle.createPending(providerId.get(), plan.get().id(), payer.get());
+            subscription = subscriptionLifecycle.createPending(providerId.get(), plan.get().id(), payer.get(),
+                    subscriptionCharging::hasLivePush);
         } catch (IllegalArgumentException planBecameInactive) {
             return unprocessable("Plano de subscrição inexistente ou inativo.");
-        } catch (IllegalStateException paymentInProgress) {
+        } catch (PaymentInProgressException paymentInProgress) {
             return problem(HttpStatus.CONFLICT, ProblemType.CONFLICT, "Conflito de estado",
                     "Existe um pedido de pagamento em curso; aguarde que expire antes de mudar o plano ou o pagador.");
         }

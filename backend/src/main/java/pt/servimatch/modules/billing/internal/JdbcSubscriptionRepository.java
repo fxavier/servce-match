@@ -116,10 +116,8 @@ public class JdbcSubscriptionRepository {
 
     /**
      * Reaponta uma {@code PENDING} ao plano, volta a fixar o preço acordado e o pagador — só se ainda
-     * {@code PENDING} <b>e sem push vivo</b>: com um push em curso o pagador aprova o valor antigo, e
-     * reapreçar faria o pagamento falhar o CAS do montante. O {@code NOT EXISTS} lê a tabela
-     * {@code payment} (módulo {@code payments}, mesmo dono) para que a regra valha no domínio e não
-     * dependa do controlador. {@code true} se a linha foi alterada.
+     * {@code PENDING}. Quem chama já bloqueou a linha ({@link #lockById}) e já decidiu, com o facto vindo
+     * de {@code payments}, que não há push vivo. {@code true} se a linha foi alterada.
      */
     public boolean repointPending(UUID id, UUID planId, PayerAccount payer) {
         return jdbcClient.sql("""
@@ -131,14 +129,25 @@ public class JdbcSubscriptionRepository {
                             payer_wallet = :wallet
                         FROM subscription_plan p
                         WHERE s.id = :id AND s.status = 'PENDING' AND p.id = :planId
-                          AND NOT EXISTS (SELECT 1 FROM payment pay WHERE pay.subscription_id = s.id
-                                          AND pay.transaction_id IS NOT NULL AND pay.status IN ('SUBMITTING', 'PENDING'))
                         """)
                 .param("id", id)
                 .param("planId", planId)
                 .param("msisdn", payer == null ? null : payer.msisdn().e164())
                 .param("wallet", payer == null ? null : payer.wallet().name())
                 .update() > 0;
+    }
+
+    /**
+     * Bloqueia a linha ({@code SELECT … FOR UPDATE}, instrução própria) até ao fim da transação: serializa quem
+     * lê o preço acordado para cobrar ({@code beginCharge}) com quem o reaponta (checkout). Só depois deste
+     * bloqueio se avalia o facto "push vivo", numa instrução nova. {@code false} se a subscrição não existe.
+     */
+    public boolean lockById(UUID id) {
+        return !jdbcClient.sql("SELECT id FROM subscription WHERE id = :id FOR UPDATE")
+                .param("id", id)
+                .query(UUID.class)
+                .list()
+                .isEmpty();
     }
 
     /** Troca o pagador de uma subscrição não-terminal; {@code true} se a linha foi alterada. */

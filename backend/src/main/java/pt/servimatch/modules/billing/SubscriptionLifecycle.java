@@ -80,8 +80,20 @@ public interface SubscriptionLifecycle {
      * e pagador; {@code ACTIVE}/{@code PAST_DUE} devolve-se intacta. Plano
      * inativo: {@link IllegalArgumentException} (só no checkout — renovações
      * ignoram {@code active}, D20).
+     *
+     * <p>{@code hasLivePush} é o facto "há um push vivo para esta subscrição", que vem de
+     * {@code payments} (billing não lê a tabela de pagamentos). Avalia-se <b>depois</b> de
+     * {@code billing} bloquear a linha da subscrição ({@code FOR UPDATE}), por isso não corre com
+     * {@link #beginCharge}, que bloqueia a mesma linha antes de ler o preço. Com push vivo, o mesmo
+     * plano e pagador é um retry sem efeito (preço acordado intacto); qualquer mudança lança
+     * {@link PaymentInProgressException}.
      */
-    Subscription createPending(UUID providerId, UUID planId, PayerAccount payer);
+    Subscription createPending(UUID providerId, UUID planId, PayerAccount payer, java.util.function.Predicate<UUID> hasLivePush);
+
+    /** Sem conhecimento de pushes (fixtures e chamadores sem {@code payments}): equivale a "nunca há push vivo". */
+    default Subscription createPending(UUID providerId, UUID planId, PayerAccount payer) {
+        return createPending(providerId, planId, payer, subscriptionId -> false);
+    }
 
     /** Troca o pagador de uma subscrição não-terminal (D5); terminal → {@link IllegalStateException}. */
     Subscription changePayer(UUID subscriptionId, PayerAccount payer);
