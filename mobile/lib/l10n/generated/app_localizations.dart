@@ -405,6 +405,282 @@ abstract class AppLocalizations {
   /// In pt, this message translates to:
   /// **'Precisas de uma subscrição ativa para usar esta funcionalidade.'**
   String get subscriptionRequiredMessage;
+
+  /// No description provided for @homeProviderSubscriptionCta.
+  ///
+  /// In pt, this message translates to:
+  /// **'A minha subscrição'**
+  String get homeProviderSubscriptionCta;
+
+  /// No description provided for @subscriptionTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'A minha subscrição'**
+  String get subscriptionTitle;
+
+  /// No description provided for @subscriptionNoneTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sem subscrição'**
+  String get subscriptionNoneTitle;
+
+  /// No description provided for @subscriptionNoneMessage.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ainda não tens uma subscrição. Escolhe um plano no site do ServiMatch.'**
+  String get subscriptionNoneMessage;
+
+  /// No description provided for @subscriptionStatusLabel.
+  ///
+  /// In pt, this message translates to:
+  /// **'Estado'**
+  String get subscriptionStatusLabel;
+
+  /// No description provided for @subscriptionStatusPending.
+  ///
+  /// In pt, this message translates to:
+  /// **'Pendente de pagamento'**
+  String get subscriptionStatusPending;
+
+  /// No description provided for @subscriptionStatusActive.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ativa'**
+  String get subscriptionStatusActive;
+
+  /// No description provided for @subscriptionStatusPastDue.
+  ///
+  /// In pt, this message translates to:
+  /// **'Pagamento em atraso'**
+  String get subscriptionStatusPastDue;
+
+  /// No description provided for @subscriptionStatusCancelled.
+  ///
+  /// In pt, this message translates to:
+  /// **'Cancelada'**
+  String get subscriptionStatusCancelled;
+
+  /// No description provided for @subscriptionStatusUnknown.
+  ///
+  /// In pt, this message translates to:
+  /// **'Estado desconhecido'**
+  String get subscriptionStatusUnknown;
+
+  /// No description provided for @subscriptionPriceLabel.
+  ///
+  /// In pt, this message translates to:
+  /// **'Preço mensal'**
+  String get subscriptionPriceLabel;
+
+  /// No description provided for @subscriptionPeriodEndLabel.
+  ///
+  /// In pt, this message translates to:
+  /// **'Período até'**
+  String get subscriptionPeriodEndLabel;
+
+  /// No description provided for @subscriptionPayerLabel.
+  ///
+  /// In pt, this message translates to:
+  /// **'Pagador'**
+  String get subscriptionPayerLabel;
+
+  /// No description provided for @subscriptionPayerNone.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sem pagador definido'**
+  String get subscriptionPayerNone;
+
+  /// No description provided for @subscriptionGraceActive.
+  ///
+  /// In pt, this message translates to:
+  /// **'Em período de graça até {date}.'**
+  String subscriptionGraceActive(String date);
+
+  /// No description provided for @subscriptionGraceEnded.
+  ///
+  /// In pt, this message translates to:
+  /// **'O período de graça terminou. A subscrição vai ser cancelada se não pagares.'**
+  String get subscriptionGraceEnded;
+
+  /// No description provided for @subscriptionManageOnWeb.
+  ///
+  /// In pt, this message translates to:
+  /// **'A mudança de plano e a não renovação fazem-se no site.'**
+  String get subscriptionManageOnWeb;
+
+  /// No description provided for @walletMpesa.
+  ///
+  /// In pt, this message translates to:
+  /// **'M-Pesa'**
+  String get walletMpesa;
+
+  /// No description provided for @walletEmola.
+  ///
+  /// In pt, this message translates to:
+  /// **'e-Mola'**
+  String get walletEmola;
+
+  /// No description provided for @walletMkesh.
+  ///
+  /// In pt, this message translates to:
+  /// **'mKesh'**
+  String get walletMkesh;
+
+  /// No description provided for @walletUnknown.
+  ///
+  /// In pt, this message translates to:
+  /// **'Carteira móvel'**
+  String get walletUnknown;
+
+  /// No description provided for @payerSetCta.
+  ///
+  /// In pt, this message translates to:
+  /// **'Definir pagador'**
+  String get payerSetCta;
+
+  /// No description provided for @payerChangeCta.
+  ///
+  /// In pt, this message translates to:
+  /// **'Alterar pagador'**
+  String get payerChangeCta;
+
+  /// No description provided for @payerFormTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Número pagador'**
+  String get payerFormTitle;
+
+  /// No description provided for @payerFormMsisdnLabel.
+  ///
+  /// In pt, this message translates to:
+  /// **'Número de telemóvel'**
+  String get payerFormMsisdnLabel;
+
+  /// No description provided for @payerFormMsisdnHint.
+  ///
+  /// In pt, this message translates to:
+  /// **'84 000 0012'**
+  String get payerFormMsisdnHint;
+
+  /// No description provided for @payerFormMsisdnInvalid.
+  ///
+  /// In pt, this message translates to:
+  /// **'Indica um número móvel válido de Moçambique (82 a 87).'**
+  String get payerFormMsisdnInvalid;
+
+  /// No description provided for @payerFormWalletLabel.
+  ///
+  /// In pt, this message translates to:
+  /// **'Carteira móvel'**
+  String get payerFormWalletLabel;
+
+  /// No description provided for @payerFormSave.
+  ///
+  /// In pt, this message translates to:
+  /// **'Guardar pagador'**
+  String get payerFormSave;
+
+  /// No description provided for @payerSaved.
+  ///
+  /// In pt, this message translates to:
+  /// **'Pagador atualizado.'**
+  String get payerSaved;
+
+  /// No description provided for @payerConflictMessage.
+  ///
+  /// In pt, this message translates to:
+  /// **'Há um pedido de pagamento em curso. Aguarda que seja concluído ou expire antes de mudar o pagador.'**
+  String get payerConflictMessage;
+
+  /// No description provided for @checkoutPayNowCta.
+  ///
+  /// In pt, this message translates to:
+  /// **'Pagar agora'**
+  String get checkoutPayNowCta;
+
+  /// No description provided for @checkoutNeedsPayer.
+  ///
+  /// In pt, this message translates to:
+  /// **'Define um pagador para poderes pagar.'**
+  String get checkoutNeedsPayer;
+
+  /// No description provided for @checkoutSending.
+  ///
+  /// In pt, this message translates to:
+  /// **'A enviar o pedido de pagamento...'**
+  String get checkoutSending;
+
+  /// No description provided for @checkoutWaitingTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Confirma no telemóvel'**
+  String get checkoutWaitingTitle;
+
+  /// No description provided for @checkoutWaitingMessage.
+  ///
+  /// In pt, this message translates to:
+  /// **'Enviámos um pedido de pagamento para {phone} ({wallet}). Confirma-o no teu telemóvel.'**
+  String checkoutWaitingMessage(String phone, String wallet);
+
+  /// No description provided for @checkoutWaitingUntil.
+  ///
+  /// In pt, this message translates to:
+  /// **'Aguardamos a confirmação até {time}.'**
+  String checkoutWaitingUntil(String time);
+
+  /// No description provided for @checkoutPaidMessage.
+  ///
+  /// In pt, this message translates to:
+  /// **'Pagamento confirmado. A tua subscrição está ativa.'**
+  String get checkoutPaidMessage;
+
+  /// No description provided for @checkoutExpiredTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'O pedido de pagamento expirou'**
+  String get checkoutExpiredTitle;
+
+  /// No description provided for @checkoutExpiredMessage.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não recebemos a confirmação a tempo. Podes pedir um novo pagamento.'**
+  String get checkoutExpiredMessage;
+
+  /// No description provided for @checkoutRetryCta.
+  ///
+  /// In pt, this message translates to:
+  /// **'Pedir novo pagamento'**
+  String get checkoutRetryCta;
+
+  /// No description provided for @checkoutRejectedMessage.
+  ///
+  /// In pt, this message translates to:
+  /// **'O pagamento foi recusado (saldo, conta ou limite). Verifica a tua carteira ou muda o pagador.'**
+  String get checkoutRejectedMessage;
+
+  /// No description provided for @checkoutUnknownMessage.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ainda não há uma resposta conclusiva. O estado atualiza-se sozinho; consulta esta página daqui a pouco.'**
+  String get checkoutUnknownMessage;
+
+  /// No description provided for @checkoutRateLimitedMessage.
+  ///
+  /// In pt, this message translates to:
+  /// **'Atingiste o limite de pedidos de pagamento. Tenta novamente daqui a {minutes, plural, one{1 minuto} other{{minutes} minutos}}.'**
+  String checkoutRateLimitedMessage(int minutes);
+
+  /// No description provided for @checkoutRateLimitedNoWait.
+  ///
+  /// In pt, this message translates to:
+  /// **'Atingiste o limite de pedidos de pagamento. Tenta novamente mais tarde.'**
+  String get checkoutRateLimitedNoWait;
+
+  /// No description provided for @checkoutNothingToPayMessage.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não há nada para pagar neste momento.'**
+  String get checkoutNothingToPayMessage;
 }
 
 class _AppLocalizationsDelegate
