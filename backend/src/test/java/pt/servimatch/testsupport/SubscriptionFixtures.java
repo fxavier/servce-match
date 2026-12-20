@@ -23,8 +23,8 @@ import java.util.UUID;
  * {@code pt.servimatch.modules.payments.internal.WebhookIngestServiceIntegrationTest}).
  * {@code CANCELLED}: {@link SubscriptionLifecycle#declareNonRenewal} + o
  * {@link NonRenewalPeriodEndJob} (ADR-0018 D4); a única escrita direta é a do
- * <em>tempo</em> (recuar o período), nunca a do estado ({@code EXPIRED} é
- * legado sem escritor, D29).
+ * <em>tempo</em> (recuar o período), nunca a do estado (o estado {@code EXPIRED}
+ * foi removido, D29).
  */
 public final class SubscriptionFixtures {
 
@@ -32,6 +32,16 @@ public final class SubscriptionFixtures {
     private static final PayerAccount PAYER = new PayerAccount(Msisdn.parse("+258840000099"), MobileWallet.MPESA);
 
     private SubscriptionFixtures() {
+    }
+
+    /**
+     * Confirma o pagamento pelo montante acordado da própria subscrição, lido pela API pública de
+     * {@code billing} (a verificação de montante de produção passa, sem inventar um valor).
+     */
+    public static PaymentApplication confirm(SubscriptionLifecycle lifecycle, UUID subscriptionId, Instant cycleStart,
+                                             Instant paidAt) {
+        long agreed = lifecycle.findById(subscriptionId).orElseThrow().agreedAmountCents();
+        return lifecycle.confirmPayment(subscriptionId, cycleStart, paidAt, agreed);
     }
 
     /** {@code PENDING → ACTIVE} (período de um mês a partir de agora) num plano descartável a 500,00 MT. */
@@ -42,7 +52,7 @@ public final class SubscriptionFixtures {
     /** {@code PENDING → ACTIVE} num plano existente (por exemplo um plano semeado). */
     public static Subscription activate(SubscriptionLifecycle lifecycle, UUID providerId, UUID planId) {
         Subscription pending = lifecycle.createPending(providerId, planId, PAYER);
-        PaymentApplication applied = lifecycle.confirmPayment(pending.id(), null, Instant.now());
+        PaymentApplication applied = confirm(lifecycle, pending.id(), null, Instant.now());
         if (applied != PaymentApplication.APPLIED) {
             throw new IllegalStateException("Fixture could not activate the subscription: " + applied);
         }

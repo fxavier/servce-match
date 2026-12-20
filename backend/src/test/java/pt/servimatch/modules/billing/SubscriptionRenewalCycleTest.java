@@ -1,5 +1,6 @@
 package pt.servimatch.modules.billing;
 
+import pt.servimatch.testsupport.SubscriptionFixtures;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -61,7 +62,7 @@ class SubscriptionRenewalCycleTest {
         Subscription subscription = pending(4500);
         Instant paidAt = Instant.now().atZone(BillingCalendar.ZONE).minusMonths(1).toInstant()
                 .minus(endedAgo).truncatedTo(ChronoUnit.MICROS);
-        assertThat(lifecycle.confirmPayment(subscription.id(), null, paidAt)).isEqualTo(PaymentApplication.APPLIED);
+        assertThat(SubscriptionFixtures.confirm(lifecycle, subscription.id(), null, paidAt)).isEqualTo(PaymentApplication.APPLIED);
         events.clear();
         return lifecycle.findById(subscription.id()).orElseThrow();
     }
@@ -143,7 +144,7 @@ class SubscriptionRenewalCycleTest {
         assertThat(lifecycle.isVisibilityEligible(subscription.providerId())).isFalse();
 
         Instant paidAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
-        assertThat(lifecycle.confirmPayment(subscription.id(), null, paidAt)).isEqualTo(PaymentApplication.APPLIED);
+        assertThat(SubscriptionFixtures.confirm(lifecycle, subscription.id(), null, paidAt)).isEqualTo(PaymentApplication.APPLIED);
 
         Subscription active = lifecycle.findById(subscription.id()).orElseThrow();
         assertThat(active.status()).isEqualTo(SubscriptionStatus.ACTIVE);
@@ -152,7 +153,7 @@ class SubscriptionRenewalCycleTest {
         assertThat(lifecycle.isVisibilityEligible(subscription.providerId())).isTrue();
         assertThat(eventsOf(SubscriptionActivated.class, subscription.id())).hasSize(1);
 
-        assertThat(lifecycle.confirmPayment(subscription.id(), null, paidAt.plusSeconds(5)))
+        assertThat(SubscriptionFixtures.confirm(lifecycle, subscription.id(), null, paidAt.plusSeconds(5)))
                 .isEqualTo(PaymentApplication.ALREADY_APPLIED);
         assertThat(eventsOf(SubscriptionActivated.class, subscription.id())).hasSize(1);
         assertThat(lifecycle.findById(subscription.id()).orElseThrow().currentPeriodEnd()).isEqualTo(active.currentPeriodEnd());
@@ -204,7 +205,7 @@ class SubscriptionRenewalCycleTest {
         lifecycle.beginCharge(active.id(), Instant.now());
         events.clear();
 
-        PaymentApplication result = lifecycle.confirmPayment(active.id(), previousEnd, previousEnd.plus(Duration.ofDays(2)));
+        PaymentApplication result = SubscriptionFixtures.confirm(lifecycle, active.id(), previousEnd, previousEnd.plus(Duration.ofDays(2)));
 
         assertThat(result).isEqualTo(PaymentApplication.APPLIED);
         Subscription renewed = lifecycle.findById(active.id()).orElseThrow();
@@ -213,7 +214,7 @@ class SubscriptionRenewalCycleTest {
         assertThat(renewed.currentPeriodEnd()).isEqualTo(BillingCalendar.addInterval(previousEnd, "MONTHLY"));
         assertThat(renewed.graceEndsAt()).isNull();
         assertThat(eventsOf(SubscriptionActivated.class, active.id())).hasSize(1);
-        assertThat(lifecycle.confirmPayment(active.id(), previousEnd, previousEnd.plus(Duration.ofDays(2))))
+        assertThat(SubscriptionFixtures.confirm(lifecycle, active.id(), previousEnd, previousEnd.plus(Duration.ofDays(2))))
                 .isEqualTo(PaymentApplication.ALREADY_APPLIED);
         assertThat(eventsOf(SubscriptionActivated.class, active.id())).hasSize(1);
     }
@@ -221,7 +222,7 @@ class SubscriptionRenewalCycleTest {
     @Test
     void activeInsideItsPeriodIsNotChargedAndIsNotDueForRenewal() {
         Subscription subscription = pending(4500);
-        lifecycle.confirmPayment(subscription.id(), null, Instant.now());
+        SubscriptionFixtures.confirm(lifecycle, subscription.id(), null, Instant.now());
 
         assertThat(lifecycle.beginCharge(subscription.id(), Instant.now())).isEmpty();
         assertThat(lifecycle.findDueForRenewal(Instant.now(), 1000)).doesNotContain(subscription.id());
@@ -249,7 +250,7 @@ class SubscriptionRenewalCycleTest {
             CountDownLatch go = new CountDownLatch(1);
             Callable<PaymentApplication> task = () -> {
                 go.await();
-                return lifecycle.confirmPayment(active.id(), previousEnd, previousEnd.plusSeconds(60));
+                return SubscriptionFixtures.confirm(lifecycle, active.id(), previousEnd, previousEnd.plusSeconds(60));
             };
             Future<PaymentApplication> a = pool.submit(task);
             Future<PaymentApplication> b = pool.submit(task);
@@ -325,7 +326,7 @@ class SubscriptionRenewalCycleTest {
         assertThat(cancelled.graceEndsAt()).isNull();
         assertThat(eventsOf(SubscriptionCancelled.class, active.id())).hasSize(1);
 
-        assertThat(lifecycle.confirmPayment(active.id(), previousEnd, Instant.now())).isEqualTo(PaymentApplication.TERMINAL);
+        assertThat(SubscriptionFixtures.confirm(lifecycle, active.id(), previousEnd, Instant.now())).isEqualTo(PaymentApplication.TERMINAL);
         assertThat(lifecycle.findById(active.id()).orElseThrow().status()).isEqualTo(SubscriptionStatus.CANCELLED);
         assertThat(eventsOf(SubscriptionActivated.class, active.id())).isEmpty();
     }
@@ -385,7 +386,7 @@ class SubscriptionRenewalCycleTest {
                 runGraceJobAt(paidAt);
             }
 
-            assertThat(lifecycle.confirmPayment(s.subscription().id(), s.cycleStart(), paidAt))
+            assertThat(SubscriptionFixtures.confirm(lifecycle, s.subscription().id(), s.cycleStart(), paidAt))
                     .as("jobRan=%s", jobRan).isEqualTo(PaymentApplication.APPLIED);
             assertThat(lifecycle.findById(s.subscription().id()).orElseThrow().status()).isEqualTo(SubscriptionStatus.ACTIVE);
         }
@@ -400,7 +401,7 @@ class SubscriptionRenewalCycleTest {
                 runGraceJobAt(s.graceEnd().plus(CANCEL_DELAY).plusSeconds(1));
             }
 
-            assertThat(lifecycle.confirmPayment(s.subscription().id(), s.cycleStart(), paidAt))
+            assertThat(SubscriptionFixtures.confirm(lifecycle, s.subscription().id(), s.cycleStart(), paidAt))
                     .as("jobRan=%s", jobRan).isEqualTo(PaymentApplication.TERMINAL);
             assertThat(lifecycle.findById(s.subscription().id()).orElseThrow().status())
                     .isEqualTo(jobRan ? SubscriptionStatus.CANCELLED : SubscriptionStatus.PAST_DUE);
@@ -418,8 +419,8 @@ class SubscriptionRenewalCycleTest {
         assertThat(BillingCalendar.CANCEL_MARGIN).isPositive();
         assertThat(lifecycle.findById(s.subscription().id()).orElseThrow().status()).isEqualTo(SubscriptionStatus.PAST_DUE);
 
-        assertThat(lifecycle.confirmPayment(s.subscription().id(), s.cycleStart(), boundary)).isEqualTo(PaymentApplication.TERMINAL);
-        assertThat(lifecycle.confirmPayment(s.subscription().id(), s.cycleStart(), boundary.minusMillis(1)))
+        assertThat(SubscriptionFixtures.confirm(lifecycle, s.subscription().id(), s.cycleStart(), boundary)).isEqualTo(PaymentApplication.TERMINAL);
+        assertThat(SubscriptionFixtures.confirm(lifecycle, s.subscription().id(), s.cycleStart(), boundary.minusMillis(1)))
                 .isEqualTo(PaymentApplication.APPLIED);
     }
 
@@ -450,11 +451,11 @@ class SubscriptionRenewalCycleTest {
         Subscription active = activeWithPeriodEndedAgo(Duration.ofHours(1));
         Instant previousEnd = active.currentPeriodEnd();
         lifecycle.beginCharge(active.id(), Instant.now());
-        lifecycle.confirmPayment(active.id(), previousEnd, previousEnd.plusSeconds(60));
+        SubscriptionFixtures.confirm(lifecycle, active.id(), previousEnd, previousEnd.plusSeconds(60));
 
-        assertThat(lifecycle.confirmPayment(active.id(), previousEnd, previousEnd.plusSeconds(90)))
+        assertThat(SubscriptionFixtures.confirm(lifecycle, active.id(), previousEnd, previousEnd.plusSeconds(90)))
                 .isEqualTo(PaymentApplication.ALREADY_APPLIED);
-        assertThat(lifecycle.confirmPayment(active.id(), previousEnd.minus(Duration.ofDays(31)), previousEnd.plusSeconds(90)))
+        assertThat(SubscriptionFixtures.confirm(lifecycle, active.id(), previousEnd.minus(Duration.ofDays(31)), previousEnd.plusSeconds(90)))
                 .isEqualTo(PaymentApplication.ALREADY_APPLIED);
     }
 
@@ -464,7 +465,7 @@ class SubscriptionRenewalCycleTest {
         Instant previousEnd = active.currentPeriodEnd();
         lifecycle.beginCharge(active.id(), Instant.now());
 
-        assertThatThrownBy(() -> lifecycle.confirmPayment(active.id(), previousEnd.plus(Duration.ofDays(10)), Instant.now()))
+        assertThatThrownBy(() -> SubscriptionFixtures.confirm(lifecycle, active.id(), previousEnd.plus(Duration.ofDays(10)), Instant.now()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("CYCLE_MISMATCH");
         Subscription unchanged = lifecycle.findById(active.id()).orElseThrow();
@@ -513,7 +514,7 @@ class SubscriptionRenewalCycleTest {
     @Test
     void confirmingAPendingSubscriptionWithARenewalCycleIsRejected() {
         Subscription subscription = pending(4500);
-        assertThatThrownBy(() -> lifecycle.confirmPayment(subscription.id(), Instant.now(), Instant.now()))
+        assertThatThrownBy(() -> SubscriptionFixtures.confirm(lifecycle, subscription.id(), Instant.now(), Instant.now()))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThat(lifecycle.findById(subscription.id()).orElseThrow().status()).isEqualTo(SubscriptionStatus.PENDING);
     }

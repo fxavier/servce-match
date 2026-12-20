@@ -1,5 +1,6 @@
 package pt.servimatch.modules.payments.internal;
 
+import pt.servimatch.testsupport.SubscriptionFixtures;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -178,7 +179,7 @@ class SubscriptionChargingIntegrationTest {
     @Test
     void nothingToChargeWhenActiveInsideThePeriodOrTerminal() {
         Subscription active = h.pending(4500);
-        h.lifecycle.confirmPayment(active.id(), null, h.clock.instant());
+        SubscriptionFixtures.confirm(h.lifecycle, active.id(), null, h.clock.instant());
 
         assertThat(h.charging.charge(active.id())).isEqualTo(ChargeOutcome.NOT_CHARGEABLE);
         assertThat(h.charging.charge(java.util.UUID.randomUUID())).isEqualTo(ChargeOutcome.NOT_CHARGEABLE);

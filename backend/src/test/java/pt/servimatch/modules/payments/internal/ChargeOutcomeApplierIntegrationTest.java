@@ -1,5 +1,6 @@
 package pt.servimatch.modules.payments.internal;
 
+import pt.servimatch.testsupport.SubscriptionFixtures;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import pt.servimatch.modules.billing.BillingCalendar;
@@ -244,7 +245,7 @@ class ChargeOutcomeApplierIntegrationTest {
         Subscription subscription = h.pending(4500);
         ChargeRef ref = pushFor(subscription);
         // Recuperação: confirmPayment confirmou mas markSucceeded falhou; a reconciliação volta a aplicar.
-        h.lifecycle.confirmPayment(subscription.id(), null, h.clock.instant());
+        SubscriptionFixtures.confirm(h.lifecycle, subscription.id(), null, h.clock.instant());
         assertThat(h.payment(ref).status()).isEqualTo("PENDING");
 
         h.applier.apply(ref, new ChargeStatus.Succeeded(h.clock.instant()));

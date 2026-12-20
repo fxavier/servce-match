@@ -1,5 +1,6 @@
 package pt.servimatch.modules.payments.internal;
 
+import pt.servimatch.testsupport.SubscriptionFixtures;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -34,7 +35,7 @@ class SubscriptionPeriodEndJobIntegrationTest {
     void dueSubscriptionsGetOnePushAndPastDueWithGraceAnchoredAtThePreviousEnd() {
         Subscription due = h.activeEndedAgo(Duration.ofHours(1));
         Subscription inPeriod = h.pending(4500);
-        h.lifecycle.confirmPayment(inPeriod.id(), null, h.clock.instant());
+        SubscriptionFixtures.confirm(h.lifecycle, inPeriod.id(), null, h.clock.instant());
 
         Map<ChargeOutcome, Integer> counts = job.sweepPeriodEnds();
 

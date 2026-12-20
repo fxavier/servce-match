@@ -1,5 +1,6 @@
 package pt.servimatch.modules.billing;
 
+import pt.servimatch.testsupport.SubscriptionFixtures;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -39,7 +40,7 @@ class SubscriptionVisibilityGraceTest {
         Subscription s = lifecycle.createPending(TestDatabase.createProvider(jdbc), TestDatabase.createPlan(jdbc, 4500), payer);
         Instant paidAt = Instant.now().atZone(BillingCalendar.ZONE).minusMonths(1).toInstant()
                 .minus(endedAgo).truncatedTo(ChronoUnit.MICROS);
-        lifecycle.confirmPayment(s.id(), null, paidAt);
+        SubscriptionFixtures.confirm(lifecycle, s.id(), null, paidAt);
         return lifecycle.findById(s.id()).orElseThrow();
     }
 

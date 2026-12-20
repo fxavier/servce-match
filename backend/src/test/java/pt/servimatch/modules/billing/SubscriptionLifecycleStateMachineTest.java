@@ -1,5 +1,6 @@
 package pt.servimatch.modules.billing;
 
+import pt.servimatch.testsupport.SubscriptionFixtures;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -61,7 +62,7 @@ class SubscriptionLifecycleStateMachineTest {
         Subscription subscription = pending(provider);
         Instant paidAt = Instant.now().atZone(BillingCalendar.ZONE).minusMonths(1).toInstant()
                 .minus(endedAgo).truncatedTo(ChronoUnit.MICROS);
-        lifecycle.confirmPayment(subscription.id(), null, paidAt);
+        SubscriptionFixtures.confirm(lifecycle, subscription.id(), null, paidAt);
         publishedEvents.clear();
         return lifecycle.findById(subscription.id()).orElseThrow();
     }
@@ -85,7 +86,7 @@ class SubscriptionLifecycleStateMachineTest {
     void confirmingAPendingSubscriptionMakesItActiveAndPublishesEvent() {
         Subscription subscription = pending(providerId());
 
-        PaymentApplication result = lifecycle.confirmPayment(subscription.id(), null, Instant.now());
+        PaymentApplication result = SubscriptionFixtures.confirm(lifecycle, subscription.id(), null, Instant.now());
 
         assertThat(result).isEqualTo(PaymentApplication.APPLIED);
         assertThat(lifecycle.findById(subscription.id()).orElseThrow().status()).isEqualTo(SubscriptionStatus.ACTIVE);
@@ -110,7 +111,7 @@ class SubscriptionLifecycleStateMachineTest {
         Instant previousEnd = active.currentPeriodEnd();
         lifecycle.beginCharge(active.id(), Instant.now());
 
-        PaymentApplication result = lifecycle.confirmPayment(active.id(), previousEnd, Instant.now());
+        PaymentApplication result = SubscriptionFixtures.confirm(lifecycle, active.id(), previousEnd, Instant.now());
 
         assertThat(result).isEqualTo(PaymentApplication.APPLIED);
         assertThat(lifecycle.findById(active.id()).orElseThrow().status()).isEqualTo(SubscriptionStatus.ACTIVE);
@@ -121,7 +122,7 @@ class SubscriptionLifecycleStateMachineTest {
         Subscription cancelled = cancelledByNonRenewal(providerId());
 
         // Um evento de pagamento tardio (ex.: webhook fora de ordem) nunca ressuscita uma subscrição cancelada.
-        PaymentApplication lateEvent = lifecycle.confirmPayment(cancelled.id(), cancelled.currentPeriodEnd(), Instant.now());
+        PaymentApplication lateEvent = SubscriptionFixtures.confirm(lifecycle, cancelled.id(), cancelled.currentPeriodEnd(), Instant.now());
 
         assertThat(lateEvent).isEqualTo(PaymentApplication.TERMINAL);
         assertThat(lifecycle.findById(cancelled.id()).orElseThrow().status()).isEqualTo(SubscriptionStatus.CANCELLED);
@@ -149,7 +150,7 @@ class SubscriptionLifecycleStateMachineTest {
     void subscribingAgainWhileActiveDoesNotTouchThePaidSubscription() {
         UUID provider = providerId();
         Subscription active = pending(provider);
-        lifecycle.confirmPayment(active.id(), null, Instant.now());
+        SubscriptionFixtures.confirm(lifecycle, active.id(), null, Instant.now());
 
         Subscription returned = lifecycle.createPending(provider, planId(),
                 new PayerAccount(Msisdn.parse("+258860000099"), MobileWallet.EMOLA));
@@ -197,7 +198,7 @@ class SubscriptionLifecycleStateMachineTest {
         Subscription subscription = pending(provider);
         assertThat(lifecycle.isVisibilityEligible(provider)).isFalse();
 
-        lifecycle.confirmPayment(subscription.id(), null, Instant.now());
+        SubscriptionFixtures.confirm(lifecycle, subscription.id(), null, Instant.now());
         assertThat(lifecycle.findById(subscription.id()).orElseThrow().status()).isEqualTo(SubscriptionStatus.ACTIVE);
         assertThat(lifecycle.isVisibilityEligible(provider)).isTrue();
 

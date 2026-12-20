@@ -91,7 +91,7 @@ class MatchingEligibilityTest {
         providerOutsideRadius = seedProvider(planId, "Fora do raio", "APPROVED", "ACTIVE");
         providerExactBoundary = seedProvider(planId, "Fronteira exata", "APPROVED", "ACTIVE");
         // Estado terminal (não PAST_DUE): sob ADR-0011 §D4, PAST_DUE concede
-        // grace period, pelo que só um estado terminal (CANCELLED/EXPIRED)
+        // grace period, pelo que só um estado terminal (CANCELLED)
         // prova genuinamente "sem subscrição que conceda visibilidade" — ver
         // providerInPastDueGracePeriod/providerPastDueGraceExpired abaixo
         // para os dois casos que PAST_DUE de facto cobre.

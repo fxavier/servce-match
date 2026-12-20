@@ -365,7 +365,7 @@ class SubscriptionGatingAcrossModulesIntegrationTest {
     /**
      * Fim de subscrição pelo caminho de produção: não-renovação declarada, período
      * terminado e {@code NonRenewalPeriodEndJob} → {@code CANCELLED}. {@code EXPIRED}
-     * é legado sem escritor (D29), por isso já não se fabrica.
+     * foi removido (D29), por isso já não existe.
      */
     private void cancelSubscription(UUID providerId) {
         SubscriptionFixtures.cancelThroughNonRenewal(subscriptionLifecycle, nonRenewalPeriodEndJob, jdbcClient, providerId);

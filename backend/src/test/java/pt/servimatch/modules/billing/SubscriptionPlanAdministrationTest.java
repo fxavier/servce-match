@@ -1,5 +1,6 @@
 package pt.servimatch.modules.billing;
 
+import pt.servimatch.testsupport.SubscriptionFixtures;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
@@ -166,7 +167,7 @@ class SubscriptionPlanAdministrationTest {
         Subscription subscription = lifecycle.createPending(TestDatabase.createProvider(jdbcClient), before.id(), PAYER);
         Instant paidAt = Instant.now().atZone(BillingCalendar.ZONE).minusMonths(1).toInstant()
                 .minus(1, ChronoUnit.HOURS).truncatedTo(ChronoUnit.MICROS);
-        lifecycle.confirmPayment(subscription.id(), null, paidAt);
+        SubscriptionFixtures.confirm(lifecycle, subscription.id(), null, paidAt);
 
         administration.update(before.code(),
                 new PlanChanges(before.name(), 9000, "MZN", null, null, 0, false, false), adminUser());

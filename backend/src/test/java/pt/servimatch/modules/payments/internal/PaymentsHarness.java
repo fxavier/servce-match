@@ -1,5 +1,6 @@
 package pt.servimatch.modules.payments.internal;
 
+import pt.servimatch.testsupport.SubscriptionFixtures;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zaxxer.hikari.HikariDataSource;
 import org.springframework.context.ApplicationEventPublisher;
@@ -83,7 +84,7 @@ final class PaymentsHarness implements AutoCloseable {
         Subscription subscription = pending(4500);
         Instant paidAt = clock.instant().atZone(pt.servimatch.modules.billing.BillingCalendar.ZONE).minusMonths(1).toInstant()
                 .minus(endedAgo).truncatedTo(ChronoUnit.MICROS);
-        PaymentApplication applied = lifecycle.confirmPayment(subscription.id(), null, paidAt);
+        PaymentApplication applied = SubscriptionFixtures.confirm(lifecycle, subscription.id(), null, paidAt);
         if (applied != PaymentApplication.APPLIED) {
             throw new IllegalStateException("Fixture could not activate the subscription");
         }
