@@ -271,6 +271,64 @@ class ChargeOutcomeApplierIntegrationTest {
     }
 
     @Test
+    void aStuckFlaggedPushThatLaterSettlesAsSucceededHasItsFlagCleared() {
+        Subscription subscription = h.pending(4500);
+        ChargeRef ref = pushFor(subscription);
+        h.clock.advance(Duration.ofHours(3));
+        h.applier.apply(ref, new ChargeStatus.Unreachable("transport"));
+        assertThat(flagged(ref)).as("stuck push is flagged").isTrue();
+
+        h.applier.apply(ref, new ChargeStatus.Succeeded(h.clock.instant()));
+
+        assertThat(h.payment(ref).status()).isEqualTo("SUCCEEDED");
+        assertThat(h.reload(subscription.id()).status()).isEqualTo(SubscriptionStatus.ACTIVE);
+        assertThat(flagged(ref)).as("resolved, no longer for operations").isFalse();
+    }
+
+    @Test
+    void aLateStuckFlagOnAnAlreadySettledPaymentIsANoOp() {
+        // Corrida: a reconciliação leu o push vivo (Unreachable) e, entretanto, o webhook liquidou-o.
+        Subscription subscription = h.pending(4500);
+        ChargeRef ref = pushFor(subscription);
+        h.applier.apply(ref, new ChargeStatus.Succeeded(h.clock.instant()));
+
+        assertThat(h.payments.flagForManualReview(ref)).isFalse();
+
+        assertThat(flagged(ref)).as("a settled payment never shows as stuck").isFalse();
+    }
+
+    @Test
+    void aStuckFlaggedPushThatSettlesWithAWrongAmountKeepsItsFlag() {
+        Subscription active = h.activeEndedAgo(Duration.ofHours(1));
+        ChargeRef ref = pushFor(active);
+        h.clock.advance(Duration.ofHours(3));
+        h.applier.apply(ref, new ChargeStatus.Unreachable("transport"));
+        assertThat(flagged(ref)).isTrue();
+        h.jdbc.sql("UPDATE subscription SET agreed_amount_cents = 9900 WHERE id = :id").param("id", active.id()).update();
+
+        h.applier.apply(ref, new ChargeStatus.Succeeded(h.clock.instant()));
+
+        assertThat(flagged(ref)).as("AMOUNT_MISMATCH stays flagged").isTrue();
+    }
+
+    @Test
+    void aStuckFlaggedPushSettledAsADuplicateKeepsItsFlag() {
+        Subscription subscription = h.pending(4500);
+        ChargeRef first = pushFor(subscription);
+        h.applier.apply(first, new ChargeStatus.Expired());
+        ChargeRef second = pushFor(subscription);
+        h.clock.advance(Duration.ofHours(3));
+        h.applier.apply(second, new ChargeStatus.Unreachable("transport"));
+        assertThat(flagged(second)).isTrue();
+        h.applier.apply(first, new ChargeStatus.Succeeded(h.clock.instant()));
+
+        h.applier.apply(second, new ChargeStatus.Succeeded(h.clock.instant().plusSeconds(1)));
+
+        assertThat(flagged(second)).as("DUPLICATE_PAYMENT stays flagged").isTrue();
+        assertThat(flagged(first)).isTrue();
+    }
+
+    @Test
     void aSecondPaymentForAnAlreadyPaidCycleIsFlaggedAsADuplicate() {
         Subscription subscription = h.pending(4500);
         ChargeRef first = pushFor(subscription);

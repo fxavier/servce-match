@@ -26,6 +26,8 @@ import pt.servimatch.testsupport.TestDatabase;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -217,6 +219,36 @@ class PlanLimitsOnAdditionsIntegrationTest {
         jdbcClient.sql("DELETE FROM subscription_plan WHERE id IN (:a, :b)").param("a", a).param("b", b).update();
     }
 
+    /**
+     * D32: sem nenhum plano ativo as adições ficam bloqueadas, com 422 e a mensagem própria
+     * ("Não há planos ativos"), distinta da do limite de plano. Os planos são repostos
+     * exatamente como estavam (id a id) no {@code finally}.
+     */
+    @Test
+    void withNoActivePlanAddingACategoryIsRefusedWithTheNoActivePlansMessage() throws Exception {
+        UUID categoryId = UUID.randomUUID();
+        jdbcClient.sql("INSERT INTO category (id, slug, name) VALUES (:id, :slug, 'Categoria Sem Planos')")
+                .param("id", categoryId).param("slug", "sem-planos-" + categoryId).update();
+        String sub = "kc-limits-noplans-" + UUID.randomUUID();
+        insertUser(sub);
+        Map<UUID, Boolean> originalActive = new HashMap<>();
+        jdbcClient.sql("SELECT id, active FROM subscription_plan").query((rs, i) -> {
+            originalActive.put(rs.getObject("id", UUID.class), rs.getBoolean("active"));
+            return null;
+        }).list();
+        try {
+            jdbcClient.sql("UPDATE subscription_plan SET active = false").update();
+
+            putCategories(sub, categoryId).andExpect(status().isUnprocessableEntity())
+                    .andExpect(jsonPath("$.type").value("https://errors.servimatch.pt/validation"))
+                    .andExpect(jsonPath("$.detail").value("Não há planos ativos; não é possível acrescentar categorias."));
+        } finally {
+            originalActive.forEach((id, active) -> jdbcClient.sql("UPDATE subscription_plan SET active = :a WHERE id = :id")
+                    .param("a", active).param("id", id).update());
+            jdbcClient.sql("DELETE FROM category WHERE id = :id").param("id", categoryId).update();
+        }
+    }
+
     private void setMaxAreas(UUID planId, int max) {
         jdbcClient.sql("UPDATE subscription_plan SET max_areas = :m WHERE id = :id")
                 .param("m", max).param("id", planId).update();
@@ -228,6 +260,13 @@ class PlanLimitsOnAdditionsIntegrationTest {
                 .with(providerJwt(sub))
                 .contentType("application/json")
                 .content("{\"headline\":\"H\",\"bio\":\"\",\"categoryIds\":[],\"regionCodes\":[" + regions + "],\"portfolioImageIds\":[]}"));
+    }
+
+    private ResultActions putCategories(String sub, UUID categoryId) throws Exception {
+        return mockMvc.perform(put("/v1/providers/me")
+                .with(providerJwt(sub))
+                .contentType("application/json")
+                .content("{\"headline\":\"H\",\"bio\":\"\",\"categoryIds\":[\"" + categoryId + "\"],\"regionCodes\":[],\"portfolioImageIds\":[]}"));
     }
 
     private void insertUser(String sub) {

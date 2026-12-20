@@ -10,6 +10,8 @@ import type { PaymentWallet, Subscription } from '../../services/types';
 import { PAYER_NUMBER_PATTERN, toMsisdn, walletForDigits, walletLabel } from './payer';
 import { ConfirmOnPhone, ExpiredNotice, RejectedNotice } from './PushCheckout';
 import { PayerFields, type PayerValue } from './PayerFields';
+import { ConflictNotice } from './ConflictNotice';
+import { gatedProps, useConflictCooldown } from './useConflictCooldown';
 import { SUBSCRIPTION_QUERY_KEY, phaseFor, usePayNow, type PushPhase } from './pushFlow';
 
 const STATUS_LABEL: Record<string, string> = {
@@ -34,7 +36,12 @@ export function SubscriptionManager({ subscription, checkoutInFlight = false }: 
   const [phase, setPhase] = useState<PushPhase>({ kind: 'idle' });
   const [editingPayer, setEditingPayer] = useState(false);
 
-  const payNow = usePayNow((outcome) => setPhase(phaseFor(outcome)));
+  const gate = useConflictCooldown();
+  const payNow = usePayNow((outcome) => setPhase(phaseFor(outcome)), (error) => gate.capture(error, 'payNow'));
+  const requestPayNow = () => {
+    gate.clear();
+    payNow.mutate();
+  };
 
   const renewalMutation = useMutation({
     mutationFn: () => (subscription.cancelAtPeriodEnd ? services.subscriptions.withdrawNonRenewal() : services.subscriptions.declareNonRenewal()),
@@ -80,14 +87,15 @@ export function SubscriptionManager({ subscription, checkoutInFlight = false }: 
       {subscription.cancelAtPeriodEnd ? <p className="text-body text-muted">Não será renovada no fim do período atual.</p> : null}
 
       {canPayNow ? (
-        <Button type="button" className="self-start" loading={payNow.isPending} onClick={() => payNow.mutate()}>
+        <Button type="button" loading={payNow.isPending} {...gatedProps(gate, requestPayNow)} className={gate.blocked ? 'self-start cursor-not-allowed opacity-50' : 'self-start'}>
           Pagar agora
         </Button>
       ) : null}
       {phase.kind === 'waiting' ? <ConfirmOnPhone phase={phase} onExpired={() => setPhase({ kind: 'expired' })} /> : null}
-      {phase.kind === 'expired' ? <ExpiredNotice onRetry={() => payNow.mutate()} pending={payNow.isPending} /> : null}
-      {phase.kind === 'rejected' ? <RejectedNotice maskedMsisdn={phase.maskedMsisdn} onRetry={() => payNow.mutate()} pending={payNow.isPending} /> : null}
-      {payNow.isError ? <ErrorState problem={toProblem(payNow.error)} /> : null}
+      {phase.kind === 'expired' ? <ExpiredNotice onRetry={requestPayNow} pending={payNow.isPending} gate={gate} /> : null}
+      {phase.kind === 'rejected' ? <RejectedNotice maskedMsisdn={phase.maskedMsisdn} onRetry={requestPayNow} pending={payNow.isPending} gate={gate} /> : null}
+      <ConflictNotice gate={gate} />
+      {payNow.isError && toProblem(payNow.error).status !== 409 ? <ErrorState problem={toProblem(payNow.error)} /> : null}
 
       {!terminal ? (
         <div className="flex flex-wrap gap-3">

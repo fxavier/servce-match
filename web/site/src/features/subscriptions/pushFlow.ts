@@ -31,10 +31,11 @@ export function phaseFor(outcome: PushOutcome): PushPhase {
 }
 
 /** Mutação "pagar agora": nova chave de idempotência por intenção de clique. */
-export function usePayNow(onOutcome: (outcome: PushOutcome) => void) {
+export function usePayNow(onOutcome: (outcome: PushOutcome) => void, onError?: (error: unknown) => void) {
   return useMutation({
     mutationFn: () => services.subscriptions.payNow(crypto.randomUUID()),
     onSuccess: (result) => onOutcome(result),
+    onError: (error) => onError?.(error),
   });
 }
 
