@@ -1,6 +1,8 @@
 # Spec — Pôr a integração Stripe a funcionar de facto
 
-> Estado: pronto para implementação (`ready-for-agent`)
+> Estado: **SUBSTITUÍDO** pelo [ADR-0018](../adr/0018-pagamentos-imaliway-e-renovacao-por-push.md)
+> (iMaliWay; Stripe, Eupago e IfthenPay removidos — ADR-0017). **Não implementar.**
+> Mantido só como registo histórico; nenhum agente o deve tomar como tarefa.
 > ADR relacionados: [0007](../adr/0007-pagamentos-multi-gateway.md),
 > [0011](../adr/0011-elegibilidade-do-prestador-resolvida-na-leitura.md),
 > [0014](../adr/0014-versao-da-api-stripe-fixada-no-codigo.md),

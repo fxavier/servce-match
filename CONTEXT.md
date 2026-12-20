@@ -57,8 +57,8 @@ _Avoid_: cancelamento, cancelado, cancelamento pendente
 O estado terminal em que a subscrição deixou de existir e a visibilidade cessou.
 Alcançado no fim do período após uma não-renovação, ou por esgotamento do
 período de graça sem pagamento.
-_Avoid_: expirado (`EXPIRED` é um valor legado do contrato que nenhum caminho
-escreve — ADR-0018 D29), suspenso
+É o **único** estado terminal da subscrição (ADR-0018 D29, adenda 2).
+_Avoid_: expirado, suspenso
 
 **Período corrente**:
 O intervalo pago pelo qual a subscrição concede visibilidade. Um estado que

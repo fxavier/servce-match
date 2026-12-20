@@ -262,20 +262,20 @@ de outro módulo é uma questão à parte, decidida no **ADR-0010**.
 | Módulo | Responsabilidade | Depende de (API pública) | Publica eventos | Estado |
 |---|---|---|---|---|
 | `users` | contas, papéis, moradas; ligação `keycloak_sub` ↔ `User` (provisionamento *just-in-time*) | — | — | implementado |
-| `providers` | perfil profissional, empresa, portfólio, categorias e zonas de atuação | `users` | — | implementado |
-| `requests` | pedidos, imagens, máquina de estados (§4.3) | `users`, `providers` | `RequestPublished` | implementado |
+| `providers` | perfil profissional, empresa, portfólio, categorias e zonas de atuação; limites do plano (ADR-0019) | `users`, `billing`, `categories`, `uploads`, `geo` | — | implementado |
+| `requests` | pedidos, imagens, máquina de estados (§4.3) | `users`, `uploads`, `categories`, `providers`, `matching`, `geo` | `RequestPublished` | implementado |
 | `proposals` | propostas e máquina de estados (§4.4) | `users`, `providers`, `requests` | `ProposalSent`, `ProposalAccepted` | implementado |
 | `bookings` | marcações criadas a partir de proposta aceite (§13) | `users`, `providers`, `requests`, `proposals` | — (`BookingCompleted` previsto) | implementado |
-| `reviews` | avaliações verificadas (só sobre `Booking` `COMPLETED`) | `users`, `bookings` | — (`ReviewSubmitted` previsto) | implementado |
-| `geo` | geocodificação e o fragmento SQL de cobertura partilhado (`CoverageSql`, §10.3) | — | — | implementado |
-| `matching` | predicado de elegibilidade prestador↔pedido (§10.3) | `geo` | — | implementado |
-| `search` | pesquisa de prestadores sobre PostgreSQL FTS (ADR-0005) | `geo` | — | implementado |
-| `billing` | planos e ciclo de vida da subscrição (§12) | — | `SubscriptionActivated`, `SubscriptionPastDue`, `SubscriptionChargeRequested`, `SubscriptionCancelled` (`SubscriptionExpired` removido — ADR-0018 D29) | implementado |
-| `payments` | *port* `PaymentGateway`, `SubscriptionCharging`, webhooks idempotentes, reconciliação (ADR-0018; ADR-0007 substituído) | `billing` | — | implementado |
-| `categories` | catálogo e subcategorias | — | — | **por implementar** (Onda 1b, `backend-domain`) |
-| `chat` | conversas e mensagens (§11.3) | `users`, `requests`, `proposals` (evento) | `MessageSent` (previsto) | **por implementar** (Onda 1b, `backend-domain`) |
-| `uploads` | emissão de URL assinado, validação por *magic bytes*, confirmação de `imageId` (§11.2) | — | — | **por implementar** (Onda 1b, `backend-platform`) |
-| `notifications` | push (FCM/APNs) e email, preferências, `DeviceToken` multi-dispositivo | (subscreve eventos) | — | **por implementar** (Onda 1b, `backend-platform`) |
+| `reviews` | avaliações verificadas (só sobre `Booking` `COMPLETED`) | `users`, `providers`, `bookings` | — (`ReviewSubmitted` previsto) | implementado |
+| `geo` | catálogo de divisões administrativas (`AdminDivisions`: províncias e distritos, ADR-0017 D2; `GET /v1/regions`) e fragmento SQL de cobertura partilhado (`CoverageSql`, §10.3); geocodificação por implementar | — | — | implementado |
+| `matching` | predicado de elegibilidade prestador↔pedido (§10.3); visibilidade pelo fragmento publicado por `billing` (`SubscriptionVisibilitySql`) | `geo`, `billing` | — | implementado |
+| `search` | pesquisa de prestadores sobre PostgreSQL FTS (ADR-0005); visibilidade pelo mesmo fragmento de `billing` | `geo`, `billing` | — | implementado |
+| `billing` | planos, preço acordado e ciclo de vida da subscrição (§12); publica o literal único de visibilidade | — | `SubscriptionActivated`, `SubscriptionPastDue`, `SubscriptionChargeRequested`, `SubscriptionCancelled` (interface nomeada `events`) | implementado |
+| `payments` | *port* `PaymentGateway`, `SubscriptionCharging`, webhooks idempotentes, reconciliação (ADR-0018; ADR-0007 substituído) | `billing`, `providers`, `users` | — | implementado |
+| `categories` | catálogo e subcategorias (`GET /v1/categories`) | — | — | implementado |
+| `chat` | conversas e mensagens (§11.3) | `users`, `requests`, `proposals` (inclui evento `ProposalAccepted`), `uploads`, `providers` | — (`MessageSent` previsto) | implementado (REST; STOMP por implementar) |
+| `uploads` | emissão de URL assinado, validação por *magic bytes*, confirmação de `imageId` (§11.2) | `users` | — | implementado |
+| `notifications` | push (FCM/APNs) e email, preferências, `DeviceToken` multi-dispositivo | `users`, `proposals`, `providers`, `billing::events` | — | implementado (`DeviceToken` e *listeners*; envio real por ligar — despacho por log) |
 
 Fora de `modules/` ficam `pt.servimatch.platform.**` e `pt.servimatch.config.**`
 (erros, idempotência, *rate limiting*, correlação, segurança, registo de
@@ -679,14 +679,14 @@ Com apps publicadas nas lojas, os clientes **não se atualizam instantaneamente*
 ```
 (checkout) ──push──▶ PENDING ──SUCCESS──▶ ACTIVE
                        │  ▲
-                       └──┘ FAILED/EXPIRED: continua PENDING (novo push possível; sem graça)
+                       └──┘ push falhado ou expirado: continua PENDING (novo push possível; sem graça)
 
 ACTIVE ──fim do período, push de renovação──▶ PAST_DUE (grace_ends_at = fim + 3 dias)
 PAST_DUE ──SUCCESS com paidAt < grace_ends_at + tolerância (15 min)──▶ ACTIVE
           (período [fim anterior, fim anterior + 1 mês))
 PAST_DUE ──graça + tolerância + margem (30 min) sem pagamento──▶ CANCELLED
 ACTIVE/PAST_DUE + cancel_at_period_end ──período terminado (sem push novo)──▶ CANCELLED
-EXPIRED: valor legado — mantido no contrato, nunca escrito (ADR-0018 D29)
+Estado terminal único da subscrição: CANCELLED (ADR-0018 D29, adenda 2)
 SUCCESS depois de CANCELLED (ou fora da janela): registado e marcado para operações; não reativa
 ```
 
@@ -713,7 +713,7 @@ emendado pelo ADR-0018 D13) é
 (status = PAST_DUE ∧ grace_ends_at > now)` — a graça faz parte da definição, não é
 uma exceção dos leitores —, publicado **só** por `billing`
 (`SubscriptionVisibilitySql`, `SubscriptionLifecycle.isVisibilityEligible`).
-`grace_ends_at` nulo nega. `EXPIRED`/`CANCELLED` nunca
+`grace_ends_at` nulo nega. `CANCELLED` (e `PENDING`) nunca
 concedem visibilidade. As transições continuam a ser disparadas por **webhooks** e
 por um **job de expiração** (varre `current_period_end < now` para casos sem
 webhook) — mas o job já **não** é o que separa quem paga de quem não paga: o

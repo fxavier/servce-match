@@ -8,7 +8,8 @@
   (mantém-se, com exceção temporária), ADR-0017, ADR-0019
 - **Decisões do ledger registadas:** D3, D4 (corrigido por D14), D5, D8, D12, D13,
   D14, D15, D16, D17, D22 (run `mozambique-market`); D27–D31 na
-  [adenda de 2026-12-20](#adenda--2026-12-20-d27d31)
+  [adenda de 2026-12-20](#adenda--2026-12-20-d27d31); D29 emendado, H2 e redação de
+  D3 corrigida na [adenda 2](#adenda-2--2026-12-20-revisão-g6-d29-emendado-h2-d3)
 
 ## Contexto e Problema
 
@@ -89,7 +90,11 @@ gerar estado de dívida.
 ### D3 — iMaliWay como gateway único, atrás da *port* `PaymentGateway`
 
 - O iMaliWay é o **único** gateway. A *port* `PaymentGateway` mantém-se como a
-  abstração (um segundo gateway entra como adaptador novo, sem tocar no domínio).
+  abstração, mas é sobretudo uma **costura de teste** (adaptador falso na suíte
+  hermética): a cobrança e a reconciliação estão ligadas a `@Qualifier("imaliway")`
+  e a V25 removeu a coluna `payment.gateway`. Um segundo gateway **não** entra "sem
+  tocar no domínio": exige uma coluna de encaminhamento por pagamento, seleção do
+  adaptador por pagamento e um ADR novo. *(Redação corrigida na adenda 2.)*
 - Métodos aceites: `MPESA`, `EMOLA`, `MKESH` (mapeados para `mpesa`, `emola`,
   `mkesh` no adaptador). A carteira `imali` fica **excluída** até a Paytek
   esclarecer o seu endereçamento: a conta iMali é um número de conta de 9 dígitos,
@@ -364,6 +369,11 @@ push no gateway: a anulação não está documentada no iMaliWay.
 
 ### D29 — `EXPIRED` passa a ser só legado
 
+> **Emendado pela [adenda 2](#adenda-2--2026-12-20-revisão-g6-d29-emendado-h2-d3):**
+> `EXPIRED` é **removido** do contrato, do enum e dos clientes neste mesmo PR. O
+> primeiro ponto abaixo ("mantém-se no enum e no contrato") deixa de valer; os
+> restantes mantêm-se.
+
 - `SubscriptionStatus.EXPIRED` **mantém-se** no enum e no contrato (regra aditiva,
   ADR-0008: um valor publicado não se remove), mas **nenhum caminho de produção o
   escreve**. Lê-se como terminal e nunca concede visibilidade. O fim de período sem
@@ -426,19 +436,83 @@ mais tarde é aditivo, o inverso não seria.
 
 ### Consequências negativas desta adenda
 
-- **Até 45 min de `PAST_DUE` "fantasma"** por ciclo não pago (`grace_ends_at` +
-  tolerância + margem) em que a API devolve um estado não terminal; a correção
-  depende de cada cliente aplicar a regra de D30. A visibilidade não é afetada.
+- **Até ~55 min de `PAST_DUE` "fantasma"** por ciclo não pago (`grace_ends_at` +
+  tolerância 15 min + margem 30 min + até 10 min da cadência do `GraceExpiryJob`)
+  em que a API devolve um estado não terminal; a correção depende de cada cliente
+  aplicar a regra de D30. A visibilidade não é afetada.
 - **D27 aceita cobrar quem já cancelou** quando o push vivo é aprovado — mitigado
   só por reembolso manual (D16).
 - **D28 depende de um comportamento não documentado** (o gateway respeitar
   `expiration_datetime`); se o sandbox o desmentir, a regra de `paidAt` tem de ser
   revista num ADR novo.
-- **`EXPIRED` fica como valor publicado sem escritor** — ruído permanente no
-  contrato, o preço da regra aditiva.
+- ~~**`EXPIRED` fica como valor publicado sem escritor**~~ — deixou de se aplicar:
+  `EXPIRED` foi removido (adenda 2).
 - **Mais duas constantes acopladas** (`CANCEL_MARGIN`, `EXPIRY_SLACK`) ao cron de
   reconciliação; a verificação de arranque troca um defeito silencioso por uma
   falha de arranque.
+
+## Adenda 2 — 2026-12-20 (revisão G6): D29 emendado, H2, D3
+
+Decisões do dono do run sobre a revisão de arquitetura G6 (itens H1–H3 e F1–F5).
+O ADR ainda não entrou no `main`; regista-se como adenda para manter o rasto.
+
+### D29 emendado — `EXPIRED` removido, não mantido como legado
+
+- `SubscriptionStatus.EXPIRED` é **removido** do enum, do contrato
+  (`docs/api/openapi.yaml`) e dos clientes web e mobile **neste PR**. Não fica como
+  valor legado.
+- **Porque é legítimo agora:** a quebra única do ADR-0017 D1 ainda não entrou no
+  `main` e não existe cliente publicado. Retirar o valor dentro dessa mesma quebra
+  não é uma segunda quebra; depois de o PR entrar, a regra aditiva do ADR-0008 volta
+  a valer sem exceção e um valor removido não volta.
+- Os estados terminais da subscrição passam a ser **só `CANCELLED`**. O estado do
+  push (`ChargeStatus` expirado) é outro vocabulário e não é afetado.
+- O resto de D29 mantém-se: nenhum evento `SubscriptionExpired`, testes chegam a
+  `CANCELLED` pelo caminho de produção.
+
+### H2 — Preço acordado obrigatório
+
+- O *fallback* legado de `billing` que, sem `agreed_*`, cobrava o preço corrente do
+  plano é **apagado**, com o teste que fabricava esse estado (ADR-0011 D9: era o
+  único escritor do caso). A V25 torna `agreed_amount_cents`/`agreed_currency`
+  **`NOT NULL`**, depois do *backfill* a partir do plano.
+- **Efeito:** D8 deixa de poder ser desfeito em silêncio. Uma subscrição sem preço
+  acordado já não é estado representável; uma alteração de preço pelo administrador
+  (ADR-0019) nunca chega a uma subscrição existente por omissão.
+- **Custo:** a V25 falha se o *backfill* deixar alguma linha por preencher; não há
+  dados de produção, por isso o risco é só de bases de desenvolvimento antigas
+  (`down -v`, já exigido pela V24/V902). A alteração à V25 é do `db-migrations`; a
+  remoção do *fallback* e do teste é do `backend-payments`.
+
+### D3 — Redação corrigida
+
+A frase "um segundo gateway entra como adaptador novo, sem tocar no domínio"
+sobrevendia a *port*: ver o texto corrigido em D3. Não há decisão nova; o custo
+"fornecedor único" das Consequências fica mais exato — trocar de gateway é
+localizado, acrescentar um segundo exige ADR.
+
+### Questões em aberto / gatilhos de reavaliação
+
+- **F1 — "Plano em vigor" publicado por `billing`.** `providers` reescreve o
+  conjunto `ACTIVE ∨ PAST_DUE` em `limitsFor` (ADR-0019 D32) e no `premiumBadge`. É
+  a mesma classe de defeito que o literal único de visibilidade evita. *Gatilho:*
+  qualquer mudança ao conjunto de estados que conferem plano → `billing` publica uma
+  consulta única de "plano em vigor" e `providers` passa a consumi-la.
+- **F3 — Cancelamento da graça acoplado por tempo à reconciliação.** D30 resolve
+  com uma margem e uma verificação de arranque; continua a ser um acoplamento
+  temporal entre dois *jobs*. Alternativa por estado: o `GraceExpiryJob` não cancela
+  enquanto houver push do ciclo em estado não final ou não reconciliado. *Gatilho:*
+  qualquer alteração à cadência da reconciliação, ao TTL (D17) ou um incidente de
+  "pago e cancelado" → run de arquitetura dirigido e ADR novo.
+- **F5 — Sem superfície operacional para `requires_manual_review`.** D16, D27 e o
+  pagamento duplicado marcam linhas para operações, mas não há consulta, *endpoint*
+  de administração nem alerta que as mostre; hoje só o log. *Gatilho:* **antes de
+  ativar o iMaliWay em produção** (já bloqueada pelo ADR-0016) tem de existir pelo
+  menos um alerta ou listagem administrativa.
+
+**Custo declarado desta adenda:** remover `EXPIRED` obriga web e mobile a
+regenerar/ajustar no mesmo PR; uma subscrição `EXPIRED` numa base de
+desenvolvimento antiga deixa de ser legível (`down -v`).
 
 ## Ligações
 

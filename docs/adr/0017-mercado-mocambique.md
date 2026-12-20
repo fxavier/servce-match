@@ -247,6 +247,16 @@ confirmada, a tabela é provisória".
   sobre as mesmas versões `V900`–`V905`. Uma base de desenvolvimento criada antes
   deste run tem *checksums* divergentes e exige `docker compose … down -v`.
 
+- **D10 no mobile — `pt_PT` como dados de formatação.** O pacote `intl` usado
+  pela app (0.19.0, `mobile/pubspec.lock`) não traz dados de `pt_MZ` — só `pt`,
+  `pt_BR` e `pt_PT` — e `NumberFormat.localeExists('pt_MZ')` é falso. A constante
+  única (`mobile/lib/core/locale/market_locale.dart`, `kMarketLocale`) é por isso
+  `pt_PT`, com o símbolo `MTn` fixado à parte e o fuso `Africa/Maputo` como
+  desfasamento fixo UTC+2 (sem hora de verão). A decisão D10 não muda; muda o
+  identificador de dados num cliente. **Custo:** qualquer divergência futura entre
+  as convenções CLDR de `pt-PT` e `pt-MZ` passa despercebida no mobile; se o `intl`
+  ganhar `pt_MZ`, só a constante muda.
+
 **Custo declarado:** a proveniência completa (folha de trabalho com a tabela por
 província) não fica no repositório, só o essencial para reproduzir o ficheiro
 (URL, versão, SHA-256). Uma auditoria futura que queira repetir a contagem tem de
