@@ -1,4 +1,4 @@
-import { throwProblem } from '../../lib/problem';
+import { throwProblem, throwProblemFor } from '../../lib/problem';
 import { api } from '../http';
 import type { SubscriptionsService } from '../interfaces';
 
@@ -20,18 +20,18 @@ export const subscriptionsServiceHttp: SubscriptionsService = {
     return data;
   },
   async create(body, idempotencyKey) {
-    const { data, error } = await api.POST('/v1/subscriptions', {
+    const { data, error, response } = await api.POST('/v1/subscriptions', {
       params: { header: { 'Idempotency-Key': idempotencyKey } },
       body,
     });
-    if (error) throwProblem(error);
+    if (error) throwProblemFor(error, response);
     return data;
   },
   async payNow(idempotencyKey) {
-    const { data, error } = await api.POST('/v1/subscriptions/me/payments', {
+    const { data, error, response } = await api.POST('/v1/subscriptions/me/payments', {
       params: { header: { 'Idempotency-Key': idempotencyKey } },
     });
-    if (error) throwProblem(error);
+    if (error) throwProblemFor(error, response);
     return data;
   },
   async changePayer(body) {

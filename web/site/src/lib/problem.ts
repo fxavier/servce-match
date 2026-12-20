@@ -65,3 +65,24 @@ export function throwProblem(problem: ProblemDetails): never {
   // eslint-disable-next-line @typescript-eslint/only-throw-error -- ver comentário acima.
   throw problem;
 }
+
+/** `ProblemDetails` com o `Retry-After` (segundos, RFC 9110) lido do cabeçalho da resposta 409. */
+export type ProblemWithRetryAfter = ProblemDetails & { retryAfterSeconds?: number };
+
+/** Interpreta `Retry-After` em delay-seconds; datas HTTP e valores inválidos dão `undefined`. */
+export function parseRetryAfterSeconds(header: string | null): number | undefined {
+  if (header === null || !/^\s*\d+\s*$/.test(header)) return undefined;
+  return Number.parseInt(header, 10);
+}
+
+/** Como `throwProblem`, mas em 409 preserva o `Retry-After` do servidor no erro lançado. */
+export function throwProblemFor(problem: ProblemDetails, response: Response): never {
+  const retryAfterSeconds = response.status === 409 ? parseRetryAfterSeconds(response.headers.get('Retry-After')) : undefined;
+  const enriched: ProblemWithRetryAfter = retryAfterSeconds === undefined ? problem : { ...problem, retryAfterSeconds };
+  throwProblem(enriched);
+}
+
+export function retryAfterSecondsOf(problem: ProblemDetails): number | undefined {
+  const value = (problem as ProblemWithRetryAfter).retryAfterSeconds;
+  return typeof value === 'number' ? value : undefined;
+}

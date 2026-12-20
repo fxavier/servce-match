@@ -73,3 +73,31 @@ describe('subscriptionsServiceHttp.create', () => {
     expect(seen).toBe('key-123');
   });
 });
+
+function conflict(retryAfter?: string): Response {
+  return new Response(
+    JSON.stringify({ type: 'https://errors.servimatch.pt/conflict', title: 'Conflito', status: 409 }),
+    { status: 409, headers: { 'content-type': 'application/problem+json', ...(retryAfter === undefined ? {} : { 'Retry-After': retryAfter }) } },
+  );
+}
+
+describe.each([
+  ['create', () => subscriptionsServiceHttp.create({ planId: 'p', payerMsisdn: '+258841234512', wallet: 'MPESA' }, 'k')],
+  ['payNow', () => subscriptionsServiceHttp.payNow('k')],
+])('subscriptionsServiceHttp.%s em 409', (_name, call) => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('preserva o Retry-After (segundos) no erro', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => conflict('600')));
+    await expect(call()).rejects.toMatchObject({ status: 409, retryAfterSeconds: 600 });
+  });
+
+  it('sem Retry-After, ou com valor que não são segundos, não inventa prazo', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => conflict()));
+    await expect(call()).rejects.toSatisfy((e: { retryAfterSeconds?: number }) => e.retryAfterSeconds === undefined);
+    vi.stubGlobal('fetch', vi.fn(() => conflict('Wed, 21 Oct 2026 07:28:00 GMT')));
+    await expect(call()).rejects.toSatisfy((e: { retryAfterSeconds?: number }) => e.retryAfterSeconds === undefined);
+  });
+});
