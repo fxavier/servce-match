@@ -246,7 +246,7 @@ Uma única aplicação deployável, internamente particionada em **módulos de a
         (+PostGIS)        Store    (Nominatim) (push iOS/Android
                           (S3/R2)      │        /web + email)
                                   Payment Gateway
-                           (iMaliWay: M-Pesa/e-Mola/mKesh/iMali)
+                           (iMaliWay: M-Pesa/e-Mola/mKesh)
 ```
 
 Ambos os clientes (web e mobile) são consumidores da **mesma API REST** e autenticam contra o **mesmo Keycloak**, diferindo apenas no fluxo de obtenção/armazenamento de tokens (web: BFF/cookie ou PKCE em memória, §8.3; mobile: RFC 8252 + *secure storage*, §8.3.1 / ADR-0009).
@@ -270,7 +270,7 @@ de outro módulo é uma questão à parte, decidida no **ADR-0010**.
 | `geo` | geocodificação e o fragmento SQL de cobertura partilhado (`CoverageSql`, §10.3) | — | — | implementado |
 | `matching` | predicado de elegibilidade prestador↔pedido (§10.3) | `geo` | — | implementado |
 | `search` | pesquisa de prestadores sobre PostgreSQL FTS (ADR-0005) | `geo` | — | implementado |
-| `billing` | planos e ciclo de vida da subscrição (§12) | — | `SubscriptionActivated`, `SubscriptionPastDue`, `SubscriptionExpired`, `SubscriptionCancelled` | implementado |
+| `billing` | planos e ciclo de vida da subscrição (§12) | — | `SubscriptionActivated`, `SubscriptionPastDue`, `SubscriptionChargeRequested`, `SubscriptionCancelled` (`SubscriptionExpired` removido — ADR-0018 D29) | implementado |
 | `payments` | *port* `PaymentGateway`, `SubscriptionCharging`, webhooks idempotentes, reconciliação (ADR-0018; ADR-0007 substituído) | `billing` | — | implementado |
 | `categories` | catálogo e subcategorias | — | — | **por implementar** (Onda 1b, `backend-domain`) |
 | `chat` | conversas e mensagens (§11.3) | `users`, `requests`, `proposals` (evento) | `MessageSent` (previsto) | **por implementar** (Onda 1b, `backend-domain`) |
@@ -393,13 +393,13 @@ Decisão histórica para o mercado português (gateways portugueses e cartão). 
 *ADR-11 a ADR-16: ver `docs/adr/README.md`.*
 
 ### ADR-17 — Mercado Moçambique
-**Decisão:** Moçambique é o único mercado. Uma **quebra de contrato única** (remoção de `postalCode`, novo significado de `regionCode`, `MZN`), depois da qual a regra aditiva do ADR-0008 volta a valer. `regionCode` = **distrito** (P-code OCHA COD-AB, fonte pendente de confirmação), `provinceCode` = ISO 3166-2:MZ, bairro e referência em texto livre. NUIT adiado. Formatação `pt-MZ`, fuso `Africa/Maputo`, armazenamento em UTC, textos em português europeu. Ver `docs/adr/0017-mercado-mocambique.md`.
+**Decisão:** Moçambique é o único mercado. Uma **quebra de contrato única** (remoção de `postalCode`, novo significado de `regionCode`, `MZN`), depois da qual a regra aditiva do ADR-0008 volta a valer. `regionCode` = **distrito** (P-code OCHA COD-AB, 161 distritos; fonte confirmada na adenda do ADR-0017), `provinceCode` = ISO 3166-2:MZ, bairro e referência em texto livre. NUIT adiado. Formatação `pt-MZ`, fuso `Africa/Maputo`, armazenamento em UTC, textos em português europeu. Ver `docs/adr/0017-mercado-mocambique.md`.
 
 ### ADR-18 — Pagamentos iMaliWay e renovação por push
-**Decisão:** gateway único **iMaliWay** (M-Pesa, e-Mola, mKesh, iMali) atrás da *port* `PaymentGateway`; renovação por **push USSD** conduzido por nós no fim do período, com **3 dias de graça** em `PAST_DUE` que **concedem visibilidade**, e `CANCELLED` se a graça se esgotar. Número pagador em `billing`, nunca em log. Ponto único de cobrança `SubscriptionCharging.charge`. Ver §12 e `docs/adr/0018-pagamentos-imaliway-e-renovacao-por-push.md`.
+**Decisão:** gateway único **iMaliWay** (M-Pesa, e-Mola, mKesh; iMali excluída até esclarecimento da Paytek) atrás da *port* `PaymentGateway`; renovação por **push USSD** conduzido por nós no fim do período, com **3 dias de graça** em `PAST_DUE` que **concedem visibilidade**, e `CANCELLED` se a graça se esgotar. Número pagador em `billing`, nunca em log. Ponto único de cobrança `SubscriptionCharging.charge`. Ver §12 e `docs/adr/0018-pagamentos-imaliway-e-renovacao-por-push.md`.
 
 ### ADR-19 — Gestão de planos pelo administrador
-**Decisão:** preço, nome, limites, *boost*, selo e ativo editáveis pelo administrador; **preço acordado** mantido por subscrição; sem criação de planos; moeda fixa `MZN`. Ver §3.4 e `docs/adr/0019-gestao-de-planos-pelo-administrador.md`.
+**Decisão:** preço, nome, limites, *boost*, selo e ativo editáveis pelo administrador; **preço acordado** mantido por subscrição; sem criação de planos; moeda fixa `MZN`. Limites de categorias e zonas aplicados **só a adições** (o excedente mantém-se), a partir do plano de uma subscrição `ACTIVE`/`PAST_DUE`; sem ela, os limites mais restritivos entre os planos ativos (adenda: D20, D32; D33 provisória). Ver §3.4 e `docs/adr/0019-gestao-de-planos-pelo-administrador.md`.
 
 ---
 
@@ -484,9 +484,9 @@ O `sub` (subject) do token Keycloak é a **chave estável** que liga a identidad
 
 **ProviderServiceArea** — `id`, `provider_id`, `mode` (`RADIUS` | `ADMIN_REGION`), `center geography(Point,4326)?`, `radius_m?`, `region_code?` (P-code de distrito, chave para `District`). Índice **GiST** sobre `center`.
 
-**District** (referência, ADR-0017 D2) — `code` (P-code admin2 do OCHA COD-AB), `name`, `province_code` (ISO 3166-2:MZ). Criada e mantida por migração versionada; a origem (versão, data, licença) fica em `data/SOURCE.md`, **pendente de confirmação**. Valida `region_code` à entrada (distrito inexistente → `400`).
+**District** (referência, ADR-0017 D2) — `code` (P-code admin2 do OCHA COD-AB), `name`, `province_code` (ISO 3166-2:MZ). Criada e mantida por migração versionada (`V23`, 161 distritos e 11 províncias); a proveniência (conjunto, versão, SHA-256) está no cabeçalho da `V23` e na adenda do ADR-0017. Valida `region_code` à entrada (distrito inexistente → `400`).
 
-**Morada no contrato** (ADR-0017) — `line1` (rua/avenida, bairro), `line2?` (ponto de referência), `city`, `regionCode` (distrito), `provinceCode` (ISO 3166-2:MZ, coerente com o distrito), `country` (`MZ`), `location`. **Sem código postal.** O contrato é alinhado pelo `api-contract` (nó A7.1 do run `mozambique-market`); até lá `docs/api/openapi.yaml` ainda descreve o modelo português.
+**Morada no contrato** (ADR-0017) — `line1` (rua/avenida, bairro), `line2?` (ponto de referência), `city`, `regionCode` (distrito), `provinceCode` (ISO 3166-2:MZ, coerente com o distrito), `country` (`MZ`), `location`. **Sem código postal.** `docs/api/openapi.yaml` já descreve este modelo; a lista de províncias e distritos é exposta em `GET /v1/regions`.
 
 **Category** — `id`, `parent_id?` (hierarquia), `slug`, `name`, `active`. FTS sobre `name`.
 
@@ -504,7 +504,7 @@ O `sub` (subject) do token Keycloak é a **chave estável** que liga a identidad
 
 **SubscriptionPlan** — `id`, `code`, `name`, `price_cents`, `interval` (`MONTHLY`), `max_categories?`, `max_areas?`, `ranking_boost`, `has_badge`, `active`. (Limites como dados, não código; editáveis pelo administrador — ADR-0019. Moeda `MZN`.)
 
-**Subscription** — `id`, `provider_id`, `plan_id`, `status`, `current_period_start`, `current_period_end`, `cancel_at_period_end`, preço acordado (`agreed_price_cents` + moeda, ADR-0019 D8), `payer_msisdn` (número pagador, PII — nunca em log, mascarado na API; ADR-0018 D5), `grace_ends_at?` (ADR-0018 D13). As colunas `gateway_*` dos gateways anteriores saem com os adaptadores Stripe/Eupago (ADR-0018 D3). Índice sobre `(status, current_period_end)` para *jobs* de expiração e renovação.
+**Subscription** — `id`, `provider_id`, `plan_id`, `status`, `current_period_start`, `current_period_end`, `cancel_at_period_end`, preço acordado (`agreed_price_cents` + moeda, ADR-0019 D8), `payer_msisdn` (número pagador, PII — nunca em log, mascarado na API; ADR-0018 D5), `grace_ends_at?` (ADR-0018 D13). As colunas `gateway_*` dos gateways anteriores foram removidas (`V25`, ADR-0018 D3). Índice sobre `(status, current_period_end)` para *jobs* de expiração e renovação.
 
 **Payment** — `id`, `subscription_id?`, `provider_id`, `amount_cents`, `currency`, `gateway`, `gateway_payment_id`, referência de cobrança nossa (12 caracteres alfanuméricos, `partner_transaction_id` no iMaliWay, gravada **antes** do pedido ao gateway), `status`, `created_at`, `raw_event_id` (idempotência). Índice único parcial: no máximo **um push vivo por (subscrição, ciclo)** (ADR-0018 D12).
 
@@ -682,14 +682,28 @@ Com apps publicadas nas lojas, os clientes **não se atualizam instantaneamente*
                        └──┘ FAILED/EXPIRED: continua PENDING (novo push possível; sem graça)
 
 ACTIVE ──fim do período, push de renovação──▶ PAST_DUE (grace_ends_at = fim + 3 dias)
-PAST_DUE ──SUCCESS dentro da graça──▶ ACTIVE (período [fim anterior, fim anterior + 1 mês))
-PAST_DUE ──graça esgotada sem pagamento──▶ CANCELLED
-ACTIVE + cancel_at_period_end ──fim do período (sem push)──▶ CANCELLED
-EXPIRED: fim de período sem tentativa de renovação (ex.: não há número pagador)
-SUCCESS depois de CANCELLED/EXPIRED: registado e marcado para operações; não reativa
+PAST_DUE ──SUCCESS com paidAt < grace_ends_at + tolerância (15 min)──▶ ACTIVE
+          (período [fim anterior, fim anterior + 1 mês))
+PAST_DUE ──graça + tolerância + margem (30 min) sem pagamento──▶ CANCELLED
+ACTIVE/PAST_DUE + cancel_at_period_end ──período terminado (sem push novo)──▶ CANCELLED
+EXPIRED: valor legado — mantido no contrato, nunca escrito (ADR-0018 D29)
+SUCCESS depois de CANCELLED (ou fora da janela): registado e marcado para operações; não reativa
 ```
 
 Renovação por **push** conduzido por nós (ADR-0018 D4/D14/D15): o gateway não renova sozinho. O prestador é avisado quando o push é enviado (evento de `billing` consumido por `notifications`). A falha da **primeira** cobrança não gera dívida: a subscrição fica `PENDING`. A não-renovação é declarada e retirada por *endpoint* próprio, não por página do gateway (ADR-0018; ADR-0015 D4 mantém-se).
+
+**Fronteiras temporais da graça** (adenda do ADR-0018, D27–D30): a **visibilidade**
+termina em `grace_ends_at`; o **pagamento** é aceite se `paidAt < grace_ends_at +
+LATE_PAYMENT_TOLERANCE` (= TTL do push, 15 min), com `paidAt = min(instante
+observado, expiração do push)`; o **cancelamento** só é consolidado pelo
+`GraceExpiryJob` depois de `grace_ends_at + tolerância + CANCEL_MARGIN` (30 min),
+para a reconciliação recuperar webhooks perdidos antes do estado terminal — o
+arranque falha se a cadência da reconciliação não couber na margem. Até lá a API
+pode devolver `PAST_DUE` com `graceEndsAt` já passado: **os clientes tratam
+`graceEndsAt` no passado como graça terminada**. As constantes vivem só em
+`BillingCalendar`. Não-renovação declarada durante a graça cancela no próximo ciclo
+do `NonRenewalPeriodEndJob`; um push ainda vivo aprovado depois disso cai em D16.
+Dois pagamentos `SUCCEEDED` do mesmo ciclo são ambos marcados para operações.
 
 **Visibilidade do prestador (revisto pelo ADR-0011).** Não existe campo
 `visibility_state`: a visibilidade **não é projetada** para `provider_profile`, é
@@ -715,7 +729,7 @@ ver ADR-0011 para o diagnóstico e a decisão.
 
 ### 12.2 Gateway e métodos de pagamento (ADR-0018)
 
-**iMaliWay** (Paytek) é o gateway único, atrás da *port* `PaymentGateway`. Métodos: `mpesa`, `emola`, `mkesh`, `imali` — todos por **push USSD** ao número pagador, que o prestador aprova no telemóvel.
+**iMaliWay** (Paytek) é o gateway único, atrás da *port* `PaymentGateway`. Métodos: `mpesa`, `emola`, `mkesh` — todos por **push USSD** ao número pagador, que o prestador aprova no telemóvel.
 
 | Aspeto | Decisão |
 |---|---|
@@ -727,7 +741,7 @@ ver ADR-0011 para o diagnóstico e a decisão.
 | TTL do push | Configurável, omissão 15 min, provisório até medição no sandbox (a omissão do gateway é 2 min) |
 | Testes | ADR-0016 mantém-se; *fixtures* documentadas até haver capturas do sandbox, e **sem ativação em produção** antes disso |
 
-Os gateways do mercado anterior (cartão via Stripe e os métodos locais portugueses via Eupago/IfthenPay, ADR-0007) foram **substituídos** e saem do código no run de pagamentos.
+Os gateways do mercado anterior (cartão via Stripe e os métodos locais portugueses via Eupago/IfthenPay, ADR-0007) foram **substituídos** e removidos do código e do schema (ADR-0018 D3). A carteira `imali` fica de fora até a Paytek esclarecer o endereçamento (ledger D22).
 
 ### 12.3 Webhooks — requisitos
 
@@ -796,7 +810,7 @@ FTS PostgreSQL → OpenSearch/Elasticsearch (futuro). OpenStreetMap + **Nominati
 
 ### 14.7 Pagamentos
 
-*Port* `PaymentGateway` com um adaptador: **iMaliWay** (M-Pesa, e-Mola, mKesh, iMali por push USSD). Ver §12.2 e ADR-0018.
+*Port* `PaymentGateway` com um adaptador: **iMaliWay** (M-Pesa, e-Mola, mKesh por push USSD). Ver §12.2 e ADR-0018.
 
 ### 14.8 Deploy e infraestrutura
 

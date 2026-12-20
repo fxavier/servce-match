@@ -5,7 +5,8 @@
 - **Decisores:** humano (dono do produto), `arquiteto`
 - **Relacionado:** ADR-0011 (D7, superfície `/v1/admin/**`), ADR-0013 (V15),
   ADR-0017, ADR-0018 (D8)
-- **Decisões do ledger registadas:** D7, D8, D9, D26 (run `mozambique-market`)
+- **Decisões do ledger registadas:** D7, D8, D9, D26 (run `mozambique-market`);
+  D20, D32 e D33 (provisória) na [adenda de 2026-12-20](#adenda--2026-12-20-d20-d32-d33)
 
 ## Contexto e Problema
 
@@ -135,6 +136,68 @@ subscritor criaria planos fantasma impossíveis de explicar.
   aceite (ADR-0018 D8).
 - **Limites congelados por subscritor:** planos fantasma.
 - **Moeda editável:** o mercado é monomoeda (ADR-0017).
+
+## Adenda — 2026-12-20 (D20, D32, D33)
+
+Decisões tomadas durante a implementação e a revisão do run `mozambique-market`
+(plano 005b). **Refinam** este ADR sem o contradizer, pelo que se registam como
+adenda; o texto acima fica como estava. A primeira fecha o ponto que as
+Consequências deixavam "por decidir no plano de implementação".
+
+### D20 — Limite só em adições
+
+Os limites `max_categories` e `max_areas` passam a ter leitor em produção
+(`providers`, ao gravar categorias e zonas `ADMIN_REGION` do prestador). Quando o
+conjunto pedido excede o limite:
+
+- o pedido é **aceite** se não acrescentar nenhum elemento novo (o prestador pode
+  manter ou reduzir o excedente);
+- é **rejeitado** (`422` Problem Details) se acrescentar algum — incluindo uma
+  **troca** (tirar um e pôr outro) enquanto estiver acima do limite.
+
+O excedente existente **nunca é apagado** por o administrador baixar um limite. É a
+recomendação das Consequências, agora decisão. `null` no plano = ilimitado.
+
+### D32 (emendada) — Que plano define os limites
+
+- **Só uma subscrição `ACTIVE` ou `PAST_DUE`** define os limites, com o seu plano
+  (mesmo que o plano tenha sido desativado — D9: desativar não termina subscrições).
+- **Subscrição `PENDING` (ainda não paga) ou nenhuma** → aplicam-se os limites
+  **mais restritivos entre os planos ativos**, por dimensão (o menor valor não nulo;
+  ilimitado só se todos os planos ativos forem ilimitados).
+- **Nenhum plano ativo** → nenhuma adição é permitida (falha fechada), com mensagem
+  própria que distingue este caso do limite de plano.
+
+**Porquê a emenda.** A primeira versão de D32 aceitava qualquer subscrição não
+terminal. Uma `PENDING` num plano ilimitado desbloqueava adições; o prestador
+apontava-a depois para o plano mais barato, pagava, e por D20 conservava o
+excedente. O limite tem de vir de um plano **pago**, não de um plano **pedido**.
+
+### D33 (PROVISÓRIA) — Mudança para um plano inferior mantém o excedente
+
+Um prestador que passa de Premium para Starter **mantém** as categorias e zonas que
+excedem o novo limite, com a mesma regra de D20 (pode manter ou reduzir, não
+acrescentar). É a mesma consequência de o administrador baixar um limite, e o
+código não distingue os dois casos.
+
+**Estado: aceite provisoriamente; questão de produto em aberto para o dono do
+produto.** O efeito prático é que um prestador pode subscrever Premium um mês,
+configurar o máximo de categorias e zonas, e descer para Starter conservando-as ao
+preço do plano inferior. Se o dono do produto decidir que a descida deve forçar a
+redução (ou bloquear a descida enquanto houver excedente), a decisão entra num
+**ADR novo** que substitui esta parte, com a regra de transição para quem já desceu.
+
+### Consequências negativas desta adenda
+
+- **D20 + D33 deixam um caminho de arbitragem**: subscrever o plano superior,
+  configurar tudo, descer. Fechado para `PENDING` (D32), aberto para quem paga pelo
+  menos um ciclo do plano superior — custo aceite até decisão de produto.
+- **Um prestador novo sem subscrição só pode configurar o mínimo** do plano mais
+  restritivo, o que pode fazer o *onboarding* parecer limitado antes do pagamento.
+- **Desativar todos os planos bloqueia adições a todos os prestadores sem
+  subscrição paga** — correto em falha fechada, mas operacionalmente surpreendente.
+- **A regra lê o plano em `billing` a cada escrita** (`SubscriptionLifecycle`), sem
+  cópia local (ADR-0011): mais uma leitura por gravação de perfil.
 
 ## Ligações
 

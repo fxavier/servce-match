@@ -20,9 +20,9 @@ Registo de decisões arquiteturais no formato [MADR](https://adr.github.io/madr/
 | [ADR-0014](0014-versao-da-api-stripe-fixada-no-codigo.md) | Versão da API Stripe fixada no código, com leitura tolerante à forma do payload | Substituído por [ADR-0018](0018-pagamentos-imaliway-e-renovacao-por-push.md) |
 | [ADR-0015](0015-autosservico-de-subscricao-e-nao-renovacao.md) | Autosserviço de subscrição delegado ao gateway, e não-renovação como facto, não como estado | Parcialmente substituído por [ADR-0018](0018-pagamentos-imaliway-e-renovacao-por-push.md) (D1–D3, D5; D4 mantém-se) |
 | [ADR-0016](0016-testes-de-integracao-de-gateway-com-payloads-capturados.md) | Testes de gateway com payloads capturados, e verificação periódica contra o fornecedor real | Aceite (exceção temporária para o iMaliWay até haver capturas do sandbox — ADR-0018) |
-| [ADR-0017](0017-mercado-mocambique.md) | Mercado Moçambique — moradas por distrito, MZN e `pt-MZ`, com uma quebra de contrato única | Aceite |
-| [ADR-0018](0018-pagamentos-imaliway-e-renovacao-por-push.md) | Pagamentos iMaliWay e renovação por push | Aceite |
-| [ADR-0019](0019-gestao-de-planos-pelo-administrador.md) | Gestão de planos de subscrição pelo administrador | Aceite |
+| [ADR-0017](0017-mercado-mocambique.md) | Mercado Moçambique — moradas por distrito, MZN e `pt-MZ`, com uma quebra de contrato única | Aceite (adenda 2026-12-20: fonte dos distritos confirmada) |
+| [ADR-0018](0018-pagamentos-imaliway-e-renovacao-por-push.md) | Pagamentos iMaliWay e renovação por push | Aceite (adenda 2026-12-20: D27–D31) |
+| [ADR-0019](0019-gestao-de-planos-pelo-administrador.md) | Gestão de planos de subscrição pelo administrador | Aceite (adenda 2026-12-20: D20, D32; D33 provisória) |
 
 ## Estados possíveis
 
@@ -44,7 +44,11 @@ que as substitua** (nunca a uma edição do original):
   publicado.
 - **ADR-0018** — TTL do push (D17) e formato dos eventos são provisórios até haver
   capturas do sandbox iMaliWay; a ativação em produção exige substituir as
-  *fixtures* documentadas por capturas (ADR-0016).
+  *fixtures* documentadas por capturas (ADR-0016). A regra de `paidAt` da adenda
+  (D28) assume que o gateway impõe `expiration_datetime`; se o sandbox o desmentir,
+  ADR novo.
+- **ADR-0019 D33** — descida de plano mantém o excedente, **provisória**: questão
+  de produto em aberto. Se o dono do produto decidir outra regra, ADR novo.
 - **ADR-0012** — o *grant* usado não é especificado pelo OAuth 2.1 e é proibido
   pela RFC 9700 §2.4. Substituição obrigatória assim que houver MFA, verificação
   de email como *required action* do IdP, login social/federação, termos com

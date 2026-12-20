@@ -7,7 +7,8 @@
   (substituído), ADR-0015 (D1, D2, D3 e D5 substituídos; D4 mantém-se), ADR-0016
   (mantém-se, com exceção temporária), ADR-0017, ADR-0019
 - **Decisões do ledger registadas:** D3, D4 (corrigido por D14), D5, D8, D12, D13,
-  D14, D15, D16, D17, D22 (run `mozambique-market`)
+  D14, D15, D16, D17, D22 (run `mozambique-market`); D27–D31 na
+  [adenda de 2026-12-20](#adenda--2026-12-20-d27d31)
 
 ## Contexto e Problema
 
@@ -321,12 +322,133 @@ comparados na leitura, dão a tolerância sem abrir uma falha aberta.
   de ser terminal.
 - **Design 2 (*capabilities*):** superfície morta em produção.
 
+## Adenda — 2026-12-20 (D27–D31)
+
+Decisões tomadas durante a implementação e a revisão do run `mozambique-market`
+(planos 004b, 009 e 010). **Refinam** este ADR sem o contradizer: nenhuma decisão
+acima é revogada, pelo que se registam aqui como adenda e não num ADR novo. O texto
+original fica como estava; onde esta adenda o precisa, di-lo explicitamente.
+
+### D27 — Não-renovação declarada durante a graça
+
+Se o prestador declara a não-renovação (`cancelAtPeriodEnd`) **com a subscrição já
+em `PAST_DUE`**, o `NonRenewalPeriodEndJob` passa-a a `CANCELLED` na sua próxima
+execução: o período já terminou, e quem declarou não renovar não fica em graça. O
+*job* trata `ACTIVE` e `PAST_DUE` com `cancel_at_period_end` e período terminado
+da mesma forma.
+
+**Caso aceite:** o push de renovação já tinha sido enviado quando a não-renovação foi
+declarada e ainda pode estar **vivo** (até ao TTL). Se o prestador o aprovar depois
+do cancelamento, o pagamento chega a uma subscrição terminal e aplica-se D16:
+registado, marcado para operações (`PAID_AFTER_TERMINAL` no log, com
+`requires_manual_review`), sem reativação, reembolso manual. Não se tenta anular o
+push no gateway: a anulação não está documentada no iMaliWay.
+
+### D28 — Tolerância de pagamento tardio
+
+- Um pagamento de renovação é **aceite** se `paidAt < grace_ends_at +
+  LATE_PAYMENT_TOLERANCE`. A tolerância é igual ao TTL do push (D17, 15 min) e é
+  **uma constante única** em `billing` (`BillingCalendar.LATE_PAYMENT_TOLERANCE`);
+  `payments` deriva dela a omissão **e o teto** do TTL configurado (um TTL acima da
+  tolerância é limitado a ela e registado). Assim, um push enviado ainda dentro da
+  graça pode sempre concluir.
+- **`paidAt = min(instante observado, expires_at do push)`**. Parte-se do princípio
+  de que o gateway impõe o `expiration_datetime` que enviámos (não documentado;
+  marcado `TODO_PAYTEK` no código): um pagamento observado tarde (webhook atrasado,
+  reconciliação) não pode ter ocorrido depois da expiração do push. Sem isto, o
+  desfecho dependeria do atraso de entrega do webhook.
+- Pagamento com `paidAt` fora da janela → tratado como pós-terminal (D16).
+- **A visibilidade não muda**: continua a terminar em `grace_ends_at` (D13). A
+  tolerância alarga a janela em que o dinheiro é **aceite**, não a janela em que o
+  prestador é **visível**.
+
+### D29 — `EXPIRED` passa a ser só legado
+
+- `SubscriptionStatus.EXPIRED` **mantém-se** no enum e no contrato (regra aditiva,
+  ADR-0008: um valor publicado não se remove), mas **nenhum caminho de produção o
+  escreve**. Lê-se como terminal e nunca concede visibilidade. O fim de período sem
+  pagamento é `CANCELLED` (D14), com ou sem não-renovação.
+- Isto **corrige** a frase de D4 + D14 "`EXPIRED` mantém o significado de fim de
+  período **sem tentativa** de renovação": na renovação por push não há fim sem
+  tentativa (sem número pagador não há subscrição paga), pelo que o estado deixou de
+  ter escritor.
+- O evento `SubscriptionExpired` e o seu *listener* foram **removidos**: um evento
+  sem publicador é estado morto que um consumidor podia ler como facto.
+- Os testes chegam a estados terminais pelo caminho de produção
+  (`NonRenewalPeriodEndJob`, `GraceExpiryJob`), não por `INSERT` de `EXPIRED`
+  (ADR-0011 D9).
+
+### D30 — Margem de cancelamento
+
+- O `GraceExpiryJob` só passa `PAST_DUE → CANCELLED` depois de
+  `grace_ends_at + LATE_PAYMENT_TOLERANCE + CANCEL_MARGIN`, com
+  `CANCEL_MARGIN = 30 min` (constante única em `BillingCalendar`).
+- **Motivo:** o *job* de reconciliação corre no mesmo ciclo (10 min, ordem
+  indefinida). Sem margem, um webhook perdido de um push aceite dentro da janela
+  podia ser recuperado pela reconciliação **depois** do cancelamento — pagador
+  cobrado e subscrição cancelada.
+- Uma **verificação de arranque** em `payments` (`ReconciliationCadenceCheck`) falha
+  o arranque se `período do cron de reconciliação + EXPIRY_SLACK ≥ CANCEL_MARGIN`.
+  O cron é sobreponível por ambiente
+  (`SERVIMATCH_PAYMENTS_RECONCILIATION_CRON`); a margem não pode deixar de cobrir a
+  cadência por descuido de configuração.
+- A janela de aceitação (D28) e a visibilidade (D13) **não mudam**: a margem só
+  atrasa a consolidação do estado terminal.
+- **Consequência para clientes:** entre `grace_ends_at` e o cancelamento, a
+  subscrição continua a ser devolvida como `PAST_DUE` com um `graceEndsAt` já
+  passado. Web e mobile têm de tratar **`graceEndsAt` no passado como graça
+  terminada** (não mostrar "em graça", não oferecer o prestador como visível). O
+  contrato (`api-contract`) documenta esta leitura no campo.
+
+### Pagamento duplicado do mesmo ciclo
+
+O índice único parcial de D12 garante um push **vivo** por ciclo, mas não impede dois
+pagamentos `SUCCEEDED` para o mesmo ciclo (por exemplo, um push expirado aprovado
+tarde e um "pagar agora" posterior). Depois de gravar um sucesso, se o ciclo tiver
+mais de um `SUCCEEDED`, **todos** são marcados para operações num único `UPDATE`
+(`DUPLICATE_PAYMENT` no log), para que operações veja sempre o par e decida o
+reembolso. O domínio aplica o ciclo uma vez (compare-and-set, D12); o duplicado
+nunca estende o período.
+
+### D31 — Inteiros JSON rejeitam qualquer parte fracionária
+
+Os campos inteiros da API (`amountCents`, limites, `rankingBoost`, …) **rejeitam**
+qualquer literal numérico com parte fracionária, **incluindo `1000.0`** → `400`
+Problem Details. Falha fechada: todos os clientes publicados enviam literais
+inteiros, e aceitar `1000.0` abriria a porta a `1000.5` arredondado em silêncio.
+
+**Custo declarado:** diverge do modelo de dados do JSON Schema, que não distingue
+inteiros de outros números (2020-12 core §4.2.1) e onde `1000.0` é um `integer`
+válido. Um cliente gerado ou um validador de esquema pode considerar válido um corpo
+que o servidor recusa. O `api-contract` acrescenta a nota à descrição de
+`amountCents` (e dos restantes inteiros de escrita); alargar para aceitar `1000.0`
+mais tarde é aditivo, o inverso não seria.
+
+### Consequências negativas desta adenda
+
+- **Até 45 min de `PAST_DUE` "fantasma"** por ciclo não pago (`grace_ends_at` +
+  tolerância + margem) em que a API devolve um estado não terminal; a correção
+  depende de cada cliente aplicar a regra de D30. A visibilidade não é afetada.
+- **D27 aceita cobrar quem já cancelou** quando o push vivo é aprovado — mitigado
+  só por reembolso manual (D16).
+- **D28 depende de um comportamento não documentado** (o gateway respeitar
+  `expiration_datetime`); se o sandbox o desmentir, a regra de `paidAt` tem de ser
+  revista num ADR novo.
+- **`EXPIRED` fica como valor publicado sem escritor** — ruído permanente no
+  contrato, o preço da regra aditiva.
+- **Mais duas constantes acopladas** (`CANCEL_MARGIN`, `EXPIRY_SLACK`) ao cron de
+  reconciliação; a verificação de arranque troca um defeito silencioso por uma
+  falha de arranque.
+
 ## Ligações
 
 - iMaliWay — documentação da API (push, estado, webhooks, *Pay-By-Link*), lida em
   2026-12-19: https://imaliway.co.mz/doc2/doc.html
 - RFC 2104 (HMAC): https://www.rfc-editor.org/rfc/rfc2104
 - ITU-T E.164: https://www.itu.int/rec/T-REC-E.164
+- JSON Schema 2020-12 core, §4.2.1 (o modelo de dados não distingue inteiros de
+  outros números) e §6.3 (inteiros "SHOULD NOT" ter parte fracionária), lido em
+  2026-12-20: https://json-schema.org/draft/2020-12/json-schema-core
 - Estudo A3 (design-it-twice, três desenhos comparados): artefacto de trabalho do
   run `mozambique-market`, não versionado; as conclusões vinculativas estão neste
   ADR.

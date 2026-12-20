@@ -113,7 +113,7 @@ Um caminho tem **um único agente com direito de escrita**. Os restantes podem l
 | `web/**` | `web-frontend` |
 | `mobile/**` | `mobile-flutter` |
 | `infra/**`, `.github/workflows/**` | `platform-infra` |
-| `.claude/**`, `CLAUDE.md` | `arquiteto` |
+| `.claude/**`, `CLAUDE.md`, `CONTEXT.md` (glossário), `usage.md` (guia operacional) | `arquiteto` |
 
 **Ficheiros de build partilhados** (`backend/pom.xml`, `web/package.json`,
 `mobile/pubspec.yaml`) são pontos de conflito garantidos. Regra: quem precisa de

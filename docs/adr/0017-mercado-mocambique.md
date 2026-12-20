@@ -5,7 +5,8 @@
 - **Decisores:** humano (dono do produto), `arquiteto`
 - **Relacionado:** ADR-0004 (parcialmente substituído), ADR-0008 (exceção única à
   regra aditiva), ADR-0011, ADR-0013, ADR-0018, ADR-0019
-- **Decisões do ledger registadas:** D1, D2, D6, D10, D11 (run `mozambique-market`)
+- **Decisões do ledger registadas:** D1, D2, D6, D10, D11 (run `mozambique-market`);
+  D18, D19, D24 na [adenda de 2026-12-20](#adenda--2026-12-20-d18-d19-d24-fonte-dos-distritos-confirmada)
 
 ## Contexto e Problema
 
@@ -215,6 +216,41 @@ residual em ecrãs esquecidos. Guardar em UTC evita que o fuso entre no schema.
 - **Lista de distritos escrita à mão:** sem versão nem origem verificável; a chave
   do matching não pode depender de memória.
 - **Validar NUIT já:** regra sobre uma coluna sem leitor.
+
+## Adenda — 2026-12-20 (D18, D19, D24): fonte dos distritos confirmada
+
+A confirmação que D2 deixava pendente foi feita no run `mozambique-market`. Não muda
+nenhuma decisão deste ADR; fecha a condição "enquanto a fonte não estiver
+confirmada, a tabela é provisória".
+
+- **D18 — Fonte e formato.** OCHA HDX COD-AB `cod-ab-moz`, ficheiro
+  `moz_admin_boundaries.xlsx` (folhas `moz_admin1` e `moz_admin2`), versão 1,
+  atualizado em 2026-12-18, válido desde 2025-01-01, SHA-256
+  `c569eae38a291036add8250bec7c85bf461ad12c0e3df960c1675ea1a7db9d5a`, descarregado em
+  2026-12-19. **161 distritos, 11 províncias.** `regionCode` = `adm2_pcode` atual,
+  copiado sem alteração (formato `MOZ.NNN.NNN`); a província guarda o ISO 3166-2:MZ
+  (chave do contrato) e o `adm1_pcode` (`MOZ.NNN`) como atributo. Os códigos antigos
+  (`MZ0101`) **não entram no schema**. A tabela vive na migração
+  `V23__mozambique_admin_divisions.sql`, cujo cabeçalho repete esta proveniência.
+- **Onde fica a proveniência.** O ficheiro de trabalho `data/SOURCE.md` referido em D2
+  ficou no diretório de trabalho do run, que não é versionado. **O registo
+  vinculativo da proveniência é esta adenda e o cabeçalho da V23**; não há
+  `data/SOURCE.md` no repositório.
+- **Grafia.** Os nomes vêm de `adm2_name` tal como publicados — por exemplo
+  **KaMaxaqueni** (a fonte escreve com "qu"; a grafia "KaMaxakeni" de D11 fica
+  corrigida por esta).
+- **D19 — Coordenadas do *seed*.** A folha não traz centroides. As coordenadas dos
+  distritos usados no *seed* foram calculadas a partir do GeoJSON oficial do mesmo
+  conjunto (camada admin2, centroides ponderados por área); a tabela de referência
+  **não** guarda centroides. Nenhuma coordenada inventada.
+- **D24 — *Seed* reescrito no lugar.** O *seed* dev-only (ADR-0013) foi reescrito
+  sobre as mesmas versões `V900`–`V905`. Uma base de desenvolvimento criada antes
+  deste run tem *checksums* divergentes e exige `docker compose … down -v`.
+
+**Custo declarado:** a proveniência completa (folha de trabalho com a tabela por
+província) não fica no repositório, só o essencial para reproduzir o ficheiro
+(URL, versão, SHA-256). Uma auditoria futura que queira repetir a contagem tem de
+voltar a descarregar e verificar o *hash*.
 
 ## Ligações
 

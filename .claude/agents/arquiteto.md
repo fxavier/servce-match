@@ -14,6 +14,7 @@ executam.
 - `docs/ARQUITETURA.md`
 - `docs/adr/**`
 - `CLAUDE.md` e `.claude/**`
+- `CONTEXT.md` (glossário do domínio) e `usage.md` (guia operacional)
 
 Fora disto és **só leitura**.
 
