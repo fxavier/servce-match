@@ -299,4 +299,21 @@ public class DefaultSubscriptionLifecycle implements SubscriptionLifecycle {
         return subscriptionRepository.isVisibilityEligible(
                 providerId, SubscriptionVisibilitySql.DEFAULT_PERIOD_END_TOLERANCE_SECONDS);
     }
+
+    @Override
+    public Optional<SubscriptionPlan> planInForce(UUID providerId) {
+        Instant now = clock.instant();
+        return subscriptionRepository.findNonTerminalByProvider(providerId)
+                .filter(subscription -> setsPlan(subscription, now))
+                .flatMap(subscription -> planRepository.findById(subscription.planId()));
+    }
+
+    /** D32: só ACTIVE ou PAST_DUE (este, enquanto a graça não esgotou; sem graça, falha fechada). */
+    private static boolean setsPlan(Subscription subscription, Instant now) {
+        return switch (subscription.status()) {
+            case ACTIVE -> true;
+            case PAST_DUE -> subscription.graceEndsAt() != null && subscription.graceEndsAt().isAfter(now);
+            case PENDING, CANCELLED -> false;
+        };
+    }
 }
