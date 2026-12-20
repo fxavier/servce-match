@@ -129,9 +129,9 @@ class ProvidersControllerIntegrationTest {
                         .with(providerJwt(providerSub))
                         .contentType("application/json")
                         .content("""
-                                {"headline":"H","bio":"","categoryIds":[],"regionCodes":["PT-NOT-A-REGION"],"portfolioImageIds":[]}
+                                {"headline":"H","bio":"","categoryIds":[],"regionCodes":["MOZ.999.999"],"portfolioImageIds":[]}
                                 """))
-                .andExpect(status().isUnprocessableEntity());
+                .andExpect(status().isBadRequest());
     }
 
     @Test
@@ -143,12 +143,12 @@ class ProvidersControllerIntegrationTest {
                         .with(providerJwt(providerSub))
                         .contentType("application/json")
                         .content("""
-                                {"headline":"Eletricista certificado","bio":"20 anos de experiência","categoryIds":[],"regionCodes":["PT-LIS","PT-PRT"],"portfolioImageIds":[]}
+                                {"headline":"Eletricista certificado","bio":"20 anos de experiência","categoryIds":[],"regionCodes":["MOZ.011.001","MOZ.003.001"],"portfolioImageIds":[]}
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.headline").value("Eletricista certificado"))
-                .andExpect(jsonPath("$.zones[?(@.regionCode=='PT-LIS' && @.label=='Lisboa')]").exists())
-                .andExpect(jsonPath("$.zones[?(@.regionCode=='PT-PRT' && @.label=='Porto')]").exists());
+                .andExpect(jsonPath("$.zones[?(@.regionCode=='MOZ.011.001' && @.label=='KaMpfumo')]").exists())
+                .andExpect(jsonPath("$.zones[?(@.regionCode=='MOZ.003.001' && @.label=='Cidade de Nampula')]").exists());
 
         mockMvc.perform(get("/v1/providers/me").with(providerJwt(providerSub)))
                 .andExpect(status().isOk())
@@ -217,8 +217,8 @@ class ProvidersControllerIntegrationTest {
         if (withActiveSubscription) {
             UUID planId = TestDatabase.createPlan(jdbcClient, 0);
             jdbcClient.sql("""
-                            INSERT INTO subscription (provider_id, plan_id, status, gateway, current_period_start, current_period_end)
-                            VALUES (:p, :plan, 'ACTIVE', 'stripe', now(), now() + interval '30 days')
+                            INSERT INTO subscription (provider_id, plan_id, status, agreed_amount_cents, agreed_currency, current_period_start, current_period_end)
+                            VALUES (:p, :plan, 'ACTIVE', 0, 'MZN', now(), now() + interval '30 days')
                             """)
                     .param("p", providerId)
                     .param("plan", planId)

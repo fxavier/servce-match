@@ -1,0 +1,124 @@
+package pt.servimatch.modules.providers;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import pt.servimatch.testsupport.SharedPostgis;
+import pt.servimatch.testsupport.TestDatabase;
+
+import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * AC6 / ADR-0019 D9 / ledger D20: {@code max_areas} e {@code max_categories}
+ * aplicam-se a todos os subscritores, de imediato, mas só a novas adições —
+ * baixar o limite nunca corta o que o prestador já tem.
+ *
+ * <p>A subscrição {@code ACTIVE} é inserida por SQL como atalho de setup; a
+ * transição que a produz está coberta em
+ * {@code pt.servimatch.modules.payments.PaymentsApiIntegrationTest} e
+ * {@code SubscriptionRenewalCycleTest}. O limite baixado por
+ * {@code UPDATE subscription_plan} reproduz o efeito do endpoint admin de
+ * edição de planos (testado em billing/payments).
+ */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
+@AutoConfigureMockMvc
+@ActiveProfiles("requests-it")
+class PlanLimitsOnAdditionsIntegrationTest {
+
+    private static final String D1 = "MOZ.011.001";
+    private static final String D2 = "MOZ.011.002";
+    private static final String D3 = "MOZ.011.003";
+    private static final String D4 = "MOZ.011.004";
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private JdbcClient jdbcClient;
+
+    @DynamicPropertySource
+    static void properties(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", SharedPostgis::jdbcUrl);
+        registry.add("spring.datasource.username", SharedPostgis::username);
+        registry.add("spring.datasource.password", SharedPostgis::password);
+    }
+
+    @Test
+    void loweringTheLimitKeepsExistingZonesAndOnlyBlocksNewOnes() throws Exception {
+        String sub = "kc-limits-" + UUID.randomUUID();
+        insertUser(sub);
+        // Sem subscrição não há plano, logo não há limite: o prestador chega a 3 zonas.
+        putZones(sub, D1, D2, D3).andExpect(status().isOk());
+
+        UUID planId = TestDatabase.createPlan(jdbcClient, 0);
+        UUID providerId = jdbcClient.sql("SELECT pp.id FROM provider_profile pp JOIN users u ON u.id = pp.user_id WHERE u.keycloak_sub = :s")
+                .param("s", sub).query(UUID.class).single();
+        jdbcClient.sql("""
+                        INSERT INTO subscription (provider_id, plan_id, status, agreed_amount_cents, agreed_currency, current_period_start, current_period_end)
+                        VALUES (:p, :plan, 'ACTIVE', 0, 'MZN', now(), now() + interval '30 days')
+                        """)
+                .param("p", providerId).param("plan", planId).update();
+
+        // Plano ilimitado (max_areas NULL): adicionar a 4.ª zona é permitido.
+        putZones(sub, D1, D2, D3, D4).andExpect(status().isOk());
+
+        // O admin baixa o limite para 2: efeito imediato, nada é cortado.
+        setMaxAreas(planId, 2);
+        putZones(sub, D1, D2, D3, D4).andExpect(status().isOk())
+                .andExpect(jsonPath("$.zones.length()").value(4));
+
+        // Mas nenhuma adição nova; uma troca (remover uma, juntar outra) também é adição.
+        putZones(sub, D1, D2, D3, D4, "MOZ.011.005").andExpect(status().isUnprocessableEntity());
+        putZones(sub, D1, D2, D3, "MOZ.011.005").andExpect(status().isUnprocessableEntity());
+
+        // Reduzir é sempre possível.
+        putZones(sub, D1, D2).andExpect(status().isOk())
+                .andExpect(jsonPath("$.zones.length()").value(2));
+
+        // Já no limite: voltar a juntar uma zona nova é recusado com 422 (e não persiste nada).
+        putZones(sub, D1, D2, D3).andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.detail").value("O plano permite no máximo 2 zonas."));
+        putZones(sub, D1, D2).andExpect(status().isOk());
+    }
+
+    private void setMaxAreas(UUID planId, int max) {
+        jdbcClient.sql("UPDATE subscription_plan SET max_areas = :m WHERE id = :id")
+                .param("m", max).param("id", planId).update();
+    }
+
+    private ResultActions putZones(String sub, String... codes) throws Exception {
+        String regions = Stream.of(codes).map(c -> "\"" + c + "\"").collect(Collectors.joining(","));
+        return mockMvc.perform(put("/v1/providers/me")
+                .with(providerJwt(sub))
+                .contentType("application/json")
+                .content("{\"headline\":\"H\",\"bio\":\"\",\"categoryIds\":[],\"regionCodes\":[" + regions + "],\"portfolioImageIds\":[]}"));
+    }
+
+    private void insertUser(String sub) {
+        jdbcClient.sql("""
+                        INSERT INTO users (id, keycloak_sub, email, display_name)
+                        VALUES (:id, :sub, :email, 'Utilizador de teste')
+                        """)
+                .param("id", UUID.randomUUID()).param("sub", sub).param("email", sub + "@example.test").update();
+    }
+
+    private static RequestPostProcessor providerJwt(String subject) {
+        return jwt().jwt(b -> b.subject(subject)).authorities(new SimpleGrantedAuthority("ROLE_PROVIDER"));
+    }
+}
