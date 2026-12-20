@@ -4,7 +4,8 @@
 o realm `servimatch` já importado no Keycloak. Este README cobre só o
 essencial: arrancar, parar, resetar, e obter um token de teste. A decisão
 arquitetural por trás de cada peça está em `docs/adr/` (0002 Keycloak, 0004
-PostGIS, 0006 Redis condicional, 0007 pagamentos).
+PostGIS, 0006 Redis condicional, 0018 pagamentos via iMaliWay — o 0007 foi
+substituído quanto à escolha do gateway).
 
 ## Serviços e portas
 
@@ -327,7 +328,10 @@ verifica byte-a-byte que não diverge). Não é âmbito de escrita deste agente
   Keycloak rejeita campos desconhecidos — nada de comentários dentro do
   JSON) ou um valor de `description` de client acima de 255 caracteres.
 - **Porta já em uso**: ajusta `POSTGRES_PORT`/`KEYCLOAK_PORT`/`REDIS_PORT`/
-  `MINIO_PORT`/`MINIO_CONSOLE_PORT` no `.env`.
+  `MINIO_PORT`/`MINIO_CONSOLE_PORT` no `.env`. Se outro projeto local já
+  ocupa 5432/8081, define `POSTGRES_PORT` no `.env`; o Keycloak (8081) consta
+  dos *issuer URIs*, por isso prefere parar a outra stack em vez de mudar
+  `KEYCLOAK_PORT`.
 - **`minio-init` falha**: corre
   `docker compose -f infra/docker-compose.yml --env-file .env logs minio-init`;
   o job é idempotente (`mc mb --ignore-existing`), por isso um `up -d` a
