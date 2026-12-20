@@ -63,19 +63,20 @@ class PlanLimitsOnAdditionsIntegrationTest {
     void loweringTheLimitKeepsExistingZonesAndOnlyBlocksNewOnes() throws Exception {
         String sub = "kc-limits-" + UUID.randomUUID();
         insertUser(sub);
-        // Sem subscrição não há plano, logo não há limite: o prestador chega a 3 zonas.
-        putZones(sub, D1, D2, D3).andExpect(status().isOk());
+        // Provisiona o perfil sem adições (não excede nenhum limite).
+        putZones(sub).andExpect(status().isOk());
 
-        UUID planId = TestDatabase.createPlan(jdbcClient, 0);
+        UUID planId = TestDatabase.createPlan(jdbcClient, 1000);
         UUID providerId = jdbcClient.sql("SELECT pp.id FROM provider_profile pp JOIN users u ON u.id = pp.user_id WHERE u.keycloak_sub = :s")
                 .param("s", sub).query(UUID.class).single();
         jdbcClient.sql("""
                         INSERT INTO subscription (provider_id, plan_id, status, agreed_amount_cents, agreed_currency, current_period_start, current_period_end)
-                        VALUES (:p, :plan, 'ACTIVE', 0, 'MZN', now(), now() + interval '30 days')
+                        VALUES (:p, :plan, 'ACTIVE', 1000, 'MZN', now(), now() + interval '30 days')
                         """)
                 .param("p", providerId).param("plan", planId).update();
 
-        // Plano ilimitado (max_areas NULL): adicionar a 4.ª zona é permitido.
+        // Plano ilimitado (max_areas NULL): juntar zonas é permitido.
+        putZones(sub, D1, D2, D3).andExpect(status().isOk());
         putZones(sub, D1, D2, D3, D4).andExpect(status().isOk());
 
         // O admin baixa o limite para 2: efeito imediato, nada é cortado.
@@ -95,6 +96,21 @@ class PlanLimitsOnAdditionsIntegrationTest {
         putZones(sub, D1, D2, D3).andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.detail").value("O plano permite no máximo 2 zonas."));
         putZones(sub, D1, D2).andExpect(status().isOk());
+    }
+
+    /** D32: sem subscrição aplica-se o limite mais restritivo dos planos ativos; não dá para acumular e depois subscrever o mais barato. */
+    @Test
+    void withoutASubscriptionTheMostRestrictiveActivePlanLimitBlocksAdditions() throws Exception {
+        Integer min = jdbcClient.sql("SELECT min(max_areas) FROM subscription_plan WHERE active")
+                .query(Integer.class).optional().orElse(null);
+        org.junit.jupiter.api.Assumptions.assumeTrue(min != null, "nenhum plano ativo limita zonas");
+        String[] codes = jdbcClient.sql("SELECT code FROM district ORDER BY code LIMIT :n")
+                .param("n", min + 1).query(String.class).list().toArray(new String[0]);
+        String sub = "kc-limits-unsub-" + UUID.randomUUID();
+        insertUser(sub);
+
+        putZones(sub, codes).andExpect(status().isUnprocessableEntity());
+        putZones(sub, java.util.Arrays.copyOf(codes, min)).andExpect(status().isOk());
     }
 
     private void setMaxAreas(UUID planId, int max) {

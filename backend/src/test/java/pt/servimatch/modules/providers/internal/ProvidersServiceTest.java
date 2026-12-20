@@ -246,6 +246,7 @@ class ProvidersServiceTest {
         when(repository.ratingDistribution(userId)).thenReturn(new RatingDistributionRow(0, 0, 0, 0, 0));
         when(repository.findPortfolio(providerId)).thenReturn(List.of());
         when(subscriptionLifecycle.findByProvider(providerId)).thenReturn(Optional.empty());
+        when(subscriptionLifecycle.listActivePlans()).thenReturn(List.of(plan(null, null)));
 
         UpdateProviderProfileRequest request = new UpdateProviderProfileRequest(
                 "Nova headline", "Nova bio", List.of(categoryId), List.of("MOZ.011.001"), List.of(imageId));
@@ -330,6 +331,89 @@ class ProvidersServiceTest {
     }
 
     @Test
+    void reachingExactlyTheAreasLimitIsAllowed() {
+        when(repository.findById(providerId)).thenReturn(Optional.of(approvedRow())).thenReturn(Optional.of(approvedRow()));
+        stubProfileRendering();
+        when(repository.findAdminRegionCodes(providerId)).thenReturn(List.of("MOZ.011.001"));
+        subscribedWithLimits(null, 2);
+
+        service.updateMyProfile(providerId, zones("MOZ.011.001", "MOZ.011.002"));
+
+        verify(repository).replaceAdminRegionZones(providerId, Set.of("MOZ.011.001", "MOZ.011.002"));
+    }
+
+    @Test
+    void reachingExactlyTheCategoriesLimitIsAllowed() {
+        when(repository.findById(providerId)).thenReturn(Optional.of(approvedRow())).thenReturn(Optional.of(approvedRow()));
+        UUID existing = UUID.randomUUID();
+        UUID added = UUID.randomUUID();
+        when(categoriesApi.findById(any())).thenAnswer(inv -> Optional.of(
+                new CategoriesApi.CategoryView(inv.getArgument(0), null, "s", "N", true)));
+        when(usersApi.findByIds(anySet())).thenReturn(Map.of());
+        when(repository.findWorkedCategoryIds(providerId)).thenReturn(Set.of(existing));
+        when(repository.findAdminRegionCodes(providerId)).thenReturn(List.of());
+        when(repository.ratingDistribution(userId)).thenReturn(new RatingDistributionRow(0, 0, 0, 0, 0));
+        when(repository.findPortfolio(providerId)).thenReturn(List.of());
+        subscribedWithLimits(2, null);
+
+        service.updateMyProfile(providerId, new UpdateProviderProfileRequest("H", "B", List.of(existing, added), List.of(), List.of()));
+
+        verify(repository).replaceCategories(providerId, Set.of(existing, added));
+    }
+
+    // Sem subscrição não-terminal (D32): limites mais restritivos dos planos ativos.
+
+    private SubscriptionPlan plan(Integer maxCategories, Integer maxAreas) {
+        return new SubscriptionPlan(UUID.randomUUID(), "p", "Plano", 1000L, "MZN", "MONTHLY", maxCategories, maxAreas, 0, false, true);
+    }
+
+    @Test
+    void withoutSubscriptionTheMostRestrictiveActivePlanLimitApplies() {
+        when(repository.findById(providerId)).thenReturn(Optional.of(approvedRow()));
+        when(repository.findAdminRegionCodes(providerId)).thenReturn(List.of());
+        when(subscriptionLifecycle.findByProvider(providerId)).thenReturn(Optional.empty());
+        when(subscriptionLifecycle.listActivePlans()).thenReturn(List.of(plan(null, null), plan(3, 2), plan(null, 5)));
+
+        assertUnprocessableWithoutWrite(zones("MOZ.011.001", "MOZ.011.002", "MOZ.011.003"));
+    }
+
+    @Test
+    void withoutSubscriptionUpToTheMostRestrictiveLimitIsAllowed() {
+        when(repository.findById(providerId)).thenReturn(Optional.of(approvedRow())).thenReturn(Optional.of(approvedRow()));
+        stubProfileRendering();
+        when(repository.findAdminRegionCodes(providerId)).thenReturn(List.of());
+        when(subscriptionLifecycle.findByProvider(providerId)).thenReturn(Optional.empty());
+        when(subscriptionLifecycle.listActivePlans()).thenReturn(List.of(plan(null, null), plan(3, 2)));
+
+        service.updateMyProfile(providerId, zones("MOZ.011.001", "MOZ.011.002"));
+
+        verify(repository).replaceAdminRegionZones(providerId, Set.of("MOZ.011.001", "MOZ.011.002"));
+    }
+
+    @Test
+    void withoutSubscriptionAndAllActivePlansUnlimitedThereIsNoLimit() {
+        when(repository.findById(providerId)).thenReturn(Optional.of(approvedRow())).thenReturn(Optional.of(approvedRow()));
+        stubProfileRendering();
+        when(repository.findAdminRegionCodes(providerId)).thenReturn(List.of());
+        when(subscriptionLifecycle.findByProvider(providerId)).thenReturn(Optional.empty());
+        when(subscriptionLifecycle.listActivePlans()).thenReturn(List.of(plan(null, null)));
+
+        service.updateMyProfile(providerId, zones("MOZ.011.001", "MOZ.011.002", "MOZ.011.003"));
+
+        verify(repository).replaceAdminRegionZones(eq(providerId), anySet());
+    }
+
+    @Test
+    void withoutSubscriptionAndWithoutActivePlansAdditionsAreBlocked() {
+        when(repository.findById(providerId)).thenReturn(Optional.of(approvedRow()));
+        when(repository.findAdminRegionCodes(providerId)).thenReturn(List.of());
+        when(subscriptionLifecycle.findByProvider(providerId)).thenReturn(Optional.empty());
+        when(subscriptionLifecycle.listActivePlans()).thenReturn(List.of());
+
+        assertUnprocessableWithoutWrite(zones("MOZ.011.001"));
+    }
+
+    @Test
     void swappingAZoneWhileOverTheLimitIsRejectedBecauseItAddsOne() {
         when(repository.findById(providerId)).thenReturn(Optional.of(approvedRow()));
         when(repository.findAdminRegionCodes(providerId)).thenReturn(List.of("MOZ.011.001", "MOZ.011.002", "MOZ.011.003"));
@@ -356,6 +440,7 @@ class ProvidersServiceTest {
         stubProfileRendering();
         when(repository.findAdminRegionCodes(providerId)).thenReturn(List.of("MOZ.011.001"));
         when(subscriptionLifecycle.findByProvider(providerId)).thenReturn(Optional.empty());
+        when(subscriptionLifecycle.listActivePlans()).thenReturn(List.of(plan(null, null)));
 
         ProviderProfileDto dto = service.updateMyProfile(providerId, zones("MOZ.011.001"));
 

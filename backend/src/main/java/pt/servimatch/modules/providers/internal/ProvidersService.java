@@ -238,21 +238,45 @@ class ProvidersService implements ProvidersApi {
      * {@code max_areas}) aplicam-se a todos os subscritores, de imediato, mas
      * só a <b>novas adições</b>. Um prestador acima do limite (porque o admin
      * o baixou) mantém o excedente: pode manter ou reduzir, não acrescentar.
-     * {@code null} no plano = ilimitado. Sem subscrição não-terminal não há
-     * plano e portanto não há limite (o prestador também não é visível).
+     * {@code null} no plano = ilimitado.
+     *
+     * <p>Decisão D32: sem subscrição não-terminal aplicam-se os limites mais
+     * restritivos entre os planos ativos (por dimensão; {@code null} só se
+     * todos forem {@code null}); sem planos ativos, nenhuma adição é permitida
+     * (falha fechada). Caso contrário bastaria acrescentar tudo antes de
+     * subscrever o plano mais barato e conservar o excedente.
      */
     private void enforcePlanLimitsOnAdditions(UUID providerId, Set<UUID> categoryIds, Set<String> regionCodes) {
+        Limits limits = limitsFor(providerId);
+        if (exceedsOnAddition(categoryIds, repository.findWorkedCategoryIds(providerId), limits.maxCategories())) {
+            throw Problems.unprocessable("O plano permite no máximo " + limits.maxCategories() + " categorias.");
+        }
+        if (exceedsOnAddition(regionCodes, Set.copyOf(repository.findAdminRegionCodes(providerId)), limits.maxAreas())) {
+            throw Problems.unprocessable("O plano permite no máximo " + limits.maxAreas() + " zonas.");
+        }
+    }
+
+    private record Limits(Integer maxCategories, Integer maxAreas) {
+    }
+
+    private Limits limitsFor(UUID providerId) {
         Optional<SubscriptionPlan> plan = subscriptionLifecycle.findByProvider(providerId)
                 .flatMap(subscription -> subscriptionLifecycle.findPlan(subscription.planId()));
-        if (plan.isEmpty()) {
-            return;
+        if (plan.isPresent()) {
+            return new Limits(plan.get().maxCategories(), plan.get().maxAreas());
         }
-        if (exceedsOnAddition(categoryIds, repository.findWorkedCategoryIds(providerId), plan.get().maxCategories())) {
-            throw Problems.unprocessable("O plano permite no máximo " + plan.get().maxCategories() + " categorias.");
+        List<SubscriptionPlan> active = subscriptionLifecycle.listActivePlans();
+        if (active.isEmpty()) {
+            return new Limits(0, 0);
         }
-        if (exceedsOnAddition(regionCodes, Set.copyOf(repository.findAdminRegionCodes(providerId)), plan.get().maxAreas())) {
-            throw Problems.unprocessable("O plano permite no máximo " + plan.get().maxAreas() + " zonas.");
-        }
+        return new Limits(
+                mostRestrictive(active.stream().map(SubscriptionPlan::maxCategories).toList()),
+                mostRestrictive(active.stream().map(SubscriptionPlan::maxAreas).toList()));
+    }
+
+    /** Menor limite não-nulo; {@code null} (ilimitado) só se todos forem {@code null}. */
+    private static Integer mostRestrictive(List<Integer> limits) {
+        return limits.stream().filter(Objects::nonNull).min(Integer::compare).orElse(null);
     }
 
     private static <T> boolean exceedsOnAddition(Set<T> requested, Set<T> current, Integer limit) {
