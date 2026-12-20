@@ -28,6 +28,8 @@ import java.util.UUID;
 @Repository
 public class JdbcPaymentGatewayEventRepository {
 
+    static final int PURGE_BATCH = 5000;
+
     private final JdbcClient jdbcClient;
 
     public JdbcPaymentGatewayEventRepository(JdbcClient jdbcClient) {
@@ -160,12 +162,27 @@ public class JdbcPaymentGatewayEventRepository {
      * {@code cutoff}. Nunca toca num evento verificado: o seu {@code raw_event_id} guarda a idempotência.
      */
     public int deleteQuarantinedBefore(Instant cutoff) {
-        return jdbcClient.sql("""
-                        DELETE FROM payment_gateway_event
-                        WHERE signature_verified = false AND raw_event_id LIKE 'quarantine:%' AND received_at < :cutoff
-                        """)
-                .param("cutoff", Timestamp.from(cutoff))
-                .update();
+        return deleteQuarantinedBefore(cutoff, PURGE_BATCH);
+    }
+
+    /** Em lotes de {@code batchSize} até um lote sair incompleto: uma inundação de forjados não gera um só DELETE gigante. */
+    int deleteQuarantinedBefore(Instant cutoff, int batchSize) {
+        int total = 0;
+        int deleted;
+        do {
+            deleted = jdbcClient.sql("""
+                            DELETE FROM payment_gateway_event
+                            WHERE id IN (SELECT id FROM payment_gateway_event
+                                         WHERE signature_verified = false AND raw_event_id LIKE 'quarantine:%'
+                                           AND received_at < :cutoff
+                                         LIMIT :batch)
+                            """)
+                    .param("cutoff", Timestamp.from(cutoff))
+                    .param("batch", batchSize)
+                    .update();
+            total += deleted;
+        } while (deleted >= batchSize);
+        return total;
     }
 
     public Optional<StoredEvent> findById(UUID id) {

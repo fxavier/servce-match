@@ -286,6 +286,18 @@ class ChargeOutcomeApplierIntegrationTest {
     }
 
     @Test
+    void aLateStuckFlagOnAnAlreadySettledPaymentIsANoOp() {
+        // Corrida: a reconciliação leu o push vivo (Unreachable) e, entretanto, o webhook liquidou-o.
+        Subscription subscription = h.pending(4500);
+        ChargeRef ref = pushFor(subscription);
+        h.applier.apply(ref, new ChargeStatus.Succeeded(h.clock.instant()));
+
+        assertThat(h.payments.flagForManualReview(ref)).isFalse();
+
+        assertThat(flagged(ref)).as("a settled payment never shows as stuck").isFalse();
+    }
+
+    @Test
     void aStuckFlaggedPushThatSettlesWithAWrongAmountKeepsItsFlag() {
         Subscription active = h.activeEndedAgo(Duration.ofHours(1));
         ChargeRef ref = pushFor(active);

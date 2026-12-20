@@ -154,9 +154,12 @@ public class JdbcPaymentRepository {
                 .update() > 0;
     }
 
-    /** Marca para operações (D16); {@code true} só na transição (já marcado = no-op). */
+    /** Marca um push <b>vivo</b> como preso para operações (D16); {@code true} só na transição. Sem guarda de estado, uma corrida com a liquidação deixava um pagamento concluído marcado para sempre. */
     public boolean flagForManualReview(ChargeRef ref) {
-        return jdbcClient.sql("UPDATE payment SET requires_manual_review = true WHERE transaction_id = :ref AND NOT requires_manual_review")
+        return jdbcClient.sql("""
+                UPDATE payment SET requires_manual_review = true
+                WHERE transaction_id = :ref AND NOT requires_manual_review AND status IN ('SUBMITTING', 'PENDING')
+                """)
                 .param("ref", ref.value())
                 .update() > 0;
     }

@@ -66,6 +66,32 @@ class QuarantineRetentionJobIntegrationTest {
     }
 
     @Test
+    void aVerifiedEventWhoseRawEventIdLooksLikeQuarantineIsNeverDeleted() {
+        String rawEventId = "quarantine:" + UUID.randomUUID();
+        UUID verified = h.eventRepository.insertVerified("imaliway", rawEventId, "payment.success", "{}", null).orElseThrow();
+        age(verified, Duration.ofDays(400));
+
+        job.purge();
+
+        assertThat(exists(verified)).isTrue();
+    }
+
+    @Test
+    void purgesInBatchesUntilNothingOldIsLeft() {
+        java.util.List<UUID> old = new java.util.ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            old.add(quarantined("evt-" + UUID.randomUUID(), retention.plusDays(1)));
+        }
+        UUID recent = quarantined("evt-" + UUID.randomUUID(), Duration.ofDays(1));
+
+        int deleted = h.eventRepository.deleteQuarantinedBefore(h.clock.instant().minus(retention), 2);
+
+        assertThat(deleted).isGreaterThanOrEqualTo(5);
+        assertThat(old).noneMatch(this::exists);
+        assertThat(exists(recent)).isTrue();
+    }
+
+    @Test
     void purgingTwiceIsANoOp() {
         quarantined("evt-" + UUID.randomUUID(), retention.plusDays(1));
         job.purge();
