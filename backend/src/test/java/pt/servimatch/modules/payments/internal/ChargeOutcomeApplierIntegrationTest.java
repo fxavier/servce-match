@@ -189,7 +189,7 @@ class ChargeOutcomeApplierIntegrationTest {
         ChargeRef live = pushFor(subscription);
         h.clock.advance(Duration.ofHours(3));
         h.applier.apply(live, new ChargeStatus.Unreachable("transport"));
-        assertThat(h.payments.flagForManualReview(live)).as("already flagged, second flag is a no-op").isFalse();
+        assertThat(h.payments.flagForManualReview(live, PaymentReviewReason.STUCK_LIVE_PUSH)).as("already flagged, second flag is a no-op").isFalse();
         assertThat(flagged(live)).isTrue();
     }
 
@@ -217,7 +217,7 @@ class ChargeOutcomeApplierIntegrationTest {
         for (int i = 0; i < 3; i++) {
             Subscription subscription = h.pending(4500);
             ChargeRef ref = pushFor(subscription);
-            h.payments.flagForManualReview(ref);
+            h.payments.flagForManualReview(ref, PaymentReviewReason.STUCK_LIVE_PUSH);
             stuck.add(ref);
             stuckSubscriptions.add(subscription);
         }
@@ -292,7 +292,7 @@ class ChargeOutcomeApplierIntegrationTest {
         ChargeRef ref = pushFor(subscription);
         h.applier.apply(ref, new ChargeStatus.Succeeded(h.clock.instant()));
 
-        assertThat(h.payments.flagForManualReview(ref)).isFalse();
+        assertThat(h.payments.flagForManualReview(ref, PaymentReviewReason.STUCK_LIVE_PUSH)).isFalse();
 
         assertThat(flagged(ref)).as("a settled payment never shows as stuck").isFalse();
     }

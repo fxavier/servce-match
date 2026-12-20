@@ -7,7 +7,7 @@ openapi: 3.1.0
 
 info:
   title: ServiMatch API
-  version: "2.3.0"
+  version: "2.4.0"
   description: |
     Contrato REST do **ServiMatch** — marketplace de serviços locais.
 
@@ -986,6 +986,74 @@ paths:
               schema: { $ref: '#/components/schemas/ProblemDetails' }
         '422': { $ref: '#/components/responses/UnprocessableEntity' }
 
+  /v1/admin/payments:
+    get:
+      tags: [Admin]
+      summary: Listar pagamentos (revisão manual)
+      description: |
+        Lista pagamentos, do mais recente para o mais antigo, para a fila de revisão manual de
+        operações (ADR-0018 D16). Com `requiresManualReview=true` devolve só os pagamentos que o
+        domínio marcou para revisão (resolvidos ou não; `resolution` distingue). O número pagador
+        sai **sempre mascarado**. Paginação por cursor. **Role:** `ADMIN`.
+      operationId: listAdminPayments
+      parameters:
+        - name: requiresManualReview
+          in: query
+          required: false
+          description: Quando presente, filtra pelo sinalizador de revisão manual. Omitido, devolve todos os pagamentos.
+          schema: { type: boolean }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Página de pagamentos.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminPaymentPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /v1/admin/payments/{paymentId}/review-resolution:
+    post:
+      tags: [Admin]
+      summary: Resolver a revisão manual de um pagamento
+      description: |
+        Regista que operações tratou um pagamento marcado para revisão manual (ADR-0018 D16):
+        o resultado (`outcome`), uma nota obrigatória e, no servidor, o administrador (`sub`) e a data.
+        **Resolver não altera a subscrição**: não reativa, não estende o período nem reembolsa por API;
+        o reembolso, quando devido, é feito fora do sistema (`REFUNDED_EXTERNALLY`). A resolução é
+        única: não se edita nem se repete. **Role:** `ADMIN`.
+
+        Erros `409` (`type`): `https://errors.servimatch.pt/payment-review-already-resolved` quando já
+        foi resolvido; `https://errors.servimatch.pt/payment-not-flagged-for-review` quando o pagamento
+        não está marcado para revisão. Repetir o pedido com a mesma `Idempotency-Key` devolve o resultado
+        original.
+      operationId: resolvePaymentReview
+      parameters:
+        - $ref: '#/components/parameters/PaymentId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ResolvePaymentReview' }
+      responses:
+        '200':
+          description: Revisão resolvida; o pagamento atualizado.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminPayment' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Já resolvido, ou o pagamento não está marcado para revisão manual.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/ProblemDetails' }
+
   /v1/admin/subscription-plans:
     get:
       tags: [Admin]
@@ -1069,6 +1137,11 @@ components:
       schema: { type: string, format: uuid }
     ProviderId:
       name: providerId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    PaymentId:
+      name: paymentId
       in: path
       required: true
       schema: { type: string, format: uuid }
@@ -1769,6 +1842,87 @@ components:
           description: Identificador do administrador (`ROLE_ADMIN`) que tomou a decisão.
         decidedAt: { type: string, format: date-time }
       required: [providerId, approvalStatus, decidedBy, decidedAt]
+
+    PaymentStatus:
+      type: string
+      description: Estado do pagamento (cobrança por *push*, ADR-0018).
+      enum: [SUBMITTING, PENDING, SUCCEEDED, FAILED, EXPIRED, REFUNDED]
+
+    PaymentReviewReason:
+      type: string
+      description: |
+        Motivo que levou o domínio a marcar o pagamento para revisão manual. Pode ser `null` em
+        pagamentos marcados antes de o motivo ser persistido. Valores novos podem ser acrescentados;
+        os clientes devem tolerar valores desconhecidos.
+        - `AMOUNT_MISMATCH`: montante pago difere do preço acordado; nada foi aplicado (D16).
+        - `DUPLICATE_PAYMENT`: o mesmo ciclo foi pago por mais de uma cobrança; todas ficam marcadas.
+        - `PAID_AFTER_TERMINAL`: pago depois de a subscrição terminar (ex. D27); não reativa.
+        - `CYCLE_MISMATCH`: pago, mas não corresponde ao ciclo da subscrição; não aplicável.
+        - `SUBSCRIPTION_DELETED`: pago para uma subscrição entretanto apagada.
+        - `STUCK_LIVE_PUSH`: *push* vivo sem estado conclusivo muito depois de expirar.
+      enum: [AMOUNT_MISMATCH, DUPLICATE_PAYMENT, PAID_AFTER_TERMINAL, CYCLE_MISMATCH, SUBSCRIPTION_DELETED, STUCK_LIVE_PUSH]
+
+    PaymentReviewOutcome:
+      type: string
+      description: |
+        Resultado da revisão manual. Nenhum valor altera a subscrição.
+        - `REFUNDED_EXTERNALLY`: reembolsado fora do sistema (o reembolso por API não existe, D16).
+        - `NO_ACTION_NEEDED`: revisto, sem ação necessária.
+      enum: [REFUNDED_EXTERNALLY, NO_ACTION_NEEDED]
+
+    ResolvePaymentReview:
+      type: object
+      properties:
+        outcome: { $ref: '#/components/schemas/PaymentReviewOutcome' }
+        note: { type: string, minLength: 1, maxLength: 2000, description: "Justificação da resolução, auditada. Sem PII do pagador." }
+      required: [outcome, note]
+
+    PaymentReviewResolution:
+      type: object
+      description: Resolução registada pelo administrador.
+      properties:
+        outcome: { $ref: '#/components/schemas/PaymentReviewOutcome' }
+        note: { type: string }
+        reviewedAt: { type: string, format: date-time }
+        reviewedBy: { type: string, format: uuid, description: "Identificador (`sub`) do administrador que resolveu." }
+      required: [outcome, note, reviewedAt, reviewedBy]
+
+    AdminPayment:
+      type: object
+      description: Pagamento na vista administrativa. O número pagador nunca é devolvido por extenso.
+      properties:
+        id: { type: string, format: uuid }
+        subscriptionId: { type: [string, "null"], format: uuid, description: "null se a subscrição foi apagada." }
+        providerId: { type: string, format: uuid }
+        cycleStart: { type: [string, "null"], format: date-time, description: "Início do ciclo pago; null no primeiro ciclo (o período começa na confirmação)." }
+        amount: { $ref: '#/components/schemas/Money' }
+        status: { $ref: '#/components/schemas/PaymentStatus' }
+        requiresManualReview: { type: boolean }
+        reviewReason:
+          oneOf:
+            - $ref: '#/components/schemas/PaymentReviewReason'
+            - type: "null"
+        payer:
+          oneOf:
+            - $ref: '#/components/schemas/MaskedPayer'
+            - type: "null"
+          description: Pagador com o número mascarado; null se desconhecido.
+        createdAt: { type: string, format: date-time }
+        resolution:
+          oneOf:
+            - $ref: '#/components/schemas/PaymentReviewResolution'
+            - type: "null"
+          description: Preenchido só depois de resolvido.
+      required: [id, providerId, amount, status, requiresManualReview, createdAt]
+
+    AdminPaymentPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/AdminPayment' }
+        page: { $ref: '#/components/schemas/PageMeta' }
+      required: [items, page]
 
     # --- Envelopes de paginação por cursor ---
     PageMeta:

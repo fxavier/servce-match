@@ -106,7 +106,7 @@ public class ChargeOutcomeApplier {
     private void flagStuckLivePush(JdbcPaymentRepository.PaymentRow row, ChargeStatus.Unreachable unreachable) {
         boolean live = JdbcPaymentRepository.LIVE.contains(row.status());
         if (live && row.expiresAt() != null && row.expiresAt().plus(STUCK_AFTER_EXPIRY).isBefore(clock.instant())) {
-            if (payments.flagForManualReview(row.ref())) {
+            if (payments.flagForManualReview(row.ref(), PaymentReviewReason.STUCK_LIVE_PUSH)) {
                 log.warn("STUCK_LIVE_PUSH: status unavailable long after expiry, flagged for operations (correlation_id={}, ref={}, reason={})",
                         CorrelationIdSupport.currentOrNull(), row.ref(), unreachable.reason());
             }
@@ -121,7 +121,7 @@ public class ChargeOutcomeApplier {
         }
         UUID subscriptionId = row.subscriptionId();
         if (subscriptionId == null) {
-            payments.markSucceeded(row.ref(), true);
+            payments.markSucceeded(row.ref(), PaymentReviewReason.SUBSCRIPTION_DELETED);
             log.warn("Payment succeeded for a deleted subscription, flagged for operations (correlation_id={}, ref={})",
                     CorrelationIdSupport.currentOrNull(), row.ref());
             return;
@@ -131,24 +131,25 @@ public class ChargeOutcomeApplier {
         // reconciliação); senão um push válido dentro da graça seria TERMINAL. Se não impuser, um pagamento
         // posterior fica com o instante de expiração, nunca o observado.
         Instant paidAt = row.expiresAt() != null && row.expiresAt().isBefore(observedAt) ? row.expiresAt() : observedAt;
-        boolean review;
+        PaymentReviewReason review = null;
         try {
             PaymentApplication result = billing.confirmPayment(subscriptionId, row.cycleStart(), paidAt, row.amountCents());
             // ALREADY_APPLIED da mesma referência é recuperação/corrida webhook-reconciliação: não é duplicado.
-            review = result == PaymentApplication.TERMINAL || result == PaymentApplication.AMOUNT_MISMATCH;
             if (result == PaymentApplication.AMOUNT_MISMATCH) {
+                review = PaymentReviewReason.AMOUNT_MISMATCH;
                 // Dinheiro recebido por um montante que não é o acordado: não se aplica, vai para operações.
                 log.warn("AMOUNT_MISMATCH: payment amount differs from the agreed price, not applied, flagged for operations "
                         + "(correlation_id={}, subscriptionId={}, ref={})",
                         CorrelationIdSupport.currentOrNull(), subscriptionId, row.ref());
-            } else if (review) {
+            } else if (result == PaymentApplication.TERMINAL) {
+                review = PaymentReviewReason.PAID_AFTER_TERMINAL;
                 log.warn("PAID_AFTER_TERMINAL: payment succeeded after the subscription ended, flagged for operations "
                         + "(correlation_id={}, subscriptionId={}, ref={})",
                         CorrelationIdSupport.currentOrNull(), subscriptionId, row.ref());
             }
         } catch (IllegalArgumentException mismatch) {
             // Dinheiro recebido que o domínio não consegue aplicar: nunca em loop de retentativas.
-            review = true;
+            review = PaymentReviewReason.CYCLE_MISMATCH;
             log.warn("CYCLE_MISMATCH: payment succeeded but does not match the subscription cycle, flagged for operations "
                     + "(correlation_id={}, subscriptionId={}, ref={})",
                     CorrelationIdSupport.currentOrNull(), subscriptionId, row.ref());
@@ -156,7 +157,7 @@ public class ChargeOutcomeApplier {
         payments.markSucceeded(row.ref(), review);
         // Depois de gravar, e assinalando todo o par num só UPDATE: operações vê sempre os dois pagamentos duplicados.
         if (payments.countSucceededForCycle(subscriptionId, row.cycleStart()) > 1) {
-            payments.flagSucceededCycle(subscriptionId, row.cycleStart());
+            payments.flagSucceededCycle(subscriptionId, row.cycleStart(), PaymentReviewReason.DUPLICATE_PAYMENT);
             log.warn("DUPLICATE_PAYMENT: this cycle was already paid by another charge, flagged for operations "
                     + "(correlation_id={}, subscriptionId={}, ref={})",
                     CorrelationIdSupport.currentOrNull(), subscriptionId, row.ref());
