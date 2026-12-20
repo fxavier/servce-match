@@ -86,8 +86,30 @@ _Avoid_: graça, prazo extra, período de tolerância
 A folga de 30 minutos, depois da tolerância de pagamento tardio, antes de uma
 subscrição em graça esgotada passar a **Cancelamento** — dá à reconciliação tempo
 de recuperar um pagamento cujo evento se perdeu. Não aceita pagamentos nem concede
-visibilidade; só atrasa a consolidação do estado.
+visibilidade; só atrasa a consolidação do estado. Desde ADR-0018 D34 é a segunda
+linha: a primeira é a **cobrança por resolver**.
 _Avoid_: tolerância, graça
+
+**Janela de cobrança de renovação**:
+O intervalo em que se pode **abrir** um push de renovação para o ciclo em dívida:
+subscrição em `PAST_DUE` antes de terminar o período de graça (ADR-0018 D35). Não é
+visibilidade — o prestador visível em `ACTIVE` não abre cobrança — nem é a
+tolerância de pagamento tardio, que diz até quando o pagamento de um push já aberto
+é **aceite**.
+_Avoid_: graça (é a regra de visibilidade), janela de aceitação
+
+**Cobrança por resolver**:
+Uma cobrança da subscrição cujo desfecho a reconciliação ainda pode mudar: um
+**push vivo** (de qualquer ciclo) ou um **evento de gateway** verificado ainda por
+aplicar dentro da janela de reprocessamento. Enquanto existir, a graça esgotada não
+passa a **Cancelamento**, até ao **limite de retenção** (ADR-0018 D34).
+_Avoid_: pagamento pendente (ambíguo com subscrição `PENDING`), push pendente
+
+**Limite de retenção** (`CANCEL_HOLD_LIMIT`):
+As 24 horas, contadas depois da tolerância de pagamento tardio, para além das quais
+uma subscrição com graça esgotada passa a **Cancelamento** mesmo com cobrança por
+resolver. Impede que um push preso mantenha `PAST_DUE` para sempre.
+_Avoid_: margem (é `CANCEL_MARGIN`), prazo
 
 ### Limites do plano
 
