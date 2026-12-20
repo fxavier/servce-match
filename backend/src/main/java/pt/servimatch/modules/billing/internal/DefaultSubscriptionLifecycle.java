@@ -299,4 +299,10 @@ public class DefaultSubscriptionLifecycle implements SubscriptionLifecycle {
         return subscriptionRepository.isVisibilityEligible(
                 providerId, SubscriptionVisibilitySql.DEFAULT_PERIOD_END_TOLERANCE_SECONDS);
     }
+
+    @Override
+    public Optional<SubscriptionPlan> planInForce(UUID providerId) {
+        return planRepository.findInForceByProvider(providerId,
+                SubscriptionVisibilitySql.DEFAULT_PERIOD_END_TOLERANCE_SECONDS);
+    }
 }

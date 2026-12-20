@@ -12,15 +12,27 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import pt.servimatch.modules.billing.BillingCalendar;
+import pt.servimatch.modules.billing.MobileWallet;
+import pt.servimatch.modules.billing.Msisdn;
+import pt.servimatch.modules.billing.PayerAccount;
+import pt.servimatch.modules.billing.Subscription;
+import pt.servimatch.modules.billing.SubscriptionLifecycle;
+import pt.servimatch.modules.billing.SubscriptionStatus;
 import pt.servimatch.testsupport.SharedPostgis;
+import pt.servimatch.testsupport.SubscriptionFixtures;
 import pt.servimatch.testsupport.TestDatabase;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -53,6 +65,9 @@ class PlanLimitsOnAdditionsIntegrationTest {
 
     @Autowired
     private JdbcClient jdbcClient;
+
+    @Autowired
+    private SubscriptionLifecycle lifecycle;
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
@@ -139,6 +154,69 @@ class PlanLimitsOnAdditionsIntegrationTest {
             jdbcClient.sql("DELETE FROM subscription WHERE plan_id = :id").param("id", unlimitedPlan).update();
             jdbcClient.sql("DELETE FROM subscription_plan WHERE id IN (:a, :b)").param("a", restrictivePlan).param("b", unlimitedPlan).update();
         }
+    }
+
+    /** D32: PAST_DUE dentro do período de graça continua a definir o plano (ilimitado, aqui). */
+    @Test
+    void pastDueInsideGraceStillAppliesItsOwnPlan() throws Exception {
+        UUID restrictivePlan = TestDatabase.createPlan(jdbcClient, 1000);
+        setMaxAreas(restrictivePlan, 1);
+        UUID unlimitedPlan = TestDatabase.createPlan(jdbcClient, 1000);
+        String sub = "kc-limits-grace-" + UUID.randomUUID();
+        insertUser(sub);
+        try {
+            putZones(sub).andExpect(status().isOk());
+            Subscription pastDue = pastDue(providerIdOf(sub), unlimitedPlan, Duration.ofHours(1));
+            assertThat(pastDue.graceEndsAt()).isAfter(Instant.now());
+
+            putZones(sub, D1, D2).andExpect(status().isOk());
+        } finally {
+            deletePlans(restrictivePlan, unlimitedPlan);
+        }
+    }
+
+    /** D32 (emenda, F1): PAST_DUE fora da graça, mesmo antes do job de cancelamento, cai no limite mais restritivo. */
+    @Test
+    void pastDuePastGraceFallsBackToTheMostRestrictiveActivePlan() throws Exception {
+        UUID restrictivePlan = TestDatabase.createPlan(jdbcClient, 1000);
+        setMaxAreas(restrictivePlan, 1);
+        UUID unlimitedPlan = TestDatabase.createPlan(jdbcClient, 1000);
+        String sub = "kc-limits-pastgrace-" + UUID.randomUUID();
+        insertUser(sub);
+        try {
+            putZones(sub).andExpect(status().isOk());
+            Subscription pastDue = pastDue(providerIdOf(sub), unlimitedPlan, Duration.ofDays(5));
+            assertThat(pastDue.graceEndsAt()).isBefore(Instant.now());
+
+            putZones(sub, D1, D2).andExpect(status().isUnprocessableEntity());
+            putZones(sub, D1).andExpect(status().isOk());
+        } finally {
+            deletePlans(restrictivePlan, unlimitedPlan);
+        }
+    }
+
+    /** PENDING -> ACTIVE -> PAST_DUE pelo caminho de produção de billing; o período terminou há {@code endedAgo}. */
+    private Subscription pastDue(UUID providerId, UUID planId, Duration endedAgo) {
+        Subscription pending = lifecycle.createPending(providerId, planId,
+                new PayerAccount(Msisdn.parse("+258840000013"), MobileWallet.MPESA), SubscriptionFixtures.NO_LIVE_PUSH);
+        Instant paidAt = Instant.now().atZone(BillingCalendar.ZONE).minusMonths(1).toInstant()
+                .minus(endedAgo).truncatedTo(ChronoUnit.MICROS);
+        SubscriptionFixtures.confirm(lifecycle, pending.id(), null, paidAt);
+        Subscription ended = lifecycle.findById(pending.id()).orElseThrow();
+        lifecycle.beginCharge(ended.id(), endedAgo.toDays() >= 1 ? ended.currentPeriodEnd().plusSeconds(1) : Instant.now());
+        Subscription result = lifecycle.findById(ended.id()).orElseThrow();
+        assertThat(result.status()).isEqualTo(SubscriptionStatus.PAST_DUE);
+        return result;
+    }
+
+    private UUID providerIdOf(String sub) {
+        return jdbcClient.sql("SELECT pp.id FROM provider_profile pp JOIN users u ON u.id = pp.user_id WHERE u.keycloak_sub = :s")
+                .param("s", sub).query(UUID.class).single();
+    }
+
+    private void deletePlans(UUID a, UUID b) {
+        jdbcClient.sql("DELETE FROM subscription WHERE plan_id IN (:a, :b)").param("a", a).param("b", b).update();
+        jdbcClient.sql("DELETE FROM subscription_plan WHERE id IN (:a, :b)").param("a", a).param("b", b).update();
     }
 
     /**

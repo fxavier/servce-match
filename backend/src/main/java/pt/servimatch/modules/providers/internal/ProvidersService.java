@@ -5,7 +5,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pt.servimatch.modules.billing.SubscriptionLifecycle;
 import pt.servimatch.modules.billing.SubscriptionPlan;
-import pt.servimatch.modules.billing.SubscriptionStatus;
 import pt.servimatch.modules.categories.CategoriesApi;
 import pt.servimatch.modules.geo.AdminDivisions;
 import pt.servimatch.modules.geo.District;
@@ -192,6 +191,9 @@ class ProvidersService implements ProvidersApi {
      */
     @Transactional
     ProviderProfileDto updateMyProfile(UUID providerId, UpdateProviderProfileRequest request) {
+        // Primeira instrução da transação: serializa as atualizações do mesmo perfil antes de
+        // qualquer contagem ser lida (os limites do plano comparam-se com o estado já confirmado).
+        repository.lockProfile(providerId);
         ProviderProfileRow current = repository.findById(providerId)
                 .orElseThrow(() -> new IllegalStateException("Perfil de prestador inexistente após provisionamento: " + providerId));
 
@@ -240,9 +242,9 @@ class ProvidersService implements ProvidersApi {
      * o baixou) mantém o excedente: pode manter ou reduzir, não acrescentar.
      * {@code null} no plano = ilimitado.
      *
-     * <p>Decisão D32: só uma subscrição {@code ACTIVE}/{@code PAST_DUE} define
-     * os limites com o seu plano. Sem ela (nenhuma, ou {@code PENDING} ainda não
-     * paga) aplicam-se os limites mais restritivos entre os planos ativos (por
+     * <p>Decisão D32: só o plano em vigor, tal como {@code billing} o responde
+     * ({@link SubscriptionLifecycle#planInForce}), define os limites. Sem ele
+     * (sem subscrição, ainda não paga, ou fora do período de graça) aplicam-se os limites mais restritivos entre os planos ativos (por
      * dimensão; {@code null} só se todos forem {@code null}); sem planos
      * ativos, nenhuma adição é permitida (falha fechada). Caso contrário
      * bastaria pedir o plano ilimitado, acrescentar tudo, trocar para o mais
@@ -269,10 +271,7 @@ class ProvidersService implements ProvidersApi {
     }
 
     private Limits limitsFor(UUID providerId) {
-        Optional<SubscriptionPlan> plan = subscriptionLifecycle.findByProvider(providerId)
-                .filter(subscription -> subscription.status() == SubscriptionStatus.ACTIVE
-                        || subscription.status() == SubscriptionStatus.PAST_DUE)
-                .flatMap(subscription -> subscriptionLifecycle.findPlan(subscription.planId()));
+        Optional<SubscriptionPlan> plan = subscriptionLifecycle.planInForce(providerId);
         if (plan.isPresent()) {
             return new Limits(plan.get().maxCategories(), plan.get().maxAreas());
         }
@@ -478,16 +477,12 @@ class ProvidersService implements ProvidersApi {
      * {@code search.ProviderSearchRepository}) — nunca fixo a {@code false}
      * como antes desta revisão (ADR-0011 D9 regista essa divergência como
      * achado; resolvida aqui porque este módulo já passou a depender de
-     * {@code billing} por outra razão, D3). Só concede o emblema quando a
-     * subscrição está no mesmo conjunto de estados que concede visibilidade
-     * ({@code ACTIVE}/{@code PAST_DUE}) — uma subscrição {@code PENDING}
-     * (nunca chegou a pagar) não mostra emblema de plano pago.
+     * {@code billing} por outra razão, D3). Só concede o emblema quando
+     * {@code billing} responde que há um plano em vigor
+     * ({@link SubscriptionLifecycle#planInForce}); sem ele, sem emblema.
      */
     private boolean premiumBadge(UUID providerId) {
-        return subscriptionLifecycle.findByProvider(providerId)
-                .filter(subscription -> subscription.status() == SubscriptionStatus.ACTIVE
-                        || subscription.status() == SubscriptionStatus.PAST_DUE)
-                .flatMap(subscription -> subscriptionLifecycle.findPlan(subscription.planId()))
+        return subscriptionLifecycle.planInForce(providerId)
                 .map(SubscriptionPlan::hasBadge)
                 .orElse(false);
     }

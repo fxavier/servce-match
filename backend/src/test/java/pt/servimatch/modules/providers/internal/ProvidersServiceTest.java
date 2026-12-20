@@ -7,10 +7,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.ErrorResponseException;
-import pt.servimatch.modules.billing.Subscription;
 import pt.servimatch.modules.billing.SubscriptionLifecycle;
 import pt.servimatch.modules.billing.SubscriptionPlan;
-import pt.servimatch.modules.billing.SubscriptionStatus;
 import pt.servimatch.modules.categories.CategoriesApi;
 import pt.servimatch.modules.geo.AdminDivisions;
 import pt.servimatch.modules.geo.District;
@@ -142,7 +140,7 @@ class ProvidersServiceTest {
         when(repository.findAdminRegionCodes(providerId)).thenReturn(List.of());
         when(repository.ratingDistribution(userId)).thenReturn(new RatingDistributionRow(1, 2, 0, 0, 0));
         when(repository.findPortfolio(providerId)).thenReturn(List.of());
-        when(subscriptionLifecycle.findByProvider(providerId)).thenReturn(Optional.empty());
+        when(subscriptionLifecycle.planInForce(providerId)).thenReturn(Optional.empty());
 
         ProviderProfileDto dto = service.getPublicProfile(providerId);
 
@@ -245,7 +243,7 @@ class ProvidersServiceTest {
         when(repository.findAdminRegionCodes(providerId)).thenReturn(List.of());
         when(repository.ratingDistribution(userId)).thenReturn(new RatingDistributionRow(0, 0, 0, 0, 0));
         when(repository.findPortfolio(providerId)).thenReturn(List.of());
-        when(subscriptionLifecycle.findByProvider(providerId)).thenReturn(Optional.empty());
+        when(subscriptionLifecycle.planInForce(providerId)).thenReturn(Optional.empty());
         when(subscriptionLifecycle.listActivePlans()).thenReturn(List.of(plan(null, null)));
 
         UpdateProviderProfileRequest request = new UpdateProviderProfileRequest(
@@ -264,10 +262,7 @@ class ProvidersServiceTest {
 
     private void subscribedWithLimits(Integer maxCategories, Integer maxAreas) {
         UUID planId = UUID.randomUUID();
-        Subscription subscription = new Subscription(UUID.randomUUID(), providerId, planId, SubscriptionStatus.ACTIVE,
-                Instant.now(), Instant.now().plusSeconds(3600), false, Instant.now(), Instant.now(), 0L, "MZN", null, null);
-        when(subscriptionLifecycle.findByProvider(providerId)).thenReturn(Optional.of(subscription));
-        when(subscriptionLifecycle.findPlan(planId)).thenReturn(Optional.of(new SubscriptionPlan(
+        when(subscriptionLifecycle.planInForce(providerId)).thenReturn(Optional.of(new SubscriptionPlan(
                 planId, "p", "Plano", 0L, "MZN", "MONTHLY", maxCategories, maxAreas, 0, false, true)));
     }
 
@@ -371,7 +366,7 @@ class ProvidersServiceTest {
     void withoutSubscriptionTheMostRestrictiveActivePlanLimitApplies() {
         when(repository.findById(providerId)).thenReturn(Optional.of(approvedRow()));
         when(repository.findAdminRegionCodes(providerId)).thenReturn(List.of());
-        when(subscriptionLifecycle.findByProvider(providerId)).thenReturn(Optional.empty());
+        when(subscriptionLifecycle.planInForce(providerId)).thenReturn(Optional.empty());
         when(subscriptionLifecycle.listActivePlans()).thenReturn(List.of(plan(null, null), plan(3, 2), plan(null, 5)));
 
         assertUnprocessableWithoutWrite(zones("MOZ.011.001", "MOZ.011.002", "MOZ.011.003"));
@@ -382,7 +377,7 @@ class ProvidersServiceTest {
         when(repository.findById(providerId)).thenReturn(Optional.of(approvedRow())).thenReturn(Optional.of(approvedRow()));
         stubProfileRendering();
         when(repository.findAdminRegionCodes(providerId)).thenReturn(List.of());
-        when(subscriptionLifecycle.findByProvider(providerId)).thenReturn(Optional.empty());
+        when(subscriptionLifecycle.planInForce(providerId)).thenReturn(Optional.empty());
         when(subscriptionLifecycle.listActivePlans()).thenReturn(List.of(plan(null, null), plan(3, 2)));
 
         service.updateMyProfile(providerId, zones("MOZ.011.001", "MOZ.011.002"));
@@ -395,7 +390,7 @@ class ProvidersServiceTest {
         when(repository.findById(providerId)).thenReturn(Optional.of(approvedRow())).thenReturn(Optional.of(approvedRow()));
         stubProfileRendering();
         when(repository.findAdminRegionCodes(providerId)).thenReturn(List.of());
-        when(subscriptionLifecycle.findByProvider(providerId)).thenReturn(Optional.empty());
+        when(subscriptionLifecycle.planInForce(providerId)).thenReturn(Optional.empty());
         when(subscriptionLifecycle.listActivePlans()).thenReturn(List.of(plan(null, null)));
 
         service.updateMyProfile(providerId, zones("MOZ.011.001", "MOZ.011.002", "MOZ.011.003"));
@@ -407,7 +402,7 @@ class ProvidersServiceTest {
     void withoutSubscriptionAndWithoutActivePlansAdditionsAreBlocked() {
         when(repository.findById(providerId)).thenReturn(Optional.of(approvedRow()));
         when(repository.findAdminRegionCodes(providerId)).thenReturn(List.of());
-        when(subscriptionLifecycle.findByProvider(providerId)).thenReturn(Optional.empty());
+        when(subscriptionLifecycle.planInForce(providerId)).thenReturn(Optional.empty());
         when(subscriptionLifecycle.listActivePlans()).thenReturn(List.of());
 
         assertThatThrownBy(() -> service.updateMyProfile(providerId, zones("MOZ.011.001")))
@@ -418,36 +413,27 @@ class ProvidersServiceTest {
         verify(repository, never()).replaceAdminRegionZones(any(), anySet());
     }
 
-    /** D32: só uma subscrição ACTIVE/PAST_DUE define os limites; PENDING (não paga) não, senão bastava pedir o plano ilimitado e depois trocar. */
+    /** D32: sem plano em vigor (billing responde vazio: PENDING, graça esgotada, ...) aplica-se o limite mais restritivo; senão bastava pedir o plano ilimitado e depois trocar. */
     @Test
-    void aPendingSubscriptionOnAnUnlimitedPlanDoesNotLiftTheRestrictiveLimit() {
+    void whenBillingHasNoPlanInForceTheRestrictiveLimitApplies() {
         when(repository.findById(providerId)).thenReturn(Optional.of(approvedRow()));
         when(repository.findAdminRegionCodes(providerId)).thenReturn(List.of());
-        UUID unlimitedPlanId = UUID.randomUUID();
-        when(subscriptionLifecycle.findByProvider(providerId)).thenReturn(Optional.of(subscriptionWithStatus(unlimitedPlanId, SubscriptionStatus.PENDING)));
-        lenient().when(subscriptionLifecycle.findPlan(unlimitedPlanId)).thenReturn(Optional.of(plan(null, null)));
+        when(subscriptionLifecycle.planInForce(providerId)).thenReturn(Optional.empty());
         when(subscriptionLifecycle.listActivePlans()).thenReturn(List.of(plan(null, null), plan(3, 2)));
 
         assertUnprocessableWithoutWrite(zones("MOZ.011.001", "MOZ.011.002", "MOZ.011.003"));
     }
 
     @Test
-    void aPastDueSubscriptionOnAnUnlimitedPlanSetsTheLimits() {
+    void thePlanInForceReportedByBillingSetsTheLimits() {
         when(repository.findById(providerId)).thenReturn(Optional.of(approvedRow())).thenReturn(Optional.of(approvedRow()));
         stubProfileRendering();
         when(repository.findAdminRegionCodes(providerId)).thenReturn(List.of());
-        UUID unlimitedPlanId = UUID.randomUUID();
-        when(subscriptionLifecycle.findByProvider(providerId)).thenReturn(Optional.of(subscriptionWithStatus(unlimitedPlanId, SubscriptionStatus.PAST_DUE)));
-        when(subscriptionLifecycle.findPlan(unlimitedPlanId)).thenReturn(Optional.of(plan(null, null)));
+        when(subscriptionLifecycle.planInForce(providerId)).thenReturn(Optional.of(plan(null, null)));
 
         service.updateMyProfile(providerId, zones("MOZ.011.001", "MOZ.011.002", "MOZ.011.003"));
 
         verify(repository).replaceAdminRegionZones(eq(providerId), anySet());
-    }
-
-    private Subscription subscriptionWithStatus(UUID planId, SubscriptionStatus status) {
-        return new Subscription(UUID.randomUUID(), providerId, planId, status,
-                Instant.now(), Instant.now().plusSeconds(3600), false, Instant.now(), Instant.now(), 1000L, "MZN", null, null);
     }
 
     @Test
@@ -476,7 +462,7 @@ class ProvidersServiceTest {
         when(repository.findById(providerId)).thenReturn(Optional.of(approvedRow())).thenReturn(Optional.of(approvedRow()));
         stubProfileRendering();
         when(repository.findAdminRegionCodes(providerId)).thenReturn(List.of("MOZ.011.001"));
-        when(subscriptionLifecycle.findByProvider(providerId)).thenReturn(Optional.empty());
+        when(subscriptionLifecycle.planInForce(providerId)).thenReturn(Optional.empty());
         when(subscriptionLifecycle.listActivePlans()).thenReturn(List.of(plan(null, null)));
 
         ProviderProfileDto dto = service.updateMyProfile(providerId, zones("MOZ.011.001"));

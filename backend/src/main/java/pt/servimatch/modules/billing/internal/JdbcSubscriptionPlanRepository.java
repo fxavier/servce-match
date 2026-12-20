@@ -47,6 +47,25 @@ public class JdbcSubscriptionPlanRepository {
                 .optional();
     }
 
+    /**
+     * Plano da subscrição que concede visibilidade agora: o literal único
+     * {@link pt.servimatch.modules.billing.SubscriptionVisibilitySql} (estado, fim do período e graça,
+     * contra o {@code now()} da base de dados), sem segunda cópia da regra. Não filtra {@code p.active} (D9).
+     */
+    public Optional<SubscriptionPlan> findInForceByProvider(UUID providerId, int visibilityToleranceSeconds) {
+        return jdbcClient.sql("""
+                        SELECT p.id, p.code, p.name, p.price_amount_cents, p.price_currency, p.billing_interval,
+                               p.max_categories, p.max_areas, p.ranking_boost, p.has_badge, p.active
+                        FROM subscription s JOIN subscription_plan p ON p.id = s.plan_id
+                        WHERE s.provider_id = :providerId AND\s"""
+                        + pt.servimatch.modules.billing.SubscriptionVisibilitySql.grantsVisibilityPredicate("s")
+                        + " ORDER BY s.created_at DESC, s.id DESC LIMIT 1")
+                .param("providerId", providerId)
+                .param("visibilityToleranceSeconds", visibilityToleranceSeconds)
+                .query(JdbcSubscriptionPlanRepository::mapRow)
+                .optional();
+    }
+
     public List<SubscriptionPlan> findAll() {
         return jdbcClient.sql(SELECT + " ORDER BY price_amount_cents ASC, code ASC")
                 .query(JdbcSubscriptionPlanRepository::mapRow)

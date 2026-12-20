@@ -71,6 +71,21 @@ public interface SubscriptionLifecycle {
      */
     boolean isVisibilityEligible(UUID providerId);
 
+    /**
+     * O plano <b>em vigor</b> do prestador (ADR-0019 D32 emendada), ou vazio: o plano da subscrição
+     * que concede visibilidade agora, pelo <b>mesmo literal</b> de {@link #isVisibilityEligible}
+     * ({@link SubscriptionVisibilitySql}: estado, fim do período e graça, comparados na leitura, falha
+     * fechada). Não há segunda cópia da regra: consumidores (limites, selo premium) usam este método
+     * e nunca filtram {@link SubscriptionStatus}.
+     *
+     * <p>Vazio para {@code PENDING}, {@code CANCELLED}, sem subscrição, {@code ACTIVE} com período
+     * terminado (ex.: não-renovação à espera do job) e {@code PAST_DUE} com graça esgotada ou sem
+     * {@code grace_ends_at}. O plano devolve-se mesmo que o administrador o tenha desativado (D9).
+     * Vazio significa "nenhum plano em vigor"; o que fazer então (limites mais restritivos, sem selo)
+     * é política do consumidor.
+     */
+    Optional<SubscriptionPlan> planInForce(UUID providerId);
+
     // --- ADR-0018: pagador, preço acordado, ciclo de renovação conduzido por nós ---
 
     /**

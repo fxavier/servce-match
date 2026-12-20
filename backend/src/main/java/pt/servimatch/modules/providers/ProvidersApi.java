@@ -49,7 +49,7 @@ public interface ProvidersApi {
      * {@code provider_profile.approval_status = APPROVED} (facto deste
      * módulo); {@code visible} é
      * {@link pt.servimatch.modules.billing.SubscriptionLifecycle#isVisibilityEligible}
-     * (facto exclusivo de {@code billing} — {@code ACTIVE}/{@code PAST_DUE}
+     * (facto exclusivo de {@code billing} — subscrição em vigor
      * com {@code current_period_end} ainda não passado), resolvido nesta
      * chamada, nunca a partir de um campo projetado. Antes do ADR-0011 este
      * método lia {@code provider_profile.visibility_state}, uma coluna sem
