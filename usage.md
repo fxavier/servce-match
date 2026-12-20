@@ -158,6 +158,12 @@ KaMaxaqueni, KaMubukwana), **Matola**, **Beira**, **Nampula** e **Chimoio**, com
 coordenadas reais de distrito. Empresas inventadas; telefones fictícios
 `+258 84 000 00xx`. Nada disto chega a produção.
 
+**Migrações novas sobre uma base semeada**: o *seed* usa `V900`–`V905`, por isso
+toda a migração nova em `db/migration` tem número inferior. Os perfis `local` e
+`dev` ativam `spring.flyway.out-of-order` (só eles; em `prod` fica desligado), e a
+migração nova aplica-se sozinha no arranque. Bases criadas antes desta correção
+não precisam de ação. O reset total continua a ser `down -v` (ADR-0013, D8).
+
 **Planos** (valores iniciais da migração; depois geridos pelo administrador):
 Starter 500 MZN, Professional 1 200 MZN, Premium 2 500 MZN por mês.
 

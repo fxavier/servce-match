@@ -13,3 +13,10 @@
 spring:
   flyway:
     locations: classpath:db/migration,classpath:db/seed
+    # #52: as migrações de seed (V900+) ficam aplicadas na BD local; qualquer
+    # migração nova em db/migration tem versão inferior e a validação do
+    # Flyway falharia ("Detected resolved migration not applied"). Só neste
+    # perfil (que acrescenta db/seed) se aceita aplicar fora de ordem; em
+    # application.yml e no perfil prod fica false (omissão), para que a
+    # produção continue a exigir ordem estrita.
+    out-of-order: true
