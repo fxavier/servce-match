@@ -159,4 +159,12 @@ class SecurityConfigTest {
                         .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"))))
                 .andExpect(status().isOk());
     }
+
+    @Test
+    void stringForIntegerFieldIsRejectedNotCoerced() throws Exception {
+        mockMvc.perform(put("/v1/_probe/int-body").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"amountCents\":\"1000\"}")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"))))
+                .andExpect(status().isBadRequest());
+    }
 }

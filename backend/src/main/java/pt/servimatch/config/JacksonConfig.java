@@ -1,6 +1,9 @@
 package pt.servimatch.config;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.cfg.CoercionAction;
+import com.fasterxml.jackson.databind.cfg.CoercionInputShape;
+import com.fasterxml.jackson.databind.type.LogicalType;
 import org.springframework.boot.autoconfigure.jackson.Jackson2ObjectMapperBuilderCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -16,12 +19,20 @@ import org.springframework.context.annotation.Configuration;
  * ponto decimal para campos inteiros, incluindo os de fração zero
  * ({@code 1000.0}), embora o JSON Schema os trate como inteiros — os clientes
  * gerados enviam sempre inteiros.
+ *
+ * <p>Coerção String→inteiro também desligada (D31): {@code "amountCents":"1000"}
+ * é 400. A coerção é restrita a {@link LogicalType#Integer}, por isso o binding
+ * de String para enum, UUID e datas não é afetado (ao contrário de
+ * {@code ALLOW_COERCION_OF_SCALARS=false}, que é global).
  */
 @Configuration
 public class JacksonConfig {
 
     @Bean
     public Jackson2ObjectMapperBuilderCustomizer strictIntegerCustomizer() {
-        return builder -> builder.featuresToDisable(DeserializationFeature.ACCEPT_FLOAT_AS_INT);
+        return builder -> builder
+                .featuresToDisable(DeserializationFeature.ACCEPT_FLOAT_AS_INT)
+                .postConfigurer(mapper -> mapper.coercionConfigFor(LogicalType.Integer)
+                        .setCoercion(CoercionInputShape.String, CoercionAction.Fail));
     }
 }
