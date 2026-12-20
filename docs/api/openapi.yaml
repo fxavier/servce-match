@@ -7,7 +7,7 @@ openapi: 3.1.0
 
 info:
   title: ServiMatch API
-  version: "2.1.0"
+  version: "2.2.0"
   description: |
     Contrato REST do **ServiMatch** — marketplace de serviços locais.
 
@@ -30,7 +30,7 @@ info:
       caso contrário devolvem `403` com `type` específico.
     - **Mercado:** Moçambique (ADR-0017). A versão 2.0.0 é a única quebra controlada autorizada pelo
       ADR-0017 D1 (morada por distrito, MZN, checkout por *push*); a partir daqui volta a valer a
-      evolução aditiva do ADR-0008.
+      evolução aditiva do ADR-0008. A remoção do estado `EXPIRED` (nunca escrito, ADR-0018 D29) em 2.2.0 é a mesma quebra, absorvida antes de a branch chegar a `main`; nenhum cliente chegou a ser publicado.
   contact:
     name: Equipa ServiMatch
   license:
@@ -781,7 +781,7 @@ paths:
       summary: Estado da minha subscrição
       description: |
         Subscrição mais recente do prestador autenticado, em **qualquer**
-        estado (`PENDING`, `ACTIVE`, `PAST_DUE`, `EXPIRED`, `CANCELLED` —
+        estado (`PENDING`, `ACTIVE`, `PAST_DUE`, `CANCELLED` —
         não só a ativa). **Role:** `PROVIDER`. Devolve `404` quando o
         prestador **nunca** subscreveu nenhum plano — deliberadamente não um
         valor `NONE` do enum: acrescentar um valor novo a `SubscriptionStatus`
@@ -1215,7 +1215,7 @@ components:
 
     SubscriptionStatus:
       type: string
-      enum: [PENDING, ACTIVE, PAST_DUE, EXPIRED, CANCELLED]
+      enum: [PENDING, ACTIVE, PAST_DUE, CANCELLED]
 
     Money:
       type: object
@@ -1701,7 +1701,7 @@ components:
           oneOf:
             - $ref: '#/components/schemas/MaskedPayer'
             - type: "null"
-        graceEndsAt: { type: [string, "null"], format: date-time, description: "Fim do período de graça quando PAST_DUE (ADR-0018 D13). Um graceEndsAt no passado significa que a graça terminou, mesmo que o estado ainda seja PAST_DUE: o cancelamento corre até cerca de 45 min depois (ADR-0018 D30). Os clientes têm de o tratar como terminado." }
+        graceEndsAt: { type: [string, "null"], format: date-time, description: "Fim do período de graça quando PAST_DUE (ADR-0018 D13). Um graceEndsAt no passado significa que a graça terminou, mesmo que o estado ainda seja PAST_DUE: o cancelamento corre até cerca de 55 min depois, no pior caso, incluindo o ciclo de 10 min do cron (ADR-0018 D30). Os clientes têm de o tratar como terminado." }
       required: [id, providerId, planId, status]
 
     ProviderApprovalStatus:

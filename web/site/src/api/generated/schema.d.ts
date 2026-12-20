@@ -550,7 +550,7 @@ export interface paths {
         /**
          * Estado da minha subscrição
          * @description Subscrição mais recente do prestador autenticado, em **qualquer**
-         *     estado (`PENDING`, `ACTIVE`, `PAST_DUE`, `EXPIRED`, `CANCELLED` —
+         *     estado (`PENDING`, `ACTIVE`, `PAST_DUE`, `CANCELLED` —
          *     não só a ativa). **Role:** `PROVIDER`. Devolve `404` quando o
          *     prestador **nunca** subscreveu nenhum plano — deliberadamente não um
          *     valor `NONE` do enum: acrescentar um valor novo a `SubscriptionStatus`
@@ -831,7 +831,7 @@ export interface components {
         /** @enum {string} */
         ProposalStatus: "SENT" | "ACCEPTED" | "REJECTED" | "CANCELLED" | "EXPIRED" | "SUPERSEDED";
         /** @enum {string} */
-        SubscriptionStatus: "PENDING" | "ACTIVE" | "PAST_DUE" | "EXPIRED" | "CANCELLED";
+        SubscriptionStatus: "PENDING" | "ACTIVE" | "PAST_DUE" | "CANCELLED";
         Money: {
             /**
              * Format: int64
@@ -1283,7 +1283,7 @@ export interface components {
             payer?: components["schemas"]["MaskedPayer"] | null;
             /**
              * Format: date-time
-             * @description Fim do período de graça quando PAST_DUE (ADR-0018 D13). Um graceEndsAt no passado significa que a graça terminou, mesmo que o estado ainda seja PAST_DUE: o cancelamento corre até cerca de 45 min depois (ADR-0018 D30). Os clientes têm de o tratar como terminado.
+             * @description Fim do período de graça quando PAST_DUE (ADR-0018 D13). Um graceEndsAt no passado significa que a graça terminou, mesmo que o estado ainda seja PAST_DUE: o cancelamento corre até cerca de 55 min depois, no pior caso, incluindo o ciclo de 10 min do cron (ADR-0018 D30). Os clientes têm de o tratar como terminado.
              */
             graceEndsAt?: string | null;
         };
