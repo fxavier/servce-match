@@ -72,7 +72,7 @@ class CheckoutRaceIntegrationTest {
             return CheckoutRaceIntegrationTest.this.checkout(subscription);
         });
         assertThat(checkoutStarted.await(10, TimeUnit.SECONDS)).isTrue();
-        Thread.sleep(500); // dá ao checkout tempo de chegar à escrita (ou a ficar bloqueado no cadeado)
+        awaitSomeBackendWaitingOnALock(); // o checkout chegou ao cadeado; só então se liberta o push
         proceed.countDown();
         push.get(15, TimeUnit.SECONDS);
         checkout.get(15, TimeUnit.SECONDS);
@@ -81,6 +81,53 @@ class CheckoutRaceIntegrationTest {
         h.applier.apply(ref, new ChargeStatus.Succeeded(Instant.now()));
         assertThat(h.reload(subscription.id()).status()).isEqualTo(SubscriptionStatus.ACTIVE);
         assertThat(h.payment(ref).requiresManualReview()).isFalse();
+    }
+
+    /** Sondagem limitada de {@code pg_stat_activity}: falha com mensagem clara se nenhum backend esperar por um cadeado. */
+    private void awaitSomeBackendWaitingOnALock() throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (System.nanoTime() < deadline) {
+            Long waiting = h.jdbc.sql("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()")
+                    .query(Long.class).single();
+            if (waiting != null && waiting > 0) {
+                return;
+            }
+            Thread.sleep(20);
+        }
+        throw new AssertionError("no backend was ever observed waiting on a lock: the checkout never reached the subscription row lock");
+    }
+
+    @Test
+    void aCheckoutWhoseSubscriptionBecameActiveWhileWaitingForTheLockReturnsItAsIs() throws Exception {
+        Subscription subscription = h.pending(4500);
+        CountDownLatch holding = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        org.springframework.transaction.support.TransactionTemplate tx =
+                new org.springframework.transaction.support.TransactionTemplate(new DataSourceTransactionManager(h.dataSource));
+        Future<?> holder = pool.submit(() -> tx.executeWithoutResult(status -> {
+            h.subscriptionRepository.lockById(subscription.id());
+            holding.countDown();
+            try {
+                if (!release.await(15, TimeUnit.SECONDS)) {
+                    throw new IllegalStateException("test barrier timed out");
+                }
+            } catch (InterruptedException e) {
+                throw new IllegalStateException(e);
+            }
+            Instant start = Instant.now();
+            h.subscriptionRepository.applyFirstPayment(subscription.id(), start, start.plusSeconds(3600), 4500L);
+        }));
+        assertThat(holding.await(10, TimeUnit.SECONDS)).isTrue();
+        Future<Subscription> checkout = pool.submit(() -> (Subscription) checkout(subscription));
+        awaitSomeBackendWaitingOnALock();
+        release.countDown();
+        holder.get(15, TimeUnit.SECONDS);
+
+        Subscription returned = checkout.get(15, TimeUnit.SECONDS);
+
+        assertThat(returned.status()).isEqualTo(SubscriptionStatus.ACTIVE);
+        assertThat(returned.planId()).isEqualTo(subscription.planId());
+        assertThat(returned.agreedAmountCents()).isEqualTo(4500L);
     }
 
     private Object checkout(Subscription subscription) {

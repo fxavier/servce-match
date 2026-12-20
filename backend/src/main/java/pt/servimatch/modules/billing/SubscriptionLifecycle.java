@@ -90,11 +90,6 @@ public interface SubscriptionLifecycle {
      */
     Subscription createPending(UUID providerId, UUID planId, PayerAccount payer, java.util.function.Predicate<UUID> hasLivePush);
 
-    /** Sem conhecimento de pushes (fixtures e chamadores sem {@code payments}): equivale a "nunca há push vivo". */
-    default Subscription createPending(UUID providerId, UUID planId, PayerAccount payer) {
-        return createPending(providerId, planId, payer, subscriptionId -> false);
-    }
-
     /** Troca o pagador de uma subscrição não-terminal (D5); terminal → {@link IllegalStateException}. */
     Subscription changePayer(UUID subscriptionId, PayerAccount payer);
 
