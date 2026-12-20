@@ -126,9 +126,10 @@ class OpenApiContractComplianceTest {
         JsonNode body = objectMapper.readTree(response);
         SPEC.assertMatchesSchema(body, "Subscription");
         org.assertj.core.api.Assertions.assertThat(body.at("/payer/maskedMsisdn").asText()).isNotBlank();
-        // AC7: nenhuma sequência de 9 dígitos de um número moçambicano (8[2-7]xxxxxxx), nem o prefixo +258 completo.
+        // AC7: nenhuma sequência de 9 dígitos de um número moçambicano (8[2-7]xxxxxxx), nem o prefixo +258 completo;
+        // os limites de hex/dígito evitam falsos positivos dentro de UUIDs do corpo.
         org.assertj.core.api.Assertions.assertThat(response)
-                .doesNotContainPattern("8[2-7]\\d{7}")
+                .doesNotContainPattern("(?<![0-9a-fA-F])8[2-7]\\d{7}(?![0-9a-fA-F])")
                 .doesNotContain("+258840000099");
     }
 

@@ -1,10 +1,13 @@
 package pt.servimatch.platform;
 
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -32,6 +35,33 @@ class AdminUrlAccessAndStrictJsonIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private JdbcClient jdbcClient;
+
+    private record PlanRow(long price, String name, int boost, boolean badge, boolean active, Integer maxCategories, Integer maxAreas) {
+    }
+
+    private PlanRow snapshot;
+
+    /** O plano {@code premium} semeado é partilhado: repõe-se tal como estava, mesmo que uma regressão deixe um PUT passar. */
+    @BeforeEach
+    void snapshotPremium() {
+        snapshot = jdbcClient.sql("SELECT price_amount_cents, name, ranking_boost, has_badge, active, max_categories, max_areas "
+                        + "FROM subscription_plan WHERE code = 'premium'")
+                .query((rs, n) -> new PlanRow(rs.getLong(1), rs.getString(2), rs.getInt(3), rs.getBoolean(4), rs.getBoolean(5),
+                        (Integer) rs.getObject(6), (Integer) rs.getObject(7))).single();
+    }
+
+    @AfterEach
+    void restorePremium() {
+        jdbcClient.sql("UPDATE subscription_plan SET price_amount_cents = :p, name = :n, ranking_boost = :b, has_badge = :h, "
+                        + "active = :a, max_categories = :mc, max_areas = :ma WHERE code = 'premium'")
+                .param("p", snapshot.price()).param("n", snapshot.name()).param("b", snapshot.boost())
+                .param("h", snapshot.badge()).param("a", snapshot.active())
+                .param("mc", snapshot.maxCategories(), java.sql.Types.INTEGER)
+                .param("ma", snapshot.maxAreas(), java.sql.Types.INTEGER).update();
+    }
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {

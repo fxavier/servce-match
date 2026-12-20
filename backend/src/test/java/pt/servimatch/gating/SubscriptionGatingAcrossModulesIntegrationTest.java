@@ -42,11 +42,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * <p><b>Correção (auditoria qa-e2e, onda "dados-reais"):</b> esta javadoc
  * afirmava que existe um listener {@code billing → providers} que escreve
  * {@code provider_profile.visibility_state} a partir de
- * {@code SubscriptionActivated}/{@code SubscriptionExpired}, coberto por
+ * {@code SubscriptionActivated}/{@code SubscriptionCancelled} (o legado {@code SubscriptionExpired} já não existe, D29), coberto por
  * {@code SubscriptionLifecycleStateMachineTest}. <b>Esse listener nunca
  * existiu</b> — não há nenhum {@code @EventListener} para esses eventos em
  * {@code providers} (o único consumidor de {@code
- * SubscriptionActivated}/{@code SubscriptionExpired} é {@code
+ * SubscriptionActivated}/{@code SubscriptionCancelled} é {@code
  * notifications.SubscriptionNotificationListener}, que só dispara
  * notificações) e não há nenhum {@code UPDATE provider_profile ...
  * visibility_state} em produção; {@code

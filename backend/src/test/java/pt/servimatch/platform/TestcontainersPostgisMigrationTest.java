@@ -117,7 +117,40 @@ class TestcontainersPostgisMigrationTest {
         assertThatThrownBy(() -> execute("insert into service_request (customer_id, category_id, title, address_region_code) "
                 + "values ('" + userId + "', '" + categoryId + "', 'Fuga', 'PT-LIS')"))
                 .isInstanceOf(SQLException.class)
-                .hasMessageContaining("address_region_code");
+                .hasMessageContaining("fk_service_request_address_region_code");
+    }
+
+    @Test
+    void providerServiceAreaRegionCodeMustReferenceADistrict() throws Exception {
+        UUID userId = insertUser();
+        UUID providerId = UUID.randomUUID();
+        execute("insert into provider_profile (id, user_id) values ('" + providerId + "', '" + userId + "')");
+        assertThatThrownBy(() -> execute("insert into provider_service_area (provider_id, mode, region_code) "
+                + "values ('" + providerId + "', 'ADMIN_REGION', 'PT-LIS')"))
+                .isInstanceOf(SQLException.class)
+                .hasMessageContaining("fk_provider_service_area_region_code");
+    }
+
+    /** ADR-0018: o único gateway é o iMaliWay. */
+    @Test
+    void gatewayEventsAcceptOnlyImaliway() throws Exception {
+        assertThatThrownBy(() -> execute("insert into payment_gateway_event (gateway, raw_event_id, payload) "
+                + "values ('stripe', 'evt-" + UUID.randomUUID() + "', '{}'::jsonb)"))
+                .isInstanceOf(SQLException.class)
+                .hasMessageContaining("chk_payment_gateway_event_gateway");
+        execute("insert into payment_gateway_event (gateway, raw_event_id, payload) "
+                + "values ('imaliway', 'evt-" + UUID.randomUUID() + "', '{}'::jsonb)");
+    }
+
+    @Test
+    void paymentTransactionIdIsMandatory() throws Exception {
+        UUID subscriptionId = insertPendingSubscription();
+        UUID providerId = providerOf(subscriptionId);
+        assertThatThrownBy(() -> execute("insert into payment (subscription_id, provider_id, amount_cents, transaction_id, "
+                + "cycle_paid_from, status) values ('" + subscriptionId + "', '" + providerId
+                + "', 50000, null, '2026-12-01T00:00:00Z', 'PENDING')"))
+                .isInstanceOf(SQLException.class)
+                .hasMessageContaining("transaction_id");
     }
 
     @Test
