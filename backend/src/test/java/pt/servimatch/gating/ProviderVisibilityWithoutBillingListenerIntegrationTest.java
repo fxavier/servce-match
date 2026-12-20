@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import pt.servimatch.modules.billing.SubscriptionLifecycle;
+import pt.servimatch.testsupport.SubscriptionFixtures;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -12,7 +14,6 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import pt.servimatch.testsupport.SharedPostgis;
-import pt.servimatch.testsupport.TestDatabase;
 
 import java.util.UUID;
 
@@ -71,6 +72,9 @@ class ProviderVisibilityWithoutBillingListenerIntegrationTest {
 
     @Autowired
     private JdbcClient jdbcClient;
+
+    @Autowired
+    private SubscriptionLifecycle subscriptionLifecycle;
 
     @Autowired
     private ObjectMapper objectMapper;
@@ -158,21 +162,15 @@ class ProviderVisibilityWithoutBillingListenerIntegrationTest {
                 .update();
         jdbcClient.sql("""
                         INSERT INTO provider_service_area (provider_id, mode, center, radius_m)
-                        VALUES (:p, 'RADIUS', ST_SetSRID(ST_MakePoint(-9.1399, 38.7169), 4326)::geography, 5000)
+                        VALUES (:p, 'RADIUS', ST_SetSRID(ST_MakePoint(32.58, -25.97), 4326)::geography, 5000)
                         """)
                 .param("p", providerId)
                 .update();
         return providerId;
     }
 
+    /** {@code PENDING → ACTIVE} por {@code createPending} + {@code confirmPayment}, como o webhook assinado o produz. */
     private void activateSubscriptionAsBillingReallyDoes(UUID providerId) {
-        UUID planId = TestDatabase.createPlan(jdbcClient, 4500);
-        jdbcClient.sql("""
-                        INSERT INTO subscription (provider_id, plan_id, status, gateway, current_period_start, current_period_end)
-                        VALUES (:p, :plan, 'ACTIVE', 'stripe', now(), now() + interval '30 days')
-                        """)
-                .param("p", providerId)
-                .param("plan", planId)
-                .update();
+        SubscriptionFixtures.activate(subscriptionLifecycle, jdbcClient, providerId);
     }
 }

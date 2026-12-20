@@ -4,6 +4,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import pt.servimatch.modules.billing.SubscriptionLifecycle;
+import pt.servimatch.modules.billing.internal.NonRenewalPeriodEndJob;
+import pt.servimatch.testsupport.SubscriptionFixtures;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
@@ -15,7 +18,6 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import pt.servimatch.testsupport.SharedPostgis;
-import pt.servimatch.testsupport.TestDatabase;
 
 import java.util.Map;
 import java.util.UUID;
@@ -61,7 +63,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * visibility_state}). Por isso este teste, ao contrário de versões
  * anteriores, <b>também deixou de escrever {@code visibility_state}</b> nos
  * seus <em>helpers</em> {@code insertProvider}/{@code
- * activateSubscription}/{@code expireSubscription}: fazê-lo já não tinha
+ * activateSubscription}/{@code cancelSubscription}: fazê-lo já não tinha
  * qualquer efeito sobre nenhum predicado de produção, e mantê-lo sugeria ao
  * leitor uma dependência que não existe. O que este teste prova de facto —
  * e continua a provar — é que {@code approval_status='APPROVED'} mais o
@@ -84,6 +86,12 @@ class SubscriptionGatingAcrossModulesIntegrationTest {
 
     @Autowired
     private JdbcClient jdbcClient;
+
+    @Autowired
+    private SubscriptionLifecycle subscriptionLifecycle;
+
+    @Autowired
+    private NonRenewalPeriodEndJob nonRenewalPeriodEndJob;
 
     @Autowired
     private ObjectMapper objectMapper;
@@ -123,7 +131,7 @@ class SubscriptionGatingAcrossModulesIntegrationTest {
                         .with(providerJwt(providerId))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
-                                "price", Map.of("amountCents", 5_000, "currency", "EUR"),
+                                "price", Map.of("amountCents", 5_000, "currency", "MZN"),
                                 "description", "Proposta sem subscrição ativa."))))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.type").value("https://errors.servimatch.pt/subscription-required"));
@@ -146,7 +154,7 @@ class SubscriptionGatingAcrossModulesIntegrationTest {
                         .with(providerJwt(providerId))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
-                                "price", Map.of("amountCents", 5_000, "currency", "EUR"),
+                                "price", Map.of("amountCents", 5_000, "currency", "MZN"),
                                 "description", "Proposta com subscrição ativa."))))
                 .andExpect(status().isCreated());
     }
@@ -168,7 +176,7 @@ class SubscriptionGatingAcrossModulesIntegrationTest {
                         .with(providerJwt(providerId))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
-                                "price", Map.of("amountCents", 8_000, "currency", "EUR"),
+                                "price", Map.of("amountCents", 8_000, "currency", "MZN"),
                                 "description", "Proposta inicial, subscrição ativa.")))))
                 .get("id").asText());
 
@@ -185,7 +193,7 @@ class SubscriptionGatingAcrossModulesIntegrationTest {
                 .andExpect(status().isCreated());
 
         // Subscrição expira (resultado do listener billing -> providers).
-        expireSubscription(providerId);
+        cancelSubscription(providerId);
 
         // A conversa continua LEGÍVEL para o prestador — nunca invisível/404/403.
         mockMvc.perform(get("/v1/conversations/{id}/messages", conversationId).with(providerJwt(providerId)))
@@ -287,11 +295,11 @@ class SubscriptionGatingAcrossModulesIntegrationTest {
         UUID id = UUID.randomUUID();
         jdbcClient.sql("""
                         INSERT INTO service_request (
-                            id, customer_id, category_id, title, address_line1, address_postal_code,
-                            address_city, address_country, location, status, published_at
+                            id, customer_id, category_id, title, address_line1, address_region_code,
+                            address_province_code, address_city, address_country, location, status, published_at
                         ) VALUES (
-                            :id, :customerId, :categoryId, 'Fuga de água na cozinha', 'Rua Teste', '1000-001',
-                            'Lisboa', 'PT', ST_SetSRID(ST_MakePoint(-9.1399, 38.7169), 4326)::geography, 'PUBLISHED', now()
+                            :id, :customerId, :categoryId, 'Fuga de água na cozinha', 'Rua Teste', 'MOZ.011.001',
+                            'MZ-MPM', 'Maputo', 'MZ', ST_SetSRID(ST_MakePoint(32.58, -25.97), 4326)::geography, 'PUBLISHED', now()
                         )
                         """)
                 .param("id", id)
@@ -334,7 +342,7 @@ class SubscriptionGatingAcrossModulesIntegrationTest {
                 .update();
         jdbcClient.sql("""
                         INSERT INTO provider_service_area (provider_id, mode, center, radius_m)
-                        VALUES (:p, 'RADIUS', ST_SetSRID(ST_MakePoint(-9.1399, 38.7169), 4326)::geography, 5000)
+                        VALUES (:p, 'RADIUS', ST_SetSRID(ST_MakePoint(32.58, -25.97), 4326)::geography, 5000)
                         """)
                 .param("p", providerId)
                 .update();
@@ -344,30 +352,23 @@ class SubscriptionGatingAcrossModulesIntegrationTest {
         return providerId;
     }
 
+    /**
+     * {@code PENDING → ACTIVE} pelo caminho de produção do {@code billing}
+     * ({@code createPending} + {@code confirmPayment}; ADR-0011 D9). Só se
+     * ativa uma vez por prestador: o estado terminal ({@code CANCELLED}) não
+     * regressa (D16).
+     */
     private void activateSubscription(UUID providerId) {
-        boolean hasSubscription = jdbcClient.sql("SELECT count(*) FROM subscription WHERE provider_id = :p")
-                .param("p", providerId).query(Integer.class).single() > 0;
-        if (hasSubscription) {
-            jdbcClient.sql("UPDATE subscription SET status = 'ACTIVE', current_period_start = now(), "
-                            + "current_period_end = now() + interval '30 days' WHERE provider_id = :p")
-                    .param("p", providerId)
-                    .update();
-        } else {
-            UUID planId = TestDatabase.createPlan(jdbcClient, 0);
-            jdbcClient.sql("""
-                            INSERT INTO subscription (provider_id, plan_id, status, gateway, current_period_start, current_period_end)
-                            VALUES (:p, :plan, 'ACTIVE', 'stripe', now(), now() + interval '30 days')
-                            """)
-                    .param("p", providerId)
-                    .param("plan", planId)
-                    .update();
-        }
+        SubscriptionFixtures.activate(subscriptionLifecycle, jdbcClient, providerId);
     }
 
-    private void expireSubscription(UUID providerId) {
-        jdbcClient.sql("UPDATE subscription SET status = 'EXPIRED' WHERE provider_id = :p")
-                .param("p", providerId)
-                .update();
+    /**
+     * Fim de subscrição pelo caminho de produção: não-renovação declarada, período
+     * terminado e {@code NonRenewalPeriodEndJob} → {@code CANCELLED}. {@code EXPIRED}
+     * é legado sem escritor (D29), por isso já não se fabrica.
+     */
+    private void cancelSubscription(UUID providerId) {
+        SubscriptionFixtures.cancelThroughNonRenewal(subscriptionLifecycle, nonRenewalPeriodEndJob, jdbcClient, providerId);
     }
 
     private UUID awaitConversation(UUID requestId, UUID providerId) throws InterruptedException {
