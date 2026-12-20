@@ -371,6 +371,21 @@ class SubscriptionRenewalCycleTest {
         return new LateScenario(pastDue, previousEnd, pastDue.graceEndsAt());
     }
 
+    /**
+     * Como {@link #pastDueWithElapsedGrace()}, mas com o ciclo no futuro do relógio real. Os testes de limite
+     * conduzem o tempo por instantes explícitos; um {@code GraceExpiryJob} de relógio real (agendado, vivo em
+     * qualquer contexto Spring em cache que partilhe esta base) cancelaria um cenário com graça já passada no
+     * relógio real a meio do teste (issue #41). Aqui a graça só acaba daqui a ~27 dias, fora do seu alcance.
+     */
+    private LateScenario pastDueIsolatedFromTheRealClock() {
+        Subscription active = activeWithPeriodEndedAgo(Duration.ofDays(-30));
+        Instant previousEnd = active.currentPeriodEnd();
+        lifecycle.beginCharge(active.id(), previousEnd.plusSeconds(1));
+        Subscription pastDue = lifecycle.findById(active.id()).orElseThrow();
+        assertThat(pastDue.graceEndsAt()).isEqualTo(previousEnd.plus(BillingCalendar.GRACE));
+        return new LateScenario(pastDue, previousEnd, pastDue.graceEndsAt());
+    }
+
     private static final Duration CANCEL_DELAY = BillingCalendar.LATE_PAYMENT_TOLERANCE.plus(BillingCalendar.CANCEL_MARGIN);
 
     private void runGraceJobAt(Instant at) {
@@ -380,7 +395,7 @@ class SubscriptionRenewalCycleTest {
     @Test
     void paymentOneMinuteAfterGraceEndIsAppliedWhetherOrNotTheGraceJobRan() {
         for (boolean jobRan : new boolean[] {false, true}) {
-            LateScenario s = pastDueWithElapsedGrace();
+            LateScenario s = pastDueIsolatedFromTheRealClock();
             Instant paidAt = s.graceEnd().plus(Duration.ofMinutes(1));
             if (jobRan) {
                 runGraceJobAt(paidAt);
@@ -395,7 +410,7 @@ class SubscriptionRenewalCycleTest {
     @Test
     void paymentBeyondGraceEndPlusToleranceIsTerminalWhetherOrNotTheGraceJobRan() {
         for (boolean jobRan : new boolean[] {false, true}) {
-            LateScenario s = pastDueWithElapsedGrace();
+            LateScenario s = pastDueIsolatedFromTheRealClock();
             Instant paidAt = s.graceEnd().plus(BillingCalendar.LATE_PAYMENT_TOLERANCE).plus(Duration.ofMinutes(1));
             if (jobRan) {
                 runGraceJobAt(s.graceEnd().plus(CANCEL_DELAY).plusSeconds(1));
@@ -412,7 +427,7 @@ class SubscriptionRenewalCycleTest {
     @Test
     void paymentAtExactlyGracePlusToleranceIsRefusedAndTheJobDoesNotCancelAtThatInstant() {
         // Semântica atual: aceita-se paidAt < grace+tolerância (estrito); cancela-se só com grace+tolerância < agora (estrito).
-        LateScenario s = pastDueWithElapsedGrace();
+        LateScenario s = pastDueIsolatedFromTheRealClock();
         Instant boundary = s.graceEnd().plus(BillingCalendar.LATE_PAYMENT_TOLERANCE);
 
         runGraceJobAt(boundary);
@@ -425,8 +440,21 @@ class SubscriptionRenewalCycleTest {
     }
 
     @Test
+    void aRealClockGraceJobRunningMidScenarioDoesNotChangeTheBoundaryOutcome() {
+        LateScenario s = pastDueIsolatedFromTheRealClock();
+        Instant boundary = s.graceEnd().plus(BillingCalendar.LATE_PAYMENT_TOLERANCE);
+
+        // O job agendado de produção corre com o relógio real (issue #41).
+        new GraceExpiryJob(repository, (ApplicationEventPublisher) events::add, Clock.systemUTC()).run();
+
+        assertThat(SubscriptionFixtures.confirm(lifecycle, s.subscription().id(), s.cycleStart(), boundary)).isEqualTo(PaymentApplication.TERMINAL);
+        assertThat(SubscriptionFixtures.confirm(lifecycle, s.subscription().id(), s.cycleStart(), boundary.minusMillis(1)))
+                .isEqualTo(PaymentApplication.APPLIED);
+    }
+
+    @Test
     void graceJobDoesNotCancelBeforeTolerancePlusMarginAndCancelsJustAfterIt() {
-        LateScenario s = pastDueWithElapsedGrace();
+        LateScenario s = pastDueIsolatedFromTheRealClock();
 
         runGraceJobAt(s.graceEnd().plus(BillingCalendar.LATE_PAYMENT_TOLERANCE).plusSeconds(1));
         assertThat(lifecycle.findById(s.subscription().id()).orElseThrow().status()).isEqualTo(SubscriptionStatus.PAST_DUE);
