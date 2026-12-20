@@ -73,7 +73,7 @@ public class WebhookIngestService {
 
     private IngestOutcome reject(String gatewayName, Inbound.Rejected rejected, byte[] rawBody) {
         // Nunca sob a chave (gateway, raw_event_id) real: ver JdbcPaymentGatewayEventRepository.
-        eventRepository.insertQuarantined(gatewayName, rejected.eventIdHint(), null, safeJson(rawBody));
+        eventRepository.insertQuarantined(gatewayName, rejected.eventIdHint(), null, quarantineSummary(rawBody));
         log.warn("Payment webhook rejected (correlation_id={}, gateway={}, reason={})",
                 CorrelationIdSupport.currentOrNull(), gatewayName, rejected.reason());
         return IngestOutcome.of(rejected.malformed() ? IngestOutcome.Result.BAD_REQUEST : IngestOutcome.Result.UNAUTHORIZED);
@@ -159,6 +159,20 @@ public class WebhookIngestService {
             case "payment.pending" -> Optional.of(new ChargeStatus.Pending());
             default -> Optional.empty();
         };
+    }
+
+    /**
+     * O corpo de um webhook não autenticado nunca é gravado (M2): só a impressão SHA-256 e o tamanho,
+     * suficientes para correlacionar tentativas sem guardar o que um atacante enviou.
+     */
+    private String quarantineSummary(byte[] rawBody) {
+        byte[] body = rawBody == null ? new byte[0] : rawBody;
+        try {
+            String hash = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(body));
+            return objectMapper.writeValueAsString(java.util.Map.of("sha256", hash, "size", body.length));
+        } catch (Exception e) {
+            return "{\"unavailable\":true}";
+        }
     }
 
     private String safeJson(byte[] rawBody) {

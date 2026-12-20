@@ -18,14 +18,12 @@ package pt.servimatch.modules.billing;
  * <p>Só um evento de pagamento verificado do gateway leva a {@code ACTIVE}.
  * {@code CANCELLED} é terminal: um pagamento tardio nunca a ressuscita, fica
  * registado e marcado para operações — ver {@code SubscriptionLifecycle}.
- * {@code EXPIRED} é <b>apenas legado</b> (D29): pode existir em linhas antigas
- * mas já não é escrito por nenhum caminho de produção.
+ * Não existe estado {@code EXPIRED}: nunca foi escrito (D29, emendado).
  */
 public enum SubscriptionStatus {
     PENDING,
     ACTIVE,
     PAST_DUE,
-    EXPIRED,
     CANCELLED;
 
     /** Estados que contam como "subscrição a pagar" para efeitos de visibilidade (grace em PAST_DUE). */
@@ -34,6 +32,6 @@ public enum SubscriptionStatus {
     }
 
     public boolean isTerminal() {
-        return this == EXPIRED || this == CANCELLED;
+        return this == CANCELLED;
     }
 }

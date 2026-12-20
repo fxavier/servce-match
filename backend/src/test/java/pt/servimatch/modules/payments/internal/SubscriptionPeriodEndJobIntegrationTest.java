@@ -74,11 +74,24 @@ class SubscriptionPeriodEndJobIntegrationTest {
         Subscription first = h.activeEndedAgo(Duration.ofHours(2));
         Subscription second = h.activeEndedAgo(Duration.ofHours(1));
         UUID poisoned = first.id();
-        SubscriptionPeriodEndJob guarded = new SubscriptionPeriodEndJob(h.lifecycle, id -> {
-            if (id.equals(poisoned)) {
-                throw new IllegalStateException("boom");
+        SubscriptionPeriodEndJob guarded = new SubscriptionPeriodEndJob(h.lifecycle, new pt.servimatch.modules.payments.SubscriptionCharging() {
+            @Override
+            public pt.servimatch.modules.payments.ChargeOutcome charge(java.util.UUID id) {
+                if (id.equals(poisoned)) {
+                    throw new IllegalStateException("boom");
+                }
+                return h.charging.charge(id);
             }
-            return h.charging.charge(id);
+
+            @Override
+            public java.util.Optional<java.time.Duration> retryAfter(java.util.UUID id) {
+                return h.charging.retryAfter(id);
+            }
+
+            @Override
+            public boolean hasLivePush(java.util.UUID id) {
+                return h.charging.hasLivePush(id);
+            }
         }, h.clock);
 
         guarded.sweepPeriodEnds();

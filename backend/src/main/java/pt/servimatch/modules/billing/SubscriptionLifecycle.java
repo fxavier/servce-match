@@ -21,7 +21,7 @@ import java.util.UUID;
  * (reconciliação), invoca {@link #confirmPayment}.
  *
  * <p>Implementações têm de respeitar o invariante de estados terminais:
- * {@code EXPIRED} e {@code CANCELLED} nunca transitam para outro estado
+ * {@code CANCELLED} nunca transita para outro estado
  * (proteção contra eventos tardios/fora de ordem que tentem "ressuscitar"
  * uma subscrição já terminada).
  */
@@ -37,7 +37,7 @@ public interface SubscriptionLifecycle {
 
     /**
      * Subscrição mais recente do prestador, em <b>qualquer</b> estado —
-     * inclui {@code EXPIRED}/{@code CANCELLED} (contrato de
+     * inclui {@code CANCELLED} (contrato de
      * {@code GET /v1/subscriptions/me}: "subscrição mais recente ... em
      * qualquer estado ... não só a ativa"). "Mais recente" é
      * {@code created_at DESC} com desempate determinístico — ver
@@ -47,36 +47,29 @@ public interface SubscriptionLifecycle {
      *
      * <p><b>Não é gating.</b> Ao contrário de {@link #findByProvider}, não
      * filtra por estado — devolve o histórico completo, uma linha. Para
-     * decidir se o prestador pode operar, usar {@link #isVisibilityEligible}
-     * ou {@link #hasActiveSubscription}; nunca inferir gating a partir do
+     * decidir se o prestador pode operar, usar {@link #isVisibilityEligible};
+     * nunca inferir gating a partir do
      * {@code status} devolvido aqui num consumidor fora deste módulo — o
      * servidor decide, a UI só espelha (CLAUDE.md §4).
      */
     Optional<Subscription> findMostRecentByProvider(UUID providerId);
 
-    /** Gating estrito usado pelo predicado de matching (ARQUITETURA §10.3): só {@code ACTIVE}. */
-    boolean hasActiveSubscription(UUID providerId);
-
     /**
      * Gating de visibilidade — P1 "elegibilidade de operação" (ARQUITETURA
-     * §12.1, ADR-0011 D2/D4/D5): {@code ACTIVE} ou {@code PAST_DUE} (grace)
-     * <b>e</b> {@code current_period_end} ainda não passado (com tolerância
-     * de relógio explícita, ver
-     * {@link SubscriptionVisibilitySql#DEFAULT_PERIOD_END_TOLERANCE_SECONDS}).
-     * O segundo requisito evita a falha aberta em que uma subscrição cujo
-     * período já terminou continua a conceder visibilidade só porque o job
-     * de cancelamento ({@code GraceExpiryJob}/{@code NonRenewalPeriodEndJob}) ainda
-     * não correu — o predicado deixa de depender desse job para negar
-     * acesso.
+     * §12.1, ADR-0011 D2/D4/D5, ADR-0018 D13): {@code ACTIVE} com
+     * {@code current_period_end} ainda não passado (com tolerância de relógio
+     * explícita, ver
+     * {@link SubscriptionVisibilitySql#DEFAULT_PERIOD_END_TOLERANCE_SECONDS}),
+     * <b>ou</b> {@code PAST_DUE} dentro da graça ({@code grace_ends_at} ainda
+     * não passado). Ambos os fins são comparados na leitura (falha fechada): o
+     * predicado nunca depende de o job de cancelamento
+     * ({@code GraceExpiryJob}/{@code NonRenewalPeriodEndJob}) já ter corrido.
      *
      * <p>Este é o método que a composição de P1 em {@code providers}
      * (ADR-0011 D3, {@code ProvidersApi.checkEligibility}) deve chamar — não
      * uma reimplementação local da regra.
      */
     boolean isVisibilityEligible(UUID providerId);
-
-    /** Todas as subscrições no estado indicado — usado pela reconciliação para varrer candidatas por estado. */
-    java.util.List<Subscription> findByStatus(SubscriptionStatus status);
 
     // --- ADR-0018: pagador, preço acordado, ciclo de renovação conduzido por nós ---
 
@@ -123,8 +116,25 @@ public interface SubscriptionLifecycle {
      * {@code grace_ends_at + LATE_PAYMENT_TOLERANCE} (D28), haja ou não o
      * {@code GraceExpiryJob} corrido. Qualquer outra divergência de ciclo é um
      * defeito de quem chama: {@link IllegalArgumentException} ({@code CYCLE_MISMATCH}).
+     *
+     * <p>{@code paidAmountCents} é o montante da linha de pagamento: se difere do preço
+     * acordado, nada se aplica e o resultado é {@code AMOUNT_MISMATCH}.
      */
-    PaymentApplication confirmPayment(UUID subscriptionId, Instant cycleStart, Instant paidAt);
+    PaymentApplication confirmPayment(UUID subscriptionId, Instant cycleStart, Instant paidAt, long paidAmountCents);
+
+    /**
+     * Conveniência de fixtures: confirma pelo <b>próprio</b> preço acordado, pelo que a verificação de
+     * montante é vazia. Nenhum caminho de produção a usa ({@code payments} passa o montante do pagamento);
+     * os testes de outros módulos devem migrar para a forma com montante, e este método sair.
+     *
+     * @deprecated sem verificação de montante; usar {@link #confirmPayment(UUID, Instant, Instant, long)}.
+     */
+    @Deprecated
+    default PaymentApplication confirmPayment(UUID subscriptionId, Instant cycleStart, Instant paidAt) {
+        long agreed = findById(subscriptionId).map(Subscription::agreedAmountCents)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown subscription"));
+        return confirmPayment(subscriptionId, cycleStart, paidAt, agreed);
+    }
 
     /** Subscrições {@code ACTIVE} com período terminado e sem não-renovação — candidatas ao push de renovação. */
     List<UUID> findDueForRenewal(Instant now, int limit);

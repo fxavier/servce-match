@@ -126,17 +126,22 @@ public class ChargeOutcomeApplier {
                     CorrelationIdSupport.currentOrNull(), row.ref());
             return;
         }
-        // TODO_PAYTEK: assume-se que o gateway impõe o expiration_datetime que enviámos (não está documentado);
-        // se não impuser, um pagamento depois de expires_at fica com o instante de expiração, nunca o observado.
-        // O gateway impõe o expiration_datetime que enviámos: o pagamento ocorreu até expires_at, mesmo que só
-        // o observemos mais tarde (webhook tardio, reconciliação). Senão um push válido dentro da graça seria TERMINAL.
+        // TODO_PAYTEK: assume-se que o gateway impõe o expiration_datetime que enviámos (não está documentado).
+        // Assim o pagamento ocorreu até expires_at, mesmo que só o observemos mais tarde (webhook tardio,
+        // reconciliação); senão um push válido dentro da graça seria TERMINAL. Se não impuser, um pagamento
+        // posterior fica com o instante de expiração, nunca o observado.
         Instant paidAt = row.expiresAt() != null && row.expiresAt().isBefore(observedAt) ? row.expiresAt() : observedAt;
         boolean review;
         try {
-            PaymentApplication result = billing.confirmPayment(subscriptionId, row.cycleStart(), paidAt);
+            PaymentApplication result = billing.confirmPayment(subscriptionId, row.cycleStart(), paidAt, row.amountCents());
             // ALREADY_APPLIED da mesma referência é recuperação/corrida webhook-reconciliação: não é duplicado.
-            review = result == PaymentApplication.TERMINAL;
-            if (review) {
+            review = result == PaymentApplication.TERMINAL || result == PaymentApplication.AMOUNT_MISMATCH;
+            if (result == PaymentApplication.AMOUNT_MISMATCH) {
+                // Dinheiro recebido por um montante que não é o acordado: não se aplica, vai para operações.
+                log.warn("AMOUNT_MISMATCH: payment amount differs from the agreed price, not applied, flagged for operations "
+                        + "(correlation_id={}, subscriptionId={}, ref={})",
+                        CorrelationIdSupport.currentOrNull(), subscriptionId, row.ref());
+            } else if (review) {
                 log.warn("PAID_AFTER_TERMINAL: payment succeeded after the subscription ended, flagged for operations "
                         + "(correlation_id={}, subscriptionId={}, ref={})",
                         CorrelationIdSupport.currentOrNull(), subscriptionId, row.ref());

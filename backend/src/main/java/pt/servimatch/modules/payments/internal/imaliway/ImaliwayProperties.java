@@ -28,8 +28,14 @@ public record ImaliwayProperties(
         Duration webhookTolerance,
         Duration httpTimeout) {
 
+    /** Teto da tolerância do {@code X-Webhook-Timestamp}: uma janela larga alarga o tempo de replay de um corpo capturado. */
+    public static final Duration MAX_WEBHOOK_TOLERANCE = Duration.ofMinutes(10);
+
     public ImaliwayProperties {
         webhookTolerance = webhookTolerance == null ? Duration.ofMinutes(5) : webhookTolerance;
+        if (webhookTolerance.isNegative() || webhookTolerance.isZero() || webhookTolerance.compareTo(MAX_WEBHOOK_TOLERANCE) > 0) {
+            throw new IllegalArgumentException("IMALIWAY_WEBHOOK_TOLERANCE must be positive and at most " + MAX_WEBHOOK_TOLERANCE);
+        }
         httpTimeout = httpTimeout == null ? Duration.ofSeconds(10) : httpTimeout;
     }
 

@@ -333,4 +333,34 @@ class ChargeOutcomeApplierIntegrationTest {
         assertThat(h.payment(ref).status()).isEqualTo("EXPIRED");
         assertThat(subscription.id()).isNotEqualTo(UUID.randomUUID());
     }
+
+    @Test
+    void payingTheStarterPriceNeverActivatesAfterThePlanWasRepointedToPremium() {
+        // O ataque: push de 45,00 enviado; o plano é reapontado para um de 99,00 (a guarda HTTP falhou ou foi contornada);
+        // o pagador aprova os 45,00. A defesa em profundidade recusa aplicar e marca o pagamento para operações.
+        Subscription subscription = h.pending(4500);
+        ChargeRef ref = pushFor(subscription);
+        UUID premium = pt.servimatch.testsupport.TestDatabase.createPlan(h.jdbc, 9900);
+        h.lifecycle.createPending(subscription.providerId(), premium, PaymentsHarness.PAYER);
+        assertThat(h.reload(subscription.id()).agreedAmountCents()).isEqualTo(9900L);
+
+        h.applier.apply(ref, new ChargeStatus.Succeeded(h.clock.instant()));
+
+        assertThat(h.reload(subscription.id()).status()).isEqualTo(SubscriptionStatus.PENDING);
+        assertThat(h.payment(ref).status()).isEqualTo("SUCCEEDED");
+        assertThat(flagged(ref)).isTrue();
+        assertThat(h.eventsOf(SubscriptionActivated.class)).isEmpty();
+    }
+
+    @Test
+    void aRenewalPaidForTheWrongAmountIsNotAppliedEither() {
+        Subscription active = h.activeEndedAgo(Duration.ofHours(1));
+        ChargeRef ref = pushFor(active);
+        h.jdbc.sql("UPDATE subscription SET agreed_amount_cents = 9900 WHERE id = :id").param("id", active.id()).update();
+
+        h.applier.apply(ref, new ChargeStatus.Succeeded(h.clock.instant()));
+
+        assertThat(h.reload(active.id()).status()).isEqualTo(SubscriptionStatus.PAST_DUE);
+        assertThat(flagged(ref)).isTrue();
+    }
 }

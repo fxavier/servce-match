@@ -54,7 +54,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
 @AutoConfigureMockMvc
-@ActiveProfiles("payments-it")
+@ActiveProfiles({"payments-it", "test"})
 class PaymentsApiIntegrationTest {
 
     private static final String HMAC_KEY = "placeholder-hmac-key-for-api-tests";
@@ -299,7 +299,15 @@ class PaymentsApiIntegrationTest {
                 .andExpect(jsonPath("$.chargeStatus").value("PAYER_REJECTED"));
         assertThat(subscriptionStatus(sub)).isEqualTo("PENDING");
 
+        // M1: pausa de 10 min depois de uma recusa; o contrato não documenta 429, responde-se 409 com Retry-After.
         chargeStatusCode = 200;
+        mockMvc.perform(post("/v1/subscriptions/me/payments").with(provider(sub)))
+                .andExpect(status().isConflict())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().exists("Retry-After"));
+        // Passado o tempo (recua-se o relógio das linhas, não há relógio injetável no contentor Spring):
+        jdbcClient.sql("UPDATE payment SET created_at = created_at - interval '11 minutes' WHERE subscription_id IN "
+                + "(SELECT s.id FROM subscription s JOIN provider_profile pp ON pp.id = s.provider_id JOIN users u ON u.id = pp.user_id "
+                + "WHERE u.keycloak_sub = :sub)").param("sub", sub).update();
         mockMvc.perform(post("/v1/subscriptions/me/payments").with(provider(sub)))
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.chargeStatus").value("PUSH_SENT"))
@@ -365,6 +373,8 @@ class PaymentsApiIntegrationTest {
         UUID planId = TestDatabase.createPlan(jdbcClient, 4500);
         String sub = registerProvider();
         checkout(sub, planId);
+        // Com o push vivo o pagador não muda (H1); expirado o push, muda.
+        jdbcClient.sql("UPDATE payment SET status = 'EXPIRED' WHERE transaction_id IS NOT NULL AND status IN ('SUBMITTING', 'PENDING')").update();
 
         String response = mockMvc.perform(put("/v1/subscriptions/me/payer").with(provider(sub)).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"payerMsisdn\":\"+258860000099\",\"wallet\":\"EMOLA\"}"))
@@ -484,5 +494,55 @@ class PaymentsApiIntegrationTest {
         assertThat(lines).isNotEmpty();
         assertThat(lines).noneMatch(line -> NATIONAL_NUMBER.matcher(line).find());
         assertThat(lines).noneMatch(line -> line.contains("840000012") || line.contains("810000000") || line.contains("860000099"));
+    }
+
+    @Test
+    void youCannotPayTheStarterPriceAndGetPremium() throws Exception {
+        UUID starter = TestDatabase.createPlan(jdbcClient, 4500);
+        UUID premium = TestDatabase.createPlan(jdbcClient, 9900);
+        String sub = registerProvider();
+        checkout(sub, starter);
+        assertThat(chargeBodies).hasSize(1);
+
+        // Com o push de 45,00 vivo, tentar reapontar para o plano de 99,00 (mesmo pagador) é recusado...
+        mockMvc.perform(post("/v1/subscriptions").with(provider(sub)).contentType(MediaType.APPLICATION_JSON)
+                        .content(checkoutBody(premium, MSISDN, "MPESA")))
+                .andExpect(status().isConflict())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+        // ... e mudar o pagador por baixo do push também.
+        mockMvc.perform(put("/v1/subscriptions/me/payer").with(provider(sub)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"payerMsisdn\":\"+258860000099\",\"wallet\":\"EMOLA\"}"))
+                .andExpect(status().isConflict());
+
+        mockMvc.perform(get("/v1/subscriptions/me").with(provider(sub)))
+                .andExpect(jsonPath("$.agreedPrice.amountCents").value(4500))
+                .andExpect(jsonPath("$.status").value("PENDING"));
+        assertThat(chargeBodies).hasSize(1);
+        // O mesmo plano e pagador continua idempotente.
+        mockMvc.perform(post("/v1/subscriptions").with(provider(sub)).contentType(MediaType.APPLICATION_JSON)
+                        .content(checkoutBody(starter, MSISDN, "MPESA")))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.chargeStatus").value("ALREADY_PENDING"));
+    }
+
+    @Test
+    void checkoutIsThrottledAfterThreePushesInAnHour() throws Exception {
+        UUID planId = TestDatabase.createPlan(jdbcClient, 4500);
+        String sub = registerProvider();
+        checkout(sub, planId);
+        for (int i = 0; i < 2; i++) {
+            jdbcClient.sql("UPDATE payment SET status = 'EXPIRED' WHERE transaction_id IS NOT NULL AND status IN ('SUBMITTING', 'PENDING')").update();
+            mockMvc.perform(post("/v1/subscriptions/me/payments").with(provider(sub))).andExpect(status().isAccepted());
+        }
+        jdbcClient.sql("UPDATE payment SET status = 'EXPIRED' WHERE transaction_id IS NOT NULL AND status IN ('SUBMITTING', 'PENDING')").update();
+        int sent = chargeBodies.size();
+
+        mockMvc.perform(post("/v1/subscriptions/me/payments").with(provider(sub)))
+                .andExpect(status().isConflict())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().exists("Retry-After"));
+        mockMvc.perform(post("/v1/subscriptions").with(provider(sub)).contentType(MediaType.APPLICATION_JSON)
+                        .content(checkoutBody(planId, MSISDN, "MPESA")))
+                .andExpect(status().isConflict())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().exists("Retry-After"));
+        assertThat(chargeBodies).hasSize(sent);
     }
 }

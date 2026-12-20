@@ -129,6 +129,10 @@ class WebhookIngestServiceIntegrationTest {
         assertThat(h.reload(subscription.id()).status()).isEqualTo(SubscriptionStatus.PENDING);
         assertThat(h.payment(ref).status()).isEqualTo("PENDING");
         assertThat(rows(eventId)).isZero();
+        // M2: do webhook não autenticado guarda-se só o SHA-256 e o tamanho, nunca o corpo.
+        String payload = h.jdbc.sql("SELECT payload::text FROM payment_gateway_event WHERE signature_verified = false AND error_detail LIKE :like")
+                .param("like", "%" + eventId + "%").query(String.class).single();
+        assertThat(payload).contains("sha256").contains("size").doesNotContain(ref.value()).doesNotContain("payment.success");
         assertThat(h.jdbc.sql("SELECT count(*) FROM payment_gateway_event WHERE signature_verified = false AND error_detail LIKE :like")
                 .param("like", "%" + eventId + "%").query(Long.class).single()).isEqualTo(1);
 

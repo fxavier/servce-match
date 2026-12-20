@@ -195,17 +195,15 @@ class SubscriptionLifecycleStateMachineTest {
     void gatingReflectsCurrentStatus() {
         UUID provider = providerId();
         Subscription subscription = pending(provider);
-        assertThat(lifecycle.hasActiveSubscription(provider)).isFalse();
         assertThat(lifecycle.isVisibilityEligible(provider)).isFalse();
 
         lifecycle.confirmPayment(subscription.id(), null, Instant.now());
-        assertThat(lifecycle.hasActiveSubscription(provider)).isTrue();
+        assertThat(lifecycle.findById(subscription.id()).orElseThrow().status()).isEqualTo(SubscriptionStatus.ACTIVE);
         assertThat(lifecycle.isVisibilityEligible(provider)).isTrue();
 
         UUID other = providerId();
         Subscription ended = activeEnded(other, Duration.ofHours(1));
         lifecycle.beginCharge(ended.id(), Instant.now());
-        assertThat(lifecycle.hasActiveSubscription(other)).isFalse();
         assertThat(lifecycle.isVisibilityEligible(other)).isTrue();
     }
 

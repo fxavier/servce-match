@@ -110,6 +110,17 @@ public class DefaultSubscriptionCharging implements SubscriptionCharging {
         };
     }
 
+    @Override
+    public Optional<Duration> retryAfter(UUID subscriptionId) {
+        Instant now = clock.instant();
+        return PushThrottle.retryAfter(payments.pushesSince(subscriptionId, now.minus(PushThrottle.WINDOW)), now);
+    }
+
+    @Override
+    public boolean hasLivePush(UUID subscriptionId) {
+        return payments.hasLivePush(subscriptionId);
+    }
+
     /** T1, com uma segunda tentativa se o que o bloqueava era um push já expirado. */
     private Prepared prepare(UUID subscriptionId) {
         Prepared prepared = transactions.execute(tx -> openCycle(subscriptionId));
@@ -124,6 +135,12 @@ public class DefaultSubscriptionCharging implements SubscriptionCharging {
         Optional<ChargeTicket> ticket = billing.beginCharge(subscriptionId, now);
         if (ticket.isEmpty()) {
             return Prepared.of(ChargeOutcome.NOT_CHARGEABLE, null);
+        }
+        // Um push vivo já existente (ALREADY_PENDING) não conta como novo envio; senão aplica-se o limite (M1).
+        if (payments.findLiveFor(ticket.get().subscriptionId(), ticket.get().cycleStart()).isEmpty()
+                && PushThrottle.retryAfter(payments.pushesSince(subscriptionId, now.minus(PushThrottle.WINDOW)), now).isPresent()) {
+            log.info("Push throttled (correlation_id={}, subscriptionId={})", CorrelationIdSupport.currentOrNull(), subscriptionId);
+            return Prepared.of(ChargeOutcome.THROTTLED, ticket.get());
         }
         ChargeRef ref = ChargeRef.random(random);
         Instant expiresAt = now.plus(pushTtl);

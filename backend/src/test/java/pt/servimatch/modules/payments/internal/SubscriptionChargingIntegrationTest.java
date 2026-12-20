@@ -117,6 +117,7 @@ class SubscriptionChargingIntegrationTest {
         assertThat(h.eventsOf(SubscriptionPastDue.class)).isEmpty();
         assertThat(h.eventsOf(SubscriptionChargeRequested.class)).isEmpty();
         assertThat(h.paymentStatuses(subscription.id())).containsExactly("FAILED");
+        h.clock.advance(Duration.ofMinutes(11)); // pausa depois de uma recusa (M1)
         assertThat(h.charging.charge(subscription.id())).isEqualTo(ChargeOutcome.PUSH_SENT);
     }
 
@@ -231,5 +232,48 @@ class SubscriptionChargingIntegrationTest {
         assertThat(PaymentsProperties.of(Duration.ofHours(2)).pushTtl()).isEqualTo(BillingCalendar.LATE_PAYMENT_TOLERANCE);
         assertThat(PaymentsProperties.of(Duration.ofMinutes(5)).pushTtl()).isEqualTo(Duration.ofMinutes(5));
         assertThat(PaymentsProperties.of(null).pushTtl()).isEqualTo(BillingCalendar.LATE_PAYMENT_TOLERANCE);
+    }
+
+    @Test
+    void theFourthPushInAnHourIsThrottledWithoutCallingTheGatewayAndFreesUpAfterTheWait() {
+        Subscription subscription = h.pending(4500);
+        for (int i = 0; i < 3; i++) {
+            assertThat(h.charging.charge(subscription.id())).isEqualTo(ChargeOutcome.PUSH_SENT);
+            h.applier.apply(h.liveRefOf(subscription.id()), new ChargeStatus.Expired());
+            h.clock.advance(Duration.ofMinutes(1));
+        }
+        int sent = h.gateway.charges.size();
+
+        assertThat(h.charging.charge(subscription.id())).isEqualTo(ChargeOutcome.THROTTLED);
+
+        assertThat(h.gateway.charges).hasSize(sent);
+        assertThat(h.charging.retryAfter(subscription.id())).isPresent();
+        h.clock.advance(h.charging.retryAfter(subscription.id()).orElseThrow().plusSeconds(1));
+        assertThat(h.charging.charge(subscription.id())).isEqualTo(ChargeOutcome.PUSH_SENT);
+    }
+
+    @Test
+    void aRejectedPushImposesATenMinuteCooldownBeforeTheNextOne() {
+        Subscription subscription = h.pending(4500);
+        h.gateway.willRespond(new ChargeStatus.Failed("INSUFFICIENT_BALANCE"));
+        assertThat(h.charging.charge(subscription.id())).isEqualTo(ChargeOutcome.PAYER_REJECTED);
+
+        assertThat(h.charging.charge(subscription.id())).isEqualTo(ChargeOutcome.THROTTLED);
+        h.clock.advance(Duration.ofMinutes(10).plusSeconds(1));
+
+        assertThat(h.charging.charge(subscription.id())).isEqualTo(ChargeOutcome.PUSH_SENT);
+    }
+
+    @Test
+    void aLivePushIsStillReportedAsAlreadyPendingNotThrottled() {
+        Subscription subscription = h.pending(4500);
+        for (int i = 0; i < 2; i++) {
+            h.charging.charge(subscription.id());
+            h.applier.apply(h.liveRefOf(subscription.id()), new ChargeStatus.Expired());
+        }
+        h.charging.charge(subscription.id());
+
+        assertThat(h.charging.charge(subscription.id())).isEqualTo(ChargeOutcome.ALREADY_PENDING);
+        assertThat(h.charging.hasLivePush(subscription.id())).isTrue();
     }
 }

@@ -16,4 +16,13 @@ import java.util.UUID;
 public interface SubscriptionCharging {
 
     ChargeOutcome charge(UUID subscriptionId);
+
+    /** Quanto esperar até a subscrição poder receber novo push ({@link ChargeOutcome#THROTTLED}); vazio se já pode. */
+    java.util.Optional<java.time.Duration> retryAfter(UUID subscriptionId);
+
+    /**
+     * {@code true} se a subscrição tem um push vivo. Enquanto existir, o plano, o preço e o
+     * pagador não podem mudar: o pagador aprovaria um valor e a subscrição ficaria com outro.
+     */
+    boolean hasLivePush(UUID subscriptionId);
 }

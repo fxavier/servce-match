@@ -15,7 +15,7 @@ import java.util.UUID;
  * <p>Este DTO não é usado para decidir nada: é uma cópia dos factos da
  * subscrição para o prestador ver. O <em>gating</em> em si nunca lê este
  * corpo de resposta — é resolvido no servidor por
- * {@code SubscriptionLifecycle.isVisibilityEligible}/{@code hasActiveSubscription}
+ * {@code SubscriptionLifecycle.isVisibilityEligible}
  * (CLAUDE.md §4: a UI só espelha o que o servidor decide).
  */
 public record SubscriptionResponse(

@@ -75,7 +75,7 @@ public class JdbcPaymentGatewayEventRepository {
      * fica sempre livre para o evento genuíno, mesmo que um forjado com o
      * mesmo id alegado tenha chegado primeiro.
      *
-     * <p>O corpo completo continua gravado ({@code payload}) e o
+     * <p>O corpo <b>não</b> é gravado (M2): {@code payload} traz só o resumo (SHA-256 e tamanho) e o
      * {@code raw_event_id} que o remetente alegou fica em
      * {@code error_detail}, para que a auditoria/forense não perca nada
      * do que a gravação anterior dava — só deixa de competir pela

@@ -30,7 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** {@code /v1/admin/subscription-plans} ponta a ponta (AC4/AC6 do run mozambique-market). */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
 @AutoConfigureMockMvc
-@ActiveProfiles("payments-it")
+@ActiveProfiles({"payments-it", "test"})
 class AdminSubscriptionPlanControllerIntegrationTest {
 
     private static final String PREMIUM = "premium";

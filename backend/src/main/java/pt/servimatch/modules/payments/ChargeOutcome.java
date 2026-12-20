@@ -11,5 +11,7 @@ public enum ChargeOutcome {
     /** O gateway recusou (saldo, conta, limite). */
     PAYER_REJECTED,
     /** Sem resposta conclusiva; resolve-se por webhook ou reconciliação. */
-    OUTCOME_UNKNOWN
+    OUTCOME_UNKNOWN,
+    /** Limite de pushes por subscrição atingido (por hora, por dia ou pausa depois de uma falha); ver {@link SubscriptionCharging#retryAfter}. */
+    THROTTLED
 }

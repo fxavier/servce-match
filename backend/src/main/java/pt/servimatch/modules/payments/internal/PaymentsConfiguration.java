@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import pt.servimatch.modules.payments.PaymentGateway;
 import pt.servimatch.modules.payments.internal.imaliway.ImaliwayPaymentGateway;
 import pt.servimatch.modules.payments.internal.imaliway.ImaliwayProperties;
@@ -22,7 +24,7 @@ import java.time.Duration;
  * {@code IMALIWAY_CLIENT_ID}, {@code IMALIWAY_API_KEY}, {@code IMALIWAY_PUBLIC_KEY} (PEM),
  * {@code IMALIWAY_STORE_ACCOUNT}, {@code IMALIWAY_WEBHOOK_SECRET},
  * {@code IMALIWAY_PUSH_TTL} (omissão e teto: 15 min, ver {@link PaymentsProperties}),
- * {@code IMALIWAY_WEBHOOK_TOLERANCE} (omissão 5 min), {@code IMALIWAY_HTTP_TIMEOUT}
+ * {@code IMALIWAY_WEBHOOK_TOLERANCE} (omissão 5 min, teto 10 min: falha o arranque), {@code IMALIWAY_HTTP_TIMEOUT}
  * (omissão 10 s).
  */
 @Configuration
@@ -42,7 +44,14 @@ public class PaymentsConfiguration {
             @Value("${IMALIWAY_STORE_ACCOUNT:}") String storeAccount,
             @Value("${IMALIWAY_WEBHOOK_SECRET:}") String webhookSecret,
             @Value("${IMALIWAY_WEBHOOK_TOLERANCE:PT5M}") Duration webhookTolerance,
-            @Value("${IMALIWAY_HTTP_TIMEOUT:PT10S}") Duration httpTimeout) {
+            @Value("${IMALIWAY_HTTP_TIMEOUT:PT10S}") Duration httpTimeout,
+            Environment environment) {
+        // As credenciais viajam neste URL: só HTTP em local/dev/test (falha o arranque, nunca em silêncio).
+        if (baseUrl == null || !baseUrl.trim().toLowerCase(java.util.Locale.ROOT).startsWith("https://")) {
+            if (!environment.acceptsProfiles(Profiles.of("local", "dev", "test"))) {
+                throw new IllegalStateException("IMALIWAY_BASE_URL must use https outside the local, dev and test profiles");
+            }
+        }
         return new ImaliwayProperties(baseUrl, clientId, apiKey, publicKey, storeAccount, webhookSecret,
                 webhookTolerance, httpTimeout);
     }

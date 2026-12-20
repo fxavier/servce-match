@@ -174,21 +174,12 @@ public class DefaultSubscriptionLifecycle implements SubscriptionLifecycle {
         if (s.payer() == null || !(first || inGrace)) {
             return Optional.empty();
         }
-        // D20: o preço é o acordado; o plano (ativo ou não) só serve de recurso para linhas antigas sem preço.
-        long amountCents;
-        String currency;
-        if (s.agreedAmountCents() != null) {
-            amountCents = s.agreedAmountCents();
-            currency = s.agreedCurrency();
-        } else {
-            SubscriptionPlan plan = planRepository.findById(s.planId()).orElseThrow();
-            log.info("Subscription without agreed price, falling back to the plan price (correlation_id={}, subscriptionId={})",
-                    CorrelationIdSupport.currentOrNull(), s.id());
-            amountCents = plan.priceAmountCents();
-            currency = plan.priceCurrency();
+        // D8/D20: cobra-se sempre o preço acordado, nunca o do plano corrente; sem preço acordado não há cobrança.
+        if (s.agreedAmountCents() == null || s.agreedCurrency() == null) {
+            throw new IllegalStateException("Subscription without agreed price: " + s.id());
         }
         return Optional.of(new ChargeTicket(s.id(), s.providerId(), first ? null : s.currentPeriodEnd(),
-                amountCents, currency, s.payer()));
+                s.agreedAmountCents(), s.agreedCurrency(), s.payer()));
     }
 
     @Override
@@ -201,22 +192,22 @@ public class DefaultSubscriptionLifecycle implements SubscriptionLifecycle {
 
     @Override
     @Transactional
-    public PaymentApplication confirmPayment(UUID subscriptionId, Instant cycleStart, Instant paidAt) {
+    public PaymentApplication confirmPayment(UUID subscriptionId, Instant cycleStart, Instant paidAt, long paidAmountCents) {
         Subscription current = subscriptionRepository.findById(subscriptionId)
                 .orElseThrow(() -> new IllegalArgumentException("Unknown subscription"));
         SubscriptionPlan plan = planRepository.findById(current.planId()).orElseThrow();
         Instant start = cycleStart == null ? paidAt : cycleStart;
         Instant end = BillingCalendar.addInterval(start, plan.billingInterval());
         boolean applied = cycleStart == null
-                ? subscriptionRepository.applyFirstPayment(subscriptionId, start, end)
+                ? subscriptionRepository.applyFirstPayment(subscriptionId, start, end, paidAmountCents)
                 : subscriptionRepository.applyRenewalPayment(subscriptionId, start, end, paidAt,
-                        BillingCalendar.LATE_PAYMENT_TOLERANCE.toSeconds());
+                        BillingCalendar.LATE_PAYMENT_TOLERANCE.toSeconds(), paidAmountCents);
         if (applied) {
             events.publishEvent(new SubscriptionActivated(
                     current.id(), current.providerId(), current.planId(), start, end, paidAt));
             return PaymentApplication.APPLIED;
         }
-        return classifyUnappliedPayment(subscriptionRepository.findById(subscriptionId).orElseThrow(), cycleStart);
+        return classifyUnappliedPayment(subscriptionRepository.findById(subscriptionId).orElseThrow(), cycleStart, paidAmountCents);
     }
 
     /**
@@ -226,7 +217,7 @@ public class DefaultSubscriptionLifecycle implements SubscriptionLifecycle {
      * corrente é pagamento fora da janela D28 (terminal, vai para operações);
      * qualquer outra divergência é um defeito de quem chama, não um no-op.
      */
-    private PaymentApplication classifyUnappliedPayment(Subscription after, Instant cycleStart) {
+    private PaymentApplication classifyUnappliedPayment(Subscription after, Instant cycleStart, long paidAmountCents) {
         if (after.status().isTerminal()) {
             return PaymentApplication.TERMINAL;
         }
@@ -234,6 +225,11 @@ public class DefaultSubscriptionLifecycle implements SubscriptionLifecycle {
                 && (cycleStart == null || cycleStart.isBefore(after.currentPeriodEnd()));
         if (applied) {
             return PaymentApplication.ALREADY_APPLIED;
+        }
+        if (after.agreedAmountCents() == null || after.agreedAmountCents() != paidAmountCents) {
+            log.warn("AMOUNT_MISMATCH: paid amount differs from the agreed price, not applied (correlation_id={}, subscriptionId={})",
+                    CorrelationIdSupport.currentOrNull(), after.id());
+            return PaymentApplication.AMOUNT_MISMATCH;
         }
         if (after.status() == SubscriptionStatus.PAST_DUE && cycleStart != null
                 && cycleStart.equals(after.currentPeriodEnd())) {
@@ -275,20 +271,8 @@ public class DefaultSubscriptionLifecycle implements SubscriptionLifecycle {
     }
 
     @Override
-    public boolean hasActiveSubscription(UUID providerId) {
-        return subscriptionRepository.findNonTerminalByProvider(providerId)
-                .map(s -> s.status() == SubscriptionStatus.ACTIVE)
-                .orElse(false);
-    }
-
-    @Override
     public boolean isVisibilityEligible(UUID providerId) {
         return subscriptionRepository.isVisibilityEligible(
                 providerId, SubscriptionVisibilitySql.DEFAULT_PERIOD_END_TOLERANCE_SECONDS);
-    }
-
-    @Override
-    public List<Subscription> findByStatus(SubscriptionStatus status) {
-        return subscriptionRepository.findByStatus(status);
     }
 }

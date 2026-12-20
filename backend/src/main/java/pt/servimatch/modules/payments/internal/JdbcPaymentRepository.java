@@ -91,6 +91,33 @@ public class JdbcPaymentRepository {
                 .optional();
     }
 
+    /** {@code true} se a subscrição tem algum push vivo (qualquer ciclo). */
+    public boolean hasLivePush(UUID subscriptionId) {
+        return jdbcClient.sql("""
+                        SELECT EXISTS (SELECT 1 FROM payment WHERE subscription_id = :subscriptionId
+                                       AND transaction_id IS NOT NULL AND status IN ('SUBMITTING', 'PENDING'))
+                        """)
+                .param("subscriptionId", subscriptionId)
+                .query(Boolean.class)
+                .single();
+    }
+
+    /** Pushes da subscrição desde {@code since}, do mais recente para o mais antigo — base do limite de envio. */
+    public List<PushAttempt> pushesSince(UUID subscriptionId, Instant since) {
+        return jdbcClient.sql("""
+                        SELECT created_at, status FROM payment
+                        WHERE subscription_id = :subscriptionId AND transaction_id IS NOT NULL AND created_at > :since
+                        ORDER BY created_at DESC
+                        """)
+                .param("subscriptionId", subscriptionId)
+                .param("since", Timestamp.from(since))
+                .query((rs, n) -> new PushAttempt(rs.getTimestamp("created_at").toInstant(), rs.getString("status")))
+                .list();
+    }
+
+    public record PushAttempt(Instant createdAt, String status) {
+    }
+
     public Optional<PaymentRow> findByRef(ChargeRef ref) {
         return jdbcClient.sql("SELECT " + COLUMNS + " FROM payment WHERE transaction_id = :ref")
                 .param("ref", ref.value())

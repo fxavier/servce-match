@@ -487,21 +487,6 @@ class SubscriptionRenewalCycleTest {
         assertThat(eventsOf(SubscriptionChargeRequested.class, subscription.id()).getFirst().occurredAt()).isEqualTo(fixed);
     }
 
-    @Test
-    void aLegacyRowWithoutAgreedPriceFallsBackToThePlanPrice() {
-        // Linhas anteriores à V24 não têm preço acordado; createPending (transição de produção) já o escreve
-        // — ver createPendingStoresTheAgreedPriceAndPayerAndLaterPlanPriceChangesDoNotMoveIt. O UPDATE é só
-        // para reproduzir a linha legada.
-        Subscription subscription = pending(4500);
-        jdbc.sql("UPDATE subscription SET agreed_amount_cents = NULL, agreed_currency = NULL WHERE id = :id")
-                .param("id", subscription.id()).update();
-
-        ChargeTicket ticket = lifecycle.beginCharge(subscription.id(), Instant.now()).orElseThrow();
-
-        assertThat(ticket.amountCents()).isEqualTo(4500L);
-        assertThat(ticket.currency()).isNotBlank();
-    }
-
     // --- eventos e PII ---
 
     @Test
@@ -531,5 +516,26 @@ class SubscriptionRenewalCycleTest {
         assertThatThrownBy(() -> lifecycle.confirmPayment(subscription.id(), Instant.now(), Instant.now()))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThat(lifecycle.findById(subscription.id()).orElseThrow().status()).isEqualTo(SubscriptionStatus.PENDING);
+    }
+
+    @Test
+    void aPaymentForADifferentAmountThanTheAgreedPriceIsNeverApplied() {
+        Subscription subscription = pending(4500);
+
+        assertThat(lifecycle.confirmPayment(subscription.id(), null, Instant.now(), 4499L)).isEqualTo(PaymentApplication.AMOUNT_MISMATCH);
+        assertThat(lifecycle.findById(subscription.id()).orElseThrow().status()).isEqualTo(SubscriptionStatus.PENDING);
+        assertThat(eventsOf(SubscriptionActivated.class, subscription.id())).isEmpty();
+
+        assertThat(lifecycle.confirmPayment(subscription.id(), null, Instant.now(), 4500L)).isEqualTo(PaymentApplication.APPLIED);
+    }
+
+    @Test
+    void aRenewalForADifferentAmountThanTheAgreedPriceStaysPastDue() {
+        Subscription active = activeWithPeriodEndedAgo(Duration.ofHours(1));
+        ChargeTicket ticket = lifecycle.beginCharge(active.id(), Instant.now()).orElseThrow();
+
+        assertThat(lifecycle.confirmPayment(active.id(), ticket.cycleStart(), Instant.now(), ticket.amountCents() + 1))
+                .isEqualTo(PaymentApplication.AMOUNT_MISMATCH);
+        assertThat(lifecycle.findById(active.id()).orElseThrow().status()).isEqualTo(SubscriptionStatus.PAST_DUE);
     }
 }

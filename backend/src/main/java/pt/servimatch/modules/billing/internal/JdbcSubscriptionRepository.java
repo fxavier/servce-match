@@ -54,9 +54,8 @@ public class JdbcSubscriptionRepository {
      * teria de ser estável de qualquer forma).
      *
      * <p><b>Não é um método de gating.</b> Devolve subscrições
-     * {@code EXPIRED}/{@code CANCELLED} sem qualquer filtro — a decisão de
-     * quem pode operar cabe a {@link #isVisibilityEligible} /
-     * {@code hasActiveSubscription}, nunca a este método.
+     * {@code CANCELLED} sem qualquer filtro — a decisão de quem pode operar
+     * cabe a {@link #isVisibilityEligible}, nunca a este método.
      */
     public Optional<Subscription> findMostRecentByProvider(UUID providerId) {
         return jdbcClient.sql(SELECT + " WHERE provider_id = :providerId ORDER BY created_at DESC, id DESC LIMIT 1")
@@ -80,13 +79,6 @@ public class JdbcSubscriptionRepository {
                 .param("visibilityToleranceSeconds", visibilityToleranceSeconds)
                 .query(Boolean.class)
                 .single());
-    }
-
-    public List<Subscription> findByStatus(SubscriptionStatus status) {
-        return jdbcClient.sql(SELECT + " WHERE status = :status")
-                .param("status", status.name())
-                .query(JdbcSubscriptionRepository::mapRow)
-                .list();
     }
 
     // --- ADR-0018: pagador, preço acordado, ciclo de renovação ---
@@ -177,13 +169,14 @@ public class JdbcSubscriptionRepository {
      * Aplica o pagamento da primeira cobrança: {@code PENDING → ACTIVE} com o
      * período calculado por {@code billing}. {@code true} só se alterou a linha.
      */
-    public boolean applyFirstPayment(UUID id, Instant periodStart, Instant periodEnd) {
+    public boolean applyFirstPayment(UUID id, Instant periodStart, Instant periodEnd, long paidAmountCents) {
         return jdbcClient.sql("""
                         UPDATE subscription
                         SET status = 'ACTIVE', current_period_start = :start, current_period_end = :end, grace_ends_at = NULL
-                        WHERE id = :id AND status = 'PENDING'
+                        WHERE id = :id AND status = 'PENDING' AND agreed_amount_cents = :paidAmountCents
                         """)
                 .param("id", id)
+                .param("paidAmountCents", paidAmountCents)
                 .param("start", Timestamp.from(periodStart))
                 .param("end", Timestamp.from(periodEnd))
                 .update() > 0;
@@ -197,14 +190,17 @@ public class JdbcSubscriptionRepository {
      * da linha e de {@code paidAt}, nunca de o {@code GraceExpiryJob} já ter
      * corrido.
      */
-    public boolean applyRenewalPayment(UUID id, Instant cycleStart, Instant periodEnd, Instant paidAt, long toleranceSeconds) {
+    public boolean applyRenewalPayment(UUID id, Instant cycleStart, Instant periodEnd, Instant paidAt, long toleranceSeconds,
+                                       long paidAmountCents) {
         return jdbcClient.sql("""
                         UPDATE subscription
                         SET status = 'ACTIVE', current_period_start = :start, current_period_end = :end, grace_ends_at = NULL
                         WHERE id = :id AND status IN ('ACTIVE', 'PAST_DUE') AND current_period_end = :start
+                          AND agreed_amount_cents = :paidAmountCents
                           AND (status = 'ACTIVE' OR grace_ends_at + make_interval(secs => :toleranceSeconds) > :paidAt)
                         """)
                 .param("id", id)
+                .param("paidAmountCents", paidAmountCents)
                 .param("start", Timestamp.from(cycleStart))
                 .param("end", Timestamp.from(periodEnd))
                 .param("paidAt", Timestamp.from(paidAt))

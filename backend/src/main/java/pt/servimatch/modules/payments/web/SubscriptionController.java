@@ -45,7 +45,7 @@ import java.util.function.Function;
  *
  * <p>Os pedidos de leitura são <b>só leitura</b> — nunca decidem gating. O
  * <em>gating</em> é sempre resolvido no servidor por
- * {@link SubscriptionLifecycle#isVisibilityEligible}/{@code hasActiveSubscription}
+ * {@link SubscriptionLifecycle#isVisibilityEligible}
  * (ADR-0011); estes endpoints só espelham o estado para a UI.
  *
  * <p>O número pagador é PII: sai sempre mascarado, e um número inválido dá
@@ -92,6 +92,15 @@ public class SubscriptionController {
             return unprocessable("Plano de subscrição inexistente ou inativo.");
         }
 
+        // Com um push vivo, o pagador está a aprovar um valor concreto: não se muda plano nem pagador por baixo (H1).
+        Optional<Subscription> existing = subscriptionLifecycle.findByProvider(providerId.get());
+        if (existing.isPresent() && existing.get().status() == SubscriptionStatus.PENDING
+                && subscriptionCharging.hasLivePush(existing.get().id())
+                && (!existing.get().planId().equals(plan.get().id()) || !payer.get().equals(existing.get().payer()))) {
+            return problem(HttpStatus.CONFLICT, ProblemType.CONFLICT, "Conflito de estado",
+                    "Existe um pedido de pagamento em curso; aguarde que expire antes de mudar o plano ou o pagador.");
+        }
+
         // O duplo clique reutiliza a PENDING (e o push vivo) em vez de criar uma segunda.
         Subscription subscription;
         try {
@@ -108,6 +117,9 @@ public class SubscriptionController {
         if (outcome == ChargeOutcome.NOT_CHARGEABLE) {
             return unprocessable("Não há nada a cobrar nesta subscrição.");
         }
+        if (outcome == ChargeOutcome.THROTTLED) {
+            return throttled(subscription.id());
+        }
         Subscription current = subscriptionLifecycle.findById(subscription.id()).orElse(subscription);
         return ResponseEntity.status(HttpStatus.CREATED).body(SubscriptionCheckoutResponse.of(
                 current.id(), current.status().name(), payer.get(), outcome.name()));
@@ -122,6 +134,9 @@ public class SubscriptionController {
                 return problem(HttpStatus.CONFLICT, ProblemType.CONFLICT, "Conflito de estado",
                         "Não há nada a pagar agora nesta subscrição.");
             }
+            if (outcome == ChargeOutcome.THROTTLED) {
+                return throttled(subscription.id());
+            }
             PayerAccount payer = subscriptionLifecycle.findById(subscription.id()).orElse(subscription).payer();
             return ResponseEntity.status(HttpStatus.ACCEPTED).body(ChargeAttemptResponse.of(outcome.name(), payer));
         });
@@ -134,8 +149,13 @@ public class SubscriptionController {
         if (payer.isEmpty()) {
             return invalidPayer();
         }
-        return withMySubscription(jwt, subscription -> mutate(
-                () -> subscriptionLifecycle.changePayer(subscription.id(), payer.get())));
+        return withMySubscription(jwt, subscription -> {
+            if (!payer.get().equals(subscription.payer()) && subscriptionCharging.hasLivePush(subscription.id())) {
+                return problem(HttpStatus.CONFLICT, ProblemType.CONFLICT, "Conflito de estado",
+                        "Existe um pedido de pagamento em curso; aguarde que expire antes de mudar o pagador.");
+            }
+            return mutate(() -> subscriptionLifecycle.changePayer(subscription.id(), payer.get()));
+        });
     }
 
     @PostMapping("/v1/subscriptions/me/non-renewal")
@@ -184,6 +204,18 @@ public class SubscriptionController {
     private ResponseEntity<Object> subscriptionNotFound() {
         return problem(HttpStatus.NOT_FOUND, ProblemType.NOT_FOUND, "Subscrição não encontrada",
                 "O prestador autenticado nunca subscreveu nenhum plano.");
+    }
+
+    /**
+     * Limite de pushes (M1). O contrato não documenta 429 nestes endpoints: responde-se 409 com
+     * {@code Retry-After} até o {@code api-contract} o acrescentar.
+     */
+    private ResponseEntity<Object> throttled(UUID subscriptionId) {
+        long seconds = subscriptionCharging.retryAfter(subscriptionId).map(wait -> Math.max(1, (wait.toMillis() + 999) / 1000)).orElse(60L);
+        ProblemDetail detail = ProblemDetailsSupport.of(HttpStatus.CONFLICT, ProblemType.CONFLICT, "Demasiados pedidos de pagamento",
+                "Foram pedidos demasiados pagamentos para esta subscrição; tente mais tarde.");
+        return ResponseEntity.status(HttpStatus.CONFLICT).header("Retry-After", Long.toString(seconds))
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON).body(detail);
     }
 
     private ResponseEntity<Object> unprocessable(String detail) {
