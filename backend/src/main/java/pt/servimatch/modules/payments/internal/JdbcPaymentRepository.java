@@ -163,13 +163,12 @@ public class JdbcPaymentRepository {
                 .update();
     }
 
-    /** Pushes vivos criados antes de {@code createdBefore}, os mais antigos primeiro; os já assinalados para operações ficam de fora (não bloqueiam o lote). */
+    /** Pushes vivos criados antes de {@code createdBefore}, os mais antigos primeiro, com os já assinalados para operações por último (não bloqueiam o lote mas continuam a ser reconciliados: um push preso pode ainda ser aprovado). */
     public List<ChargeRef> findLiveOlderThan(Instant createdBefore, int limit) {
         return jdbcClient.sql("""
                         SELECT transaction_id FROM payment
                         WHERE transaction_id IS NOT NULL AND status IN ('SUBMITTING', 'PENDING') AND created_at < :cutoff
-                          AND NOT requires_manual_review
-                        ORDER BY created_at LIMIT :limit
+                        ORDER BY requires_manual_review, created_at LIMIT :limit
                         """)
                 .param("cutoff", Timestamp.from(createdBefore))
                 .param("limit", limit)
@@ -177,13 +176,12 @@ public class JdbcPaymentRepository {
                 .list();
     }
 
-    /** Pushes vivos cujo {@code expires_at} é anterior a {@code expiredBefore}, sem os já assinalados para operações. */
+    /** Pushes vivos cujo {@code expires_at} é anterior a {@code expiredBefore}, com os já assinalados para operações por último. */
     public List<ChargeRef> findExpiredLive(Instant expiredBefore, int limit) {
         return jdbcClient.sql("""
                         SELECT transaction_id FROM payment
                         WHERE transaction_id IS NOT NULL AND status IN ('SUBMITTING', 'PENDING') AND expires_at < :cutoff
-                          AND NOT requires_manual_review
-                        ORDER BY expires_at LIMIT :limit
+                        ORDER BY requires_manual_review, expires_at LIMIT :limit
                         """)
                 .param("cutoff", Timestamp.from(expiredBefore))
                 .param("limit", limit)

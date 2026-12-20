@@ -38,6 +38,9 @@ public class ReconciliationJob {
 
     private static final Logger log = LoggerFactory.getLogger(ReconciliationJob.class);
 
+    /** Placeholder único do cron: usado pelo {@code @Scheduled} e por {@code ReconciliationCadenceCheck}. */
+    static final String CRON = "${SERVIMATCH_PAYMENTS_RECONCILIATION_CRON:0 */10 * * * *}";
+
     static final int BATCH = 100;
     static final Duration LIVE_AFTER = Duration.ofMinutes(2);
 
@@ -78,7 +81,7 @@ public class ReconciliationJob {
         this.clock = clock;
     }
 
-    @Scheduled(cron = "${SERVIMATCH_PAYMENTS_RECONCILIATION_CRON:0 */10 * * * *}")
+    @Scheduled(cron = CRON)
     public void reconcile() {
         retryStuckEvents();
         settleExpiredPushes();

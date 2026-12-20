@@ -1,6 +1,7 @@
 package pt.servimatch.modules.payments.internal;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.scheduling.support.CronExpression;
 import org.springframework.stereotype.Component;
 import pt.servimatch.modules.billing.BillingCalendar;
@@ -18,20 +19,38 @@ import java.time.ZonedDateTime;
 @Component
 class ReconciliationCadenceCheck {
 
-    ReconciliationCadenceCheck(@Value("${SERVIMATCH_PAYMENTS_RECONCILIATION_CRON:0 */10 * * * *}") String cron) {
+    /** Janela que cobre qualquer cron semanal (dia da semana incluído). */
+    private static final Duration CYCLE = Duration.ofDays(7);
+
+    ReconciliationCadenceCheck(@Value(ReconciliationJob.CRON) String cron) {
         verify(cron, ZonedDateTime.now(BillingCalendar.ZONE));
     }
 
+    /** O pior intervalo da janela de 7 dias (não o próximo) tem de caber na folga; o veredicto não depende de {@code from}. */
     static void verify(String cron, ZonedDateTime from) {
-        CronExpression expression = CronExpression.parse(cron);
-        ZonedDateTime first = expression.next(from);
-        ZonedDateTime second = first == null ? null : expression.next(first);
-        if (second == null) {
-            throw new IllegalStateException("Reconciliation cron has no two consecutive fire times");
+        if (Scheduled.CRON_DISABLED.equals(cron.trim())) {
+            throw new IllegalStateException("Payment reconciliation must not be disabled");
         }
-        Duration period = Duration.between(first, second);
-        if (period.plus(DefaultSubscriptionCharging.EXPIRY_SLACK).compareTo(BillingCalendar.CANCEL_MARGIN) >= 0) {
-            throw new IllegalStateException("Reconciliation period (" + period + ") plus expiry slack must stay below the "
+        CronExpression expression = CronExpression.parse(cron);
+        ZonedDateTime end = from.plus(CYCLE);
+        ZonedDateTime previous = expression.next(from);
+        Duration worst = null;
+        while (previous != null && previous.isBefore(end)) {
+            ZonedDateTime next = expression.next(previous);
+            if (next == null) {
+                break;
+            }
+            Duration gap = Duration.between(previous, next);
+            if (worst == null || gap.compareTo(worst) > 0) {
+                worst = gap;
+            }
+            previous = next;
+        }
+        if (worst == null) {
+            throw new IllegalStateException("Reconciliation cron must fire repeatedly within a week");
+        }
+        if (worst.plus(DefaultSubscriptionCharging.EXPIRY_SLACK).compareTo(BillingCalendar.CANCEL_MARGIN) >= 0) {
+            throw new IllegalStateException("Reconciliation worst-case gap (" + worst + ") plus expiry slack must stay below the "
                     + "grace cancel margin (" + BillingCalendar.CANCEL_MARGIN + ")");
         }
     }

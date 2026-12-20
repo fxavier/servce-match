@@ -210,21 +210,33 @@ class ChargeOutcomeApplierIntegrationTest {
     }
 
     @Test
-    void flaggedStuckPushesNeverFillTheReconciliationBatchAheadOfAFreshOne() {
+    void flaggedStuckPushesAreDeprioritisedButStillReconciledAndAppliedWhenTheGatewaySucceeds() {
         java.util.List<ChargeRef> stuck = new java.util.ArrayList<>();
+        java.util.List<Subscription> stuckSubscriptions = new java.util.ArrayList<>();
         for (int i = 0; i < 3; i++) {
-            ChargeRef ref = pushFor(h.pending(4500));
+            Subscription subscription = h.pending(4500);
+            ChargeRef ref = pushFor(subscription);
             h.payments.flagForManualReview(ref);
             stuck.add(ref);
+            stuckSubscriptions.add(subscription);
         }
         h.clock.advance(Duration.ofMinutes(1));
         ChargeRef fresh = pushFor(h.pending(4500));
         h.clock.advance(Duration.ofHours(3));
         Instant cutoff = h.clock.instant();
 
-        assertThat(h.payments.findLiveOlderThan(cutoff, 3)).containsExactly(fresh);
-        assertThat(h.payments.findExpiredLive(cutoff, 3)).containsExactly(fresh);
-        assertThat(stuck).doesNotContain(fresh);
+        // Dentro de um lote de 1, o fresco vem à frente dos assinalados, que são mais antigos.
+        assertThat(h.payments.findLiveOlderThan(cutoff, 1)).containsExactly(fresh);
+        assertThat(h.payments.findExpiredLive(cutoff, 1)).containsExactly(fresh);
+        // Mas os assinalados não são excluídos: continuam no universo reconciliável.
+        assertThat(h.payments.findLiveOlderThan(cutoff, 10)).containsAll(stuck).startsWith(fresh);
+        assertThat(h.payments.findExpiredLive(cutoff, 10)).containsAll(stuck).startsWith(fresh);
+
+        // Auto-cura: o gateway volta e diz que o push preso foi pago; aplica-se e a subscrição ativa.
+        h.applier.apply(stuck.getFirst(), new ChargeStatus.Succeeded(h.clock.instant()));
+
+        assertThat(h.payment(stuck.getFirst()).status()).isEqualTo("SUCCEEDED");
+        assertThat(h.reload(stuckSubscriptions.getFirst().id()).status()).isEqualTo(SubscriptionStatus.ACTIVE);
     }
 
     @Test
