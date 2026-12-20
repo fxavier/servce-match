@@ -100,8 +100,8 @@ public class JdbcSubscriptionRepository {
      * {@code uq_subscription_provider_non_terminal}, e <b>não</b> um
      * {@code INSERT} que rebenta e se apanha: em Postgres uma violação de
      * restrição aborta a transação inteira e a leitura da linha vencedora, na
-     * mesma transação, falharia. A coluna {@code gateway} fica com o
-     * {@code DEFAULT} da base de dados (a coluna cai no plano 011).
+     * mesma transação, falharia. O pagador e o preço acordado são
+     * gravados na própria linha.
      */
     public Optional<Subscription> insertPending(UUID providerId, UUID planId, PayerAccount payer) {
         UUID id = UUID.randomUUID();

@@ -149,8 +149,9 @@ public class ChargeOutcomeApplier {
                     CorrelationIdSupport.currentOrNull(), subscriptionId, row.ref());
         }
         payments.markSucceeded(row.ref(), review);
-        // Depois de gravar: dois sucessos concorrentes do mesmo ciclo veem ambos a contagem 2 (nenhum fica por assinalar).
-        if (payments.countSucceededForCycle(subscriptionId, row.cycleStart()) > 1 && payments.flagForManualReview(row.ref())) {
+        // Depois de gravar, e assinalando todo o par num só UPDATE: operações vê sempre os dois pagamentos duplicados.
+        if (payments.countSucceededForCycle(subscriptionId, row.cycleStart()) > 1
+                && payments.flagSucceededCycle(subscriptionId, row.cycleStart()) > 0) {
             log.warn("DUPLICATE_PAYMENT: this cycle was already paid by another charge, flagged for operations "
                     + "(correlation_id={}, subscriptionId={}, ref={})",
                     CorrelationIdSupport.currentOrNull(), subscriptionId, row.ref());

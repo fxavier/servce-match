@@ -100,7 +100,10 @@ public interface SubscriptionLifecycle {
      * não-renovação → CAS para {@code PAST_DUE} com
      * {@code grace_ends_at = fim do período anterior + 3 dias} e bilhete
      * ({@code cycleStart = fim do período}); {@code PAST_DUE} dentro da graça →
-     * novo bilhete ("pagar agora"/repetição). Qualquer outro caso: vazio. O
+     * novo bilhete ("pagar agora"/repetição). Qualquer outro caso: vazio.
+     * O bilhete de renovação só existe enquanto {@code agora < grace_ends_at}: se
+     * a graça já terminou (também no {@code ACTIVE → PAST_DUE} aberto tarde), o
+     * resultado é vazio. O
      * montante é sempre o preço acordado (D8).
      */
     Optional<ChargeTicket> beginCharge(UUID subscriptionId, Instant now);

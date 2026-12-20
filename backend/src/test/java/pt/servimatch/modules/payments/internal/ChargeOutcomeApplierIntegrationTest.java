@@ -193,18 +193,38 @@ class ChargeOutcomeApplierIntegrationTest {
     }
 
     @Test
-    void twoSucceededPaymentsOfOneCycleAreCountedSoNeitherDuplicateGoesUnflagged() {
+    void twoSucceededPaymentsOfOneCycleAreBothFlaggedSoOperationsSeesThePair() {
         Subscription subscription = h.pending(4500);
         ChargeRef first = pushFor(subscription);
         h.applier.apply(first, new ChargeStatus.Expired());
         ChargeRef second = pushFor(subscription);
         h.applier.apply(first, new ChargeStatus.Succeeded(h.clock.instant()));
         assertThat(h.payments.countSucceededForCycle(subscription.id(), null)).isEqualTo(1);
+        assertThat(flagged(first)).isFalse();
 
         h.applier.apply(second, new ChargeStatus.Succeeded(h.clock.instant()));
 
         assertThat(h.payments.countSucceededForCycle(subscription.id(), null)).isEqualTo(2);
         assertThat(flagged(second)).isTrue();
+        assertThat(flagged(first)).isTrue();
+    }
+
+    @Test
+    void flaggedStuckPushesNeverFillTheReconciliationBatchAheadOfAFreshOne() {
+        java.util.List<ChargeRef> stuck = new java.util.ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            ChargeRef ref = pushFor(h.pending(4500));
+            h.payments.flagForManualReview(ref);
+            stuck.add(ref);
+        }
+        h.clock.advance(Duration.ofMinutes(1));
+        ChargeRef fresh = pushFor(h.pending(4500));
+        h.clock.advance(Duration.ofHours(3));
+        Instant cutoff = h.clock.instant();
+
+        assertThat(h.payments.findLiveOlderThan(cutoff, 3)).containsExactly(fresh);
+        assertThat(h.payments.findExpiredLive(cutoff, 3)).containsExactly(fresh);
+        assertThat(stuck).doesNotContain(fresh);
     }
 
     @Test
@@ -247,7 +267,7 @@ class ChargeOutcomeApplierIntegrationTest {
 
         h.applier.apply(second, new ChargeStatus.Succeeded(h.clock.instant().plusSeconds(1)));
 
-        assertThat(flagged(first)).isFalse();
+        assertThat(flagged(first)).as("the pair is flagged together").isTrue();
         assertThat(flagged(second)).isTrue();
         assertThat(h.eventsOf(SubscriptionActivated.class)).hasSize(1);
     }

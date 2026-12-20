@@ -146,11 +146,29 @@ public class JdbcPaymentRepository {
                 .single();
     }
 
-    /** Pushes vivos criados antes de {@code createdBefore}, os mais antigos primeiro. */
+    /**
+     * Marca todos os {@code SUCCEEDED} do ciclo, num só {@code UPDATE}, para que operações veja sempre o par
+     * duplicado; devolve quantos mudaram (já marcados não contam).
+     */
+    public int flagSucceededCycle(UUID subscriptionId, Instant cycleStart) {
+        return jdbcClient.sql("""
+                        UPDATE payment SET requires_manual_review = true
+                        WHERE subscription_id = :subscriptionId AND transaction_id IS NOT NULL
+                          AND status = 'SUCCEEDED' AND NOT requires_manual_review
+                          AND COALESCE(cycle_paid_from, '-infinity'::timestamptz)
+                              = COALESCE(CAST(:cycleStart AS timestamptz), '-infinity'::timestamptz)
+                        """)
+                .param("subscriptionId", subscriptionId)
+                .param("cycleStart", timestamp(cycleStart))
+                .update();
+    }
+
+    /** Pushes vivos criados antes de {@code createdBefore}, os mais antigos primeiro; os já assinalados para operações ficam de fora (não bloqueiam o lote). */
     public List<ChargeRef> findLiveOlderThan(Instant createdBefore, int limit) {
         return jdbcClient.sql("""
                         SELECT transaction_id FROM payment
                         WHERE transaction_id IS NOT NULL AND status IN ('SUBMITTING', 'PENDING') AND created_at < :cutoff
+                          AND NOT requires_manual_review
                         ORDER BY created_at LIMIT :limit
                         """)
                 .param("cutoff", Timestamp.from(createdBefore))
@@ -159,11 +177,12 @@ public class JdbcPaymentRepository {
                 .list();
     }
 
-    /** Pushes vivos cujo {@code expires_at} é anterior a {@code expiredBefore}. */
+    /** Pushes vivos cujo {@code expires_at} é anterior a {@code expiredBefore}, sem os já assinalados para operações. */
     public List<ChargeRef> findExpiredLive(Instant expiredBefore, int limit) {
         return jdbcClient.sql("""
                         SELECT transaction_id FROM payment
                         WHERE transaction_id IS NOT NULL AND status IN ('SUBMITTING', 'PENDING') AND expires_at < :cutoff
+                          AND NOT requires_manual_review
                         ORDER BY expires_at LIMIT :limit
                         """)
                 .param("cutoff", Timestamp.from(expiredBefore))

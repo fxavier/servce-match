@@ -67,7 +67,7 @@ public class DefaultSubscriptionPlanAdministration implements SubscriptionPlanAd
             case "rankingBoost" -> Integer.toString(plan.rankingBoost());
             case "hasBadge" -> Boolean.toString(plan.hasBadge());
             case "active" -> Boolean.toString(plan.active());
-            default -> throw new IllegalArgumentException("unknown plan field: " + field);
+            default -> throw new IllegalStateException("unknown plan field: " + field);
         };
     }
 
@@ -80,7 +80,7 @@ public class DefaultSubscriptionPlanAdministration implements SubscriptionPlanAd
             case "rankingBoost" -> Integer.toString(changes.rankingBoost());
             case "hasBadge" -> Boolean.toString(changes.hasBadge());
             case "active" -> Boolean.toString(changes.active());
-            default -> throw new IllegalArgumentException("unknown plan field: " + field);
+            default -> throw new IllegalStateException("unknown plan field: " + field);
         };
     }
 
