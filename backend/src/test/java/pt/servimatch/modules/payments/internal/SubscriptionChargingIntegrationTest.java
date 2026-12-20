@@ -277,4 +277,26 @@ class SubscriptionChargingIntegrationTest {
         assertThat(h.charging.charge(subscription.id())).isEqualTo(ChargeOutcome.ALREADY_PENDING);
         assertThat(h.charging.hasLivePush(subscription.id())).isTrue();
     }
+
+    @Test
+    void aThrottledRenewalPushIsLoggedAsAWarningWithoutThePayerNumber() {
+        ch.qos.logback.classic.Logger logger = (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(DefaultSubscriptionCharging.class);
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender = new ch.qos.logback.core.read.ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            Subscription active = h.activeEndedAgo(Duration.ofHours(1));
+            h.gateway.willRespond(new ChargeStatus.Failed("INSUFFICIENT_BALANCE"));
+            assertThat(h.charging.charge(active.id())).isEqualTo(ChargeOutcome.PAYER_REJECTED);
+
+            assertThat(h.charging.charge(active.id())).isEqualTo(ChargeOutcome.THROTTLED);
+
+            assertThat(appender.list).anyMatch(e -> e.getLevel() == ch.qos.logback.classic.Level.WARN
+                    && e.getFormattedMessage().contains("Renewal push throttled")
+                    && e.getFormattedMessage().contains(active.id().toString())
+                    && !e.getFormattedMessage().contains("840000012"));
+        } finally {
+            logger.detachAppender(appender);
+        }
+    }
 }

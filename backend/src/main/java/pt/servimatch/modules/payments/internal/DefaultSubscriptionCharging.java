@@ -139,7 +139,13 @@ public class DefaultSubscriptionCharging implements SubscriptionCharging {
         // Um push vivo já existente (ALREADY_PENDING) não conta como novo envio; senão aplica-se o limite (M1).
         if (payments.findLiveFor(ticket.get().subscriptionId(), ticket.get().cycleStart()).isEmpty()
                 && PushThrottle.retryAfter(payments.pushesSince(subscriptionId, now.minus(PushThrottle.WINDOW)), now).isPresent()) {
-            log.info("Push throttled (correlation_id={}, subscriptionId={})", CorrelationIdSupport.currentOrNull(), subscriptionId);
+            if (ticket.get().cycleStart() != null) {
+                // Renovação bloqueada: a graça corre sem push; operações tem de o ver (sem número pagador).
+                log.warn("Renewal push throttled, grace period is running (correlation_id={}, subscriptionId={})",
+                        CorrelationIdSupport.currentOrNull(), subscriptionId);
+            } else {
+                log.info("Push throttled (correlation_id={}, subscriptionId={})", CorrelationIdSupport.currentOrNull(), subscriptionId);
+            }
             return Prepared.of(ChargeOutcome.THROTTLED, ticket.get());
         }
         ChargeRef ref = ChargeRef.random(random);

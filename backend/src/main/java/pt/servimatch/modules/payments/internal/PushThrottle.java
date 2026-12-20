@@ -9,7 +9,7 @@ import java.util.Optional;
  * Limite de pushes USSD por subscrição (auditoria M1): cada push faz o telemóvel de um
  * terceiro tocar, pelo que um prestador mal-intencionado não pode pedir pushes sem fim a um
  * número qualquer. Conta-se na tabela {@code payment}: no máximo {@link #PER_HOUR} por hora,
- * {@link #PER_DAY} por dia, e uma pausa de {@link #AFTER_FAILURE} depois de um push falhado
+ * {@link #PER_DAY} por dia, e uma pausa de {@link #AFTER_FAILURE} depois de um push falhado (contada desde a criação do push: a recusa do pagador chega na própria resposta; a tabela {@code payment} não guarda o instante da falha, e {@code updated_at} é relógio da base de dados e muda também com marcas de revisão)
  * (ex.: recusa do pagador). Função pura: devolve quanto esperar, ou vazio se pode enviar.
  */
 final class PushThrottle {

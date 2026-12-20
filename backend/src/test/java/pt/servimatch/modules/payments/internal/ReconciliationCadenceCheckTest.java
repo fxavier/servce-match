@@ -46,4 +46,16 @@ class ReconciliationCadenceCheckTest {
     void theLargestPeriodThatStillFitsIsAccepted() {
         assertThatCode(() -> ReconciliationCadenceCheck.verify("0 */24 * * * *", NOW)).doesNotThrowAnyException();
     }
+
+    @Test
+    void aPerSecondCronIsAcceptedWithoutWalkingAWeekOfFireTimes() {
+        // 604 800 disparos numa semana: o teste exige que a verificação pare muito antes (amostra limitada).
+        org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(java.time.Duration.ofMillis(1000),
+                () -> ReconciliationCadenceCheck.verify("* * * * * *", NOW));
+    }
+
+    @Test
+    void aSparseWindowAfterADenseOneIsStillCaught() {
+        assertThatThrownBy(() -> ReconciliationCadenceCheck.verify("* * 0-3 * * *", NOW)).isInstanceOf(IllegalStateException.class);
+    }
 }

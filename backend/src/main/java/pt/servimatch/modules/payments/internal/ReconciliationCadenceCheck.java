@@ -22,6 +22,13 @@ class ReconciliationCadenceCheck {
     /** Janela que cobre qualquer cron semanal (dia da semana incluído). */
     private static final Duration CYCLE = Duration.ofDays(7);
 
+    /**
+     * Teto de disparos examinados: um cron por segundo teria 604 800 numa semana. 20 000 cobrem mais de
+     * 5 h de disparos por segundo, o bastante para ver um intervalo largo que se siga (ex.: só nas horas 0-3).
+     * ponytail: não prova intervalos além da amostra; um cron denso durante dias e raro depois escapa.
+     */
+    private static final int MAX_FIRES = 20_000;
+
     ReconciliationCadenceCheck(@Value(ReconciliationJob.CRON) String cron) {
         verify(cron, ZonedDateTime.now(BillingCalendar.ZONE));
     }
@@ -35,7 +42,8 @@ class ReconciliationCadenceCheck {
         ZonedDateTime end = from.plus(CYCLE);
         ZonedDateTime previous = expression.next(from);
         Duration worst = null;
-        while (previous != null && previous.isBefore(end)) {
+        int fires = 0;
+        while (previous != null && previous.isBefore(end) && fires++ < MAX_FIRES) {
             ZonedDateTime next = expression.next(previous);
             if (next == null) {
                 break;
@@ -43,12 +51,17 @@ class ReconciliationCadenceCheck {
             Duration gap = Duration.between(previous, next);
             if (worst == null || gap.compareTo(worst) > 0) {
                 worst = gap;
+                requireFits(worst); // pára no primeiro intervalo que quebra a regra
             }
             previous = next;
         }
         if (worst == null) {
             throw new IllegalStateException("Reconciliation cron must fire repeatedly within a week");
         }
+        requireFits(worst);
+    }
+
+    private static void requireFits(Duration worst) {
         if (worst.plus(DefaultSubscriptionCharging.EXPIRY_SLACK).compareTo(BillingCalendar.CANCEL_MARGIN) >= 0) {
             throw new IllegalStateException("Reconciliation worst-case gap (" + worst + ") plus expiry slack must stay below the "
                     + "grace cancel margin (" + BillingCalendar.CANCEL_MARGIN + ")");
