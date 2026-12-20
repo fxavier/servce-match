@@ -6,6 +6,9 @@
  */
 import type { ProviderDashboardStats } from './domainTypes';
 import type {
+  AdminPayment,
+  AdminPaymentPage,
+  ResolvePaymentReview,
   BookingDetail,
   Category,
   ConversationSummary,
@@ -147,6 +150,13 @@ export interface AdminService {
   listAllPlans(): Promise<SubscriptionPlan[]>;
   /** `PUT /v1/admin/subscription-plans/{code}` — o servidor é a autoridade sobre a validação. */
   updatePlan(code: string, body: UpdateSubscriptionPlan): Promise<SubscriptionPlan>;
+  /** `GET /v1/admin/payments` — paginado por cursor; `requiresManualReview` filtra a fila de revisão. */
+  listPayments(params: { requiresManualReview?: boolean; limit?: number; cursor?: string }): Promise<AdminPaymentPage>;
+  /**
+   * `POST /v1/admin/payments/{paymentId}/review-resolution`. Não altera a subscrição (ADR-0018 D16).
+   * `idempotencyKey` é reutilizada numa repetição da mesma tentativa.
+   */
+  resolvePaymentReview(paymentId: string, body: ResolvePaymentReview, idempotencyKey: string): Promise<AdminPayment>;
 }
 
 export interface Services {

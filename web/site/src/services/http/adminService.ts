@@ -30,4 +30,17 @@ export const adminServiceHttp: AdminService = {
     if (error) throwProblem(error);
     return data;
   },
+  async listPayments(params) {
+    const { data, error } = await api.GET('/v1/admin/payments', { params: { query: params } });
+    if (error) throwProblem(error);
+    return data;
+  },
+  async resolvePaymentReview(paymentId, body, idempotencyKey) {
+    const { data, error } = await api.POST('/v1/admin/payments/{paymentId}/review-resolution', {
+      params: { path: { paymentId }, header: { 'Idempotency-Key': idempotencyKey } },
+      body,
+    });
+    if (error) throwProblem(error);
+    return data;
+  },
 };

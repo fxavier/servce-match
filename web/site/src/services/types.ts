@@ -69,3 +69,10 @@ export type UpdateProviderApproval = Schemas['UpdateProviderApproval'];
 export type ProviderApproval = Schemas['ProviderApproval'];
 
 export type ApiOperations = operations;
+
+export type AdminPayment = Schemas['AdminPayment'];
+export type AdminPaymentPage = Schemas['AdminPaymentPage'];
+export type PaymentStatus = Schemas['PaymentStatus'];
+export type PaymentReviewReason = Schemas['PaymentReviewReason'];
+export type PaymentReviewOutcome = Schemas['PaymentReviewOutcome'];
+export type ResolvePaymentReview = Schemas['ResolvePaymentReview'];

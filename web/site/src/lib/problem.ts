@@ -13,6 +13,8 @@ export const PROBLEM_TYPE = {
   validation: 'https://errors.servimatch.pt/validation',
   notFound: 'https://errors.servimatch.pt/not-found',
   conflict: 'https://errors.servimatch.pt/conflict',
+  paymentReviewAlreadyResolved: 'https://errors.servimatch.pt/payment-review-already-resolved',
+  paymentNotFlaggedForReview: 'https://errors.servimatch.pt/payment-not-flagged-for-review',
   unauthorized: 'https://errors.servimatch.pt/unauthorized',
   unknown: 'https://errors.servimatch.pt/unknown',
 } as const;

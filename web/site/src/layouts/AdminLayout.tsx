@@ -7,6 +7,7 @@ import { cn } from '../lib/cn';
 const ADMIN_NAV = [
   { to: '/admin', label: 'Aprovação de prestadores' },
   { to: '/admin/planos', label: 'Planos de subscrição' },
+  { to: '/admin/pagamentos', label: 'Pagamentos em revisão' },
 ];
 
 /**
