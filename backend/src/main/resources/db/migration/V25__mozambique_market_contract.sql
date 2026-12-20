@@ -29,10 +29,19 @@ ALTER TABLE subscription
     DROP COLUMN gateway,
     DROP COLUMN gateway_customer_id,
     DROP COLUMN gateway_subscription_id;
--- agreed_amount_cents/agreed_currency stay nullable on purpose: billing still has a
--- legacy fallback to the plan price (SubscriptionRenewalCycleTest, aLegacyRowWithoutAgreedPriceFallsBackToThePlanPrice)
--- that writes NULLs. Every production writer already sets them and the backfill above
--- closed existing rows; NOT NULL follows once billing drops the fallback (additive V26).
+-- The agreed price is mandatory (ADR-0018 D8, addendum 2 G6 H2): billing dropped its legacy
+-- plan-price fallback, every writer sets both columns and the backfill in step 1 closed
+-- existing rows. SET NOT NULL fails loudly if a NULL survived.
+ALTER TABLE subscription
+    ALTER COLUMN agreed_amount_cents SET NOT NULL,
+    ALTER COLUMN agreed_currency SET NOT NULL;
+-- EXPIRED leaves the subscription status set (ADR-0018 D29 amended): it was never written.
+-- V11 declared the CHECK inline, hence the generated name subscription_status_check. The
+-- recreate validates existing rows, so it fails loudly if an EXPIRED row exists.
+ALTER TABLE subscription
+    DROP CONSTRAINT subscription_status_check,
+    ADD CONSTRAINT subscription_status_check
+        CHECK (status IN ('PENDING', 'ACTIVE', 'PAST_DUE', 'CANCELLED'));
 
 -- 4. Payment: the iMaliWay transaction_id is the only correlation key.
 DROP INDEX uq_payment_gateway_payment_id;

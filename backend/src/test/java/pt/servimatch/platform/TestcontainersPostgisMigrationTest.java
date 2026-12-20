@@ -154,6 +154,30 @@ class TestcontainersPostgisMigrationTest {
     }
 
     @Test
+    void subscriptionAgreedPriceIsMandatory() throws Exception {
+        UUID userId = insertUser();
+        UUID providerId = UUID.randomUUID();
+        execute("insert into provider_profile (id, user_id) values ('" + providerId + "', '" + userId + "')");
+        assertThatThrownBy(() -> execute("insert into subscription (provider_id, plan_id, status, agreed_amount_cents, "
+                + "agreed_currency) select '" + providerId + "', id, 'PENDING', null, null "
+                + "from subscription_plan where code = 'starter'"))
+                .isInstanceOf(SQLException.class)
+                .hasMessageContaining("agreed_amount_cents");
+    }
+
+    @Test
+    void subscriptionStatusExpiredIsRejected() throws Exception {
+        UUID userId = insertUser();
+        UUID providerId = UUID.randomUUID();
+        execute("insert into provider_profile (id, user_id) values ('" + providerId + "', '" + userId + "')");
+        assertThatThrownBy(() -> execute("insert into subscription (provider_id, plan_id, status, agreed_amount_cents, "
+                + "agreed_currency) select '" + providerId + "', id, 'EXPIRED', price_amount_cents, price_currency "
+                + "from subscription_plan where code = 'starter'"))
+                .isInstanceOf(SQLException.class)
+                .hasMessageContaining("subscription_status_check");
+    }
+
+    @Test
     void aSecondLivePushForTheSameCycleIsRejectedButADifferentCycleIsAccepted() throws Exception {
         UUID subscriptionId = insertPendingSubscription();
         UUID providerId = providerOf(subscriptionId);
