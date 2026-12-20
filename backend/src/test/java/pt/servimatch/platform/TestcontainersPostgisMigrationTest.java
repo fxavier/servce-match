@@ -3,7 +3,6 @@ package pt.servimatch.platform;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.output.MigrateResult;
 import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
@@ -101,7 +100,6 @@ class TestcontainersPostgisMigrationTest {
     }
 
     /** ADR-0019 D21; a CHECK é criada pelo plano 011 (fase CONTRACT). */
-    @Disabled("enable after plan 011")
     @Test
     void planPriceBelowTheMinimumIsRejected() throws Exception {
         assertThatThrownBy(() -> execute("insert into subscription_plan (code, name, price_amount_cents) "
@@ -111,7 +109,6 @@ class TestcontainersPostgisMigrationTest {
     }
 
     /** ADR-0017: depois da fase CONTRACT, {@code address_region_code} tem FK para {@code district}. */
-    @Disabled("enable after plan 011")
     @Test
     void serviceRequestRegionCodeMustReferenceADistrict() throws Exception {
         UUID userId = insertUser();
@@ -172,8 +169,9 @@ class TestcontainersPostgisMigrationTest {
         UUID userId = insertUser();
         UUID providerId = UUID.randomUUID();
         execute("insert into provider_profile (id, user_id) values ('" + providerId + "', '" + userId + "')");
-        execute("insert into subscription (provider_id, plan_id, status) "
-                + "select '" + providerId + "', id, 'PENDING' from subscription_plan where code = 'starter'");
+        execute("insert into subscription (provider_id, plan_id, status, agreed_amount_cents, agreed_currency) "
+                + "select '" + providerId + "', id, 'PENDING', price_amount_cents, price_currency "
+                + "from subscription_plan where code = 'starter'");
         return UUID.fromString(stringOf("select id from subscription where provider_id = '" + providerId + "'"));
     }
 

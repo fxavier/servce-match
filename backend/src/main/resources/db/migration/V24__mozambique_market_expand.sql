@@ -10,7 +10,7 @@ ALTER TABLE service_request
 CREATE INDEX idx_service_request_address_province_code ON service_request (address_province_code);
 ALTER TABLE service_request ALTER COLUMN address_country SET DEFAULT 'MZ';
 
--- 2. Moeda por omissão: MZN (ADR-0019 D21). Linhas existentes não mudam.
+-- 2. Moeda por omissão: MZN (ADR-0017 D1). Linhas existentes não mudam.
 ALTER TABLE proposal          ALTER COLUMN price_currency SET DEFAULT 'MZN';
 ALTER TABLE subscription_plan ALTER COLUMN price_currency SET DEFAULT 'MZN';
 ALTER TABLE payment           ALTER COLUMN currency       SET DEFAULT 'MZN';
@@ -19,9 +19,8 @@ ALTER TABLE payment           ALTER COLUMN currency       SET DEFAULT 'MZN';
 UPDATE subscription_plan SET price_amount_cents =  50000, price_currency = 'MZN' WHERE code = 'starter';
 UPDATE subscription_plan SET price_amount_cents = 120000, price_currency = 'MZN' WHERE code = 'professional';
 UPDATE subscription_plan SET price_amount_cents = 250000, price_currency = 'MZN' WHERE code = 'premium';
--- O mínimo de 1000 centavos (ADR-0019 D21) NÃO entra aqui: os testes de integração
--- existentes inserem planos com preço 0 e uma CHECK nova quebraria a build. Fica na
--- fase CONTRACT (chk_subscription_plan_price_min), depois de os testes migrarem.
+-- O mínimo de 1000 centavos (ADR-0019 D9, ledger D21) vive em V25
+-- (chk_subscription_plan_price_min), depois de os testes deixarem de inserir planos a preço 0.
 
 -- 4. Subscrição: preço acordado, pagador e período de graça (ADR-0018 D5/D8/D13).
 ALTER TABLE subscription
