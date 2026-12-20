@@ -13,9 +13,24 @@ correr cada componente, autenticar, testar e resolver problemas comuns.
 
 ## 1. Panorama
 
-Marketplace B2C que liga clientes a prestadores de serviços locais em Portugal.
-Monetização *single-sided*: o cliente usa grátis; o **prestador precisa de
-subscrição ativa** para ser visível e propor.
+Marketplace B2C que liga clientes a prestadores de serviços locais em
+**Moçambique** (mercado único desde o ADR-0017). Monetização *single-sided*: o
+cliente usa grátis; o **prestador precisa de subscrição ativa** para ser visível e
+propor.
+
+**Convenções de mercado** (ADR-0017, ADR-0018):
+
+- **Moeda única `MZN`**: dinheiro sempre em `amountCents` (centavos de metical) +
+  `currency`; formatação `pt-MZ` (`MTn`). Nenhum `EUR`.
+- **Fuso `Africa/Maputo`** para apresentação e *jobs* de período; armazenamento em
+  UTC.
+- **Moradas por distrito**: `regionCode` = distrito (P-code OCHA, ex.
+  `MOZ.011.001`), `provinceCode` = ISO 3166-2:MZ (ex. `MZ-MPM`), derivada do
+  distrito; bairro e ponto de referência em `line1`/`line2`. **Não há código
+  postal.** A lista oficial (11 províncias, 161 distritos) está em `GET /v1/regions`.
+- **Pagamentos por carteira móvel** via **iMaliWay** (Paytek): *push* USSD para
+  M-Pesa, e-Mola ou mKesh, aprovado pelo prestador no telemóvel. Renovação mensal
+  por *push*, com 3 dias de graça (secção 11).
 
 Quatro componentes, uma API REST partilhada:
 
@@ -32,7 +47,7 @@ Quatro componentes, uma API REST partilhada:
        │ Bearer JWT        │ Bearer JWT                │
 ┌──────┴────────────────────┴───────────────────────────┴──────────────┐
 │  backend — Spring Boot + Spring Modulith (OAuth2 Resource Server)     │
-│  PostgreSQL/PostGIS · Redis (opcional) · MinIO (S3) · Stripe/Eupago   │
+│  PostgreSQL/PostGIS · Redis (opcional) · MinIO (S3) · iMaliWay        │
 └───────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -84,6 +99,11 @@ docker compose -f infra/docker-compose.yml --env-file .env --profile redis up -d
 **Parar** (preserva dados): `docker compose -f infra/docker-compose.yml --env-file .env down`
 **Reset total** (apaga volumes): acrescenta `-v`.
 
+> **Base de dados criada antes do mercado Moçambique?** Faz reset total
+> (`down -v`) e volta a subir. O *seed* de demonstração foi reescrito nas mesmas
+> versões (`V900`–`V905`) e há migrações novas (`V23`–`V25`); uma base antiga falha
+> a validação do Flyway no arranque.
+
 ---
 
 ## 4. Portas e serviços
@@ -97,6 +117,18 @@ docker compose -f infra/docker-compose.yml --env-file .env --profile redis up -d
 | Backend (Spring Boot) | `8080` | `SERVER_PORT`; health em `/actuator/health` |
 | Web BFF (Express) | `4000` | `PORT`; expõe `/auth`, `/api`, `/healthz` |
 | Web SPA (Vite) | `5173` | dev; faz proxy de `/api` e `/auth` → BFF |
+
+**Portas ocupadas por outro projeto.** Se outro projeto já tiver um PostgreSQL em
+`5432` ou um Keycloak em `8081`, o `compose up` falha (ou, pior, o backend liga-se à
+base errada). Pára o outro projeto, ou muda a porta no `.env`:
+
+- PostgreSQL: `POSTGRES_PORT=5433` **e** o `DB_URL` do backend
+  (`jdbc:postgresql://localhost:5433/servimatch`).
+- Keycloak: `KEYCLOAK_PORT=8082` **e** `KEYCLOAK_ISSUER_URI`/`KEYCLOAK_JWK_SET_URI`
+  no backend e no BFF (`web/bff/.env`). O `iss` dos tokens inclui a porta: se não
+  coincidir com o `issuer-uri` configurado, o backend responde `401`.
+
+Confirma com `docker ps` quem está em cada porta antes de mexer.
 
 ---
 
@@ -120,6 +152,15 @@ Perfis (`application-<perfil>.yml`): `local` (dev, com seed), `dev`, `prod`,
 incluírem `db/seed` sem `local`/`dev` ativo — barreira de segurança, não só
 configuração.
 
+**Seed de demonstração** (`db/seed/**`, dev-only, ADR-0013): prestadores, pedidos,
+propostas (1 500–15 000 MZN), conversas e avaliações em **Maputo** (KaMpfumo,
+KaMaxaqueni, KaMubukwana), **Matola**, **Beira**, **Nampula** e **Chimoio**, com
+coordenadas reais de distrito. Empresas inventadas; telefones fictícios
+`+258 84 000 00xx`. Nada disto chega a produção.
+
+**Planos** (valores iniciais da migração; depois geridos pelo administrador):
+Starter 500 MZN, Professional 1 200 MZN, Premium 2 500 MZN por mês.
+
 **Testes** (Testcontainers sobe PostGIS/Keycloak/Redis/MinIO reais):
 
 ```bash
@@ -137,6 +178,14 @@ A verificação de fronteiras Spring Modulith (`ApplicationModules.verify()`) é
 
 npm **workspaces** a partir de `web/`. O BFF (`bff/`) guarda os tokens; a SPA
 (`site/`) nunca os vê.
+
+Páginas úteis para testar o mercado (com o seed e os utilizadores fixture):
+
+- `/pro/subscricao` — subscrição do prestador (*checkout* por *push*, número
+  pagador, não-renovação).
+- `/admin/planos` — consola de planos (ADR-0019): preço (mínimo 10 MT), nome,
+  limites, *ranking boost* (0–100), selo e ativo. Só `ADMIN`; cada alteração fica no
+  registo de auditoria. Um preço novo só se aplica a subscrições novas.
 
 ```bash
 cd web
@@ -184,38 +233,50 @@ dart run build_runner build --delete-conflicting-outputs
 Stack: Riverpod (estado), go_router (navegação), cliente de rede gerado do
 contrato. Detalhe em `mobile/README.md` e na skill `flutter-feature-slice`.
 
+**Limitações conhecidas em desenvolvimento local:**
+
+- **Login.** O *redirect* OIDC por omissão é um App Link HTTPS
+  (`https://app.servimatch.pt/oauth2redirect`, ADR-0009), que só funciona com o
+  domínio associado publicado. Localmente o login no Keycloak conclui no browser mas
+  não regressa à app. Para testar, passa um *redirect* registado no cliente
+  `servimatch-mobile` do realm:
+  ```bash
+  flutter run --dart-define=OIDC_REDIRECT_URI=pt.servimatch.app:/oauth2redirect
+  ```
+  Num dispositivo físico passa também `API_BASE_URL` e `OIDC_ISSUER` com o IP da
+  máquina de desenvolvimento (o emulador Android usa `10.0.2.2` por omissão).
+- **Subscrição.** O *checkout* de subscrição (*push* iMaliWay) **ainda não está
+  implementado na app móvel**; usa o web (`/pro/subscricao`).
+
 ---
 
 ## 8. Autenticação e obter um token de teste
 
-O realm `servimatch` traz **4 utilizadores fixture (dev-only)**, todos com
-password `DevLocal#2026`:
+O realm `servimatch` traz **4 utilizadores fixture (dev-only)** — cliente,
+prestador com subscrição, prestador **sem subscrição** (para testar o *gating*,
+ADR-0011) e administrador. Nomes de utilizador, credenciais e UUID estão em
+**`infra/README.md`** (secção de utilizadores fixture); este guia não as repete.
 
-| Username | Role | Nota |
-|---|---|---|
-| `customer.test@servimatch.pt` | CUSTOMER | |
-| `provider.test@servimatch.pt` | PROVIDER | estado de subscrição = o que o seed atribuir |
-| `provider.trial@servimatch.pt` | PROVIDER | **sem subscrição ativa** (testar gating, ADR-0011) |
-| `admin.test@servimatch.pt` | ADMIN | moderação (`/v1/admin/**`) |
-
-Obter um `access_token` diretamente do Keycloak (para chamar o backend em
-`:8080` com `curl`/Postman durante o desenvolvimento):
+Para obter um `access_token` por linha de comandos (chamar o backend em `:8080`
+com `curl`/Postman durante o desenvolvimento) usa o cliente dedicado
+**`servimatch-local-test`**, exatamente como descrito em `infra/README.md`. Com o
+token numa variável `TOKEN`:
 
 ```bash
-TOKEN=$(curl -s -X POST \
-  http://localhost:8081/realms/servimatch/protocol/openid-connect/token \
-  -d grant_type=password \
-  -d client_id=servimatch-web \
-  -d username=provider.test@servimatch.pt \
-  -d password='DevLocal#2026' | jq -r .access_token)
-
 curl -s http://localhost:8080/v1/providers/me -H "Authorization: Bearer $TOKEN" | jq
 ```
 
-> Este atalho por `password` grant é **só para debug local**. Os clientes reais
-> **não** o usam: a SPA autentica pelo BFF (cookie HttpOnly) e o mobile por
-> RFC 8252 (`directAccessGrantsEnabled=false` nos clientes `servimatch-web` e
-> `servimatch-mobile`). Ver `CLAUDE.md §4`.
+`GET /v1/regions` é público (sem token) e devolve uma lista de províncias, cada uma
+com os seus distritos:
+
+```bash
+curl -s http://localhost:8080/v1/regions | jq '.[0]'
+```
+
+> O *password grant* do `servimatch-local-test` é **só para debug local**. Os
+> clientes reais **não** o usam: a SPA autentica pelo BFF (cookie HttpOnly) e o
+> mobile por RFC 8252 (`directAccessGrantsEnabled=false` nos clientes
+> `servimatch-web` e `servimatch-mobile`). Ver `CLAUDE.md §4`.
 
 ---
 
@@ -243,17 +304,20 @@ código de outro cliente.
 | Chat | `GET /conversations`, `GET/POST /conversations/{id}/messages` |
 | Marcações | `GET /bookings/{id}`, `POST /bookings/{id}/complete` |
 | Avaliações | `POST /reviews` |
-| Subscrições | `GET /subscription-plans`, `POST/GET /subscriptions`, `GET /subscriptions/me` |
-| Pagamentos | `POST /webhooks/payments/{gateway}` (assinado, idempotente) |
+| Território | `GET /regions` (províncias e distritos) |
+| Subscrições | `GET /subscription-plans`, `POST/GET /subscriptions`, `GET /subscriptions/me`, `POST /subscriptions/me/payments` (pagar agora), `PUT /subscriptions/me/payer` (número pagador), `POST/DELETE /subscriptions/me/non-renewal` |
+| Pagamentos | `POST /webhooks/payments/{gateway}` (iMaliWay; HMAC + *timestamp*, idempotente) |
 | Categorias | `GET /categories` |
 | Uploads | `POST /uploads` (magic bytes; URL assinado) |
 | Notificações | `POST/DELETE /device-tokens` |
 | Versão da app | `GET /app/version-status` (force-update) |
-| Admin | `PATCH /admin/providers/{id}/approval` (ROLE_ADMIN) |
+| Admin | `PATCH /admin/providers/{id}/approval`, `GET /admin/subscription-plans`, `PUT /admin/subscription-plans/{code}` (ROLE_ADMIN) |
 
 Convenções transversais: erros RFC 9457 (Problem Details), dinheiro em
-`amountCents` + `currency`, paginação por cursor `{ items, page: { nextCursor } }`,
-escritas não idempotentes aceitam `Idempotency-Key`.
+`amountCents` + `currency` (`MZN`), paginação por cursor
+`{ items, page: { nextCursor } }`, escritas não idempotentes aceitam
+`Idempotency-Key`. Campos inteiros rejeitam qualquer parte fracionária, incluindo
+`1000.0` (ADR-0018, D31).
 
 ---
 
@@ -284,10 +348,29 @@ Chaves em `.env.example` (copiar para `.env`; nunca commitar `.env`). Grupos:
   `KEYCLOAK_{WEB,MOBILE,BFF}_CLIENT_ID`, `KEYCLOAK_BFF_CLIENT_SECRET` (crítico)
 - **Redis / MinIO**: `REDIS_PORT`, `MINIO_PORT/CONSOLE_PORT/ROOT_USER/ROOT_PASSWORD/BUCKET_UPLOADS`
 - **Observabilidade**: `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_SERVICE_NAME`
-- **Pagamentos**: `STRIPE_API_KEY`, `STRIPE_WEBHOOK_SECRET`, `EUPAGO_API_KEY`
+- **Pagamentos (iMaliWay, ADR-0018)**: `IMALIWAY_BASE_URL`, `IMALIWAY_CLIENT_ID`,
+  `IMALIWAY_API_KEY`, `IMALIWAY_PUBLIC_KEY`, `IMALIWAY_STORE_ACCOUNT`,
+  `IMALIWAY_WEBHOOK_SECRET` (crítico), `IMALIWAY_PUSH_TTL` (omissão e teto 15 min),
+  `IMALIWAY_WEBHOOK_TOLERANCE`, `IMALIWAY_HTTP_TIMEOUT`,
+  `SERVIMATCH_PAYMENTS_RECONCILIATION_CRON` (omissão a cada 10 min)
 
 O `KEYCLOAK_BFF_CLIENT_SECRET` e o *service account* do BFF são material crítico:
 fora do repositório, rotação definida, nunca `realm-admin` (`CLAUDE.md §4`).
+
+**Pagamentos em local.** As credenciais iMaliWay vêm **vazias** no `.env.example`
+e as de sandbox ainda não existem (pedidas à Paytek). Sem elas o adaptador fica
+**desligado**: cada cobrança termina como inalcançável (`not configured`) e todos
+os webhooks são rejeitados. O resto do sistema funciona — os prestadores do seed já
+têm subscrição ativa. O iMaliWay **não é ativado em produção** antes de haver
+capturas do sandbox (ADR-0016, ADR-0018).
+
+**Ciclo de renovação**, para interpretar o que se vê na API: no fim do período é
+enviado um *push* e a subscrição passa a `PAST_DUE` com `graceEndsAt` = fim do
+período + 3 dias; o prestador continua visível até `graceEndsAt`. Um pagamento é
+ainda aceite até 15 min depois; o cancelamento só é consolidado cerca de 30 min
+mais tarde. Entretanto a API pode mostrar `PAST_DUE` com `graceEndsAt` no passado —
+os clientes tratam-no como graça terminada. O número pagador (`payerMsisdn`, E.164
+`+258 8[2-7]XXXXXXX`) sai sempre mascarado e nunca aparece em log.
 
 ---
 
@@ -302,6 +385,12 @@ fora do repositório, rotação definida, nunca `realm-admin` (`CLAUDE.md §4`).
 | `sub` do token não bate com o seed | realm reimportado gerou UUID novo — os fixtures têm `id` fixo; faz reset (`down -v`) e volta a subir. |
 | Tipos TS / cliente Dart desalinhados | regeneraste? `npm run generate:api` / `dart run build_runner build`. Gerado nunca se edita à mão. |
 | Rate limit inesperado em `/auth/**` | é por IP no BFF antes do Keycloak; `X-Forwarded-For` só é honrado de proxies confiáveis (ADR-0012). |
+| Flyway falha a validação no arranque (*checksum mismatch* ou migração resolvida não aplicada) | base de dados criada antes do mercado Moçambique. `down -v` e volta a subir (secção 3). |
+| `compose up` falha com "port is already allocated", ou o backend liga-se a outra base | outro projeto ocupa `5432`/`8081`. Pára-o ou muda `POSTGRES_PORT`/`KEYCLOAK_PORT` no `.env` e os URL dependentes (secção 4). |
+| Pagamento fica pendente / "not configured" nos logs | credenciais iMaliWay vazias (esperado em local, secção 11). |
+| `400` ao criar pedido ou zona com `regionCode` | o distrito tem de existir em `GET /v1/regions`; `provinceCode`, se enviado, tem de ser o do distrito. Não há `postalCode`. |
+| `422` ao acrescentar categorias/zonas no perfil do prestador | limite do plano: só se aplica a adições; sem subscrição paga valem os limites do plano ativo mais restritivo (ADR-0019). |
+| Login mobile não regressa à app | *redirect* App Link sem domínio associado; usa `--dart-define=OIDC_REDIRECT_URI=…` (secção 7). |
 
 ---
 
