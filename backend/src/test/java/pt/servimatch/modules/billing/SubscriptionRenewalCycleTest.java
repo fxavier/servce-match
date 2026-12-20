@@ -304,6 +304,21 @@ class SubscriptionRenewalCycleTest {
         assertThat(changed.currentPeriodEnd()).isEqualTo(active.currentPeriodEnd());
     }
 
+    // --- D35: janela de cobrança de renovação ---
+
+    @Test
+    void noPushOpensAfterGraceEndedEvenInsideTheLatePaymentTolerance() {
+        Subscription active = activeWithPeriodEndedAgo(BillingCalendar.GRACE.plus(Duration.ofMinutes(5)));
+        lifecycle.beginCharge(active.id(), active.currentPeriodEnd().plusSeconds(1));
+        Subscription pastDue = lifecycle.findById(active.id()).orElseThrow();
+        Instant now = Instant.now();
+        assertThat(pastDue.graceEndsAt()).isBefore(now);
+        assertThat(now).isBefore(pastDue.graceEndsAt().plus(BillingCalendar.LATE_PAYMENT_TOLERANCE));
+
+        assertThat(lifecycle.beginCharge(active.id(), now)).isEmpty();
+        assertThat(lifecycle.findById(active.id()).orElseThrow().status()).isEqualTo(SubscriptionStatus.PAST_DUE);
+    }
+
     // --- D14/D16: fim da graça ---
 
     @Test
