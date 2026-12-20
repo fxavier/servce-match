@@ -51,17 +51,17 @@ class MatchingEligibilityTest {
     private static final UUID CATEGORY_ID = UUID.randomUUID();
     private static final long PLAN_PRICE_CENTS = 50_000L; // 500 MZN
 
-    // Lisboa (Rossio) como ponto de referência do pedido.
-    private static final GeoPoint LISBON = new GeoPoint(38.7139, -9.1394);
+    // Maputo (Baixa) como ponto de referência do pedido.
+    private static final GeoPoint MAPUTO = new GeoPoint(-25.9692, 32.5732);
 
     // Centro de cobertura usado pelos prestadores de raio deste teste.
-    // ST_Distance(centro, LISBON) sobre geography = 335.857...m — confirmado
+    // ST_Distance(centro, MAPUTO) sobre geography = 336.113...m — confirmado
     // manualmente com ST_Distance antes de escrever este teste (ver
     // relatório da tarefa), para poder escolher um radius_m de fronteira
     // exata sem adivinhar.
-    private static final double AREA_CENTER_LAT = 38.7169;
-    private static final double AREA_CENTER_LON = -9.1399;
-    private static final int EXACT_DISTANCE_TO_LISBON_M = 336; // arredondado para cima de 335.857...
+    private static final double AREA_CENTER_LAT = -25.9662;
+    private static final double AREA_CENTER_LON = 32.5727;
+    private static final int EXACT_DISTANCE_TO_MAPUTO_M = 337; // arredondado para cima de 336.113...
 
     private static UUID providerInsideRadius;
     private static UUID providerOutsideRadius;
@@ -116,7 +116,7 @@ class MatchingEligibilityTest {
         insertRadiusArea(providerOutsideRadius, 100); // mesmo centro, raio pequeno demais
         // ST_DWithin é <=, não <; um raio que termina exatamente na
         // distância ao ponto tem de incluir, não excluir (fronteira fechada).
-        insertRadiusArea(providerExactBoundary, EXACT_DISTANCE_TO_LISBON_M);
+        insertRadiusArea(providerExactBoundary, EXACT_DISTANCE_TO_MAPUTO_M);
         insertRadiusArea(providerNoActiveSubscription, 5_000);
         insertRadiusArea(providerInPastDueGracePeriod, 5_000);
         insertRadiusArea(providerPastDueGraceExpired, 5_000);
@@ -133,49 +133,49 @@ class MatchingEligibilityTest {
 
     @Test
     void findsProviderInsideRadius() {
-        var eligible = MATCHING_API.findEligibleProviderIds(CATEGORY_ID, LISBON, null);
+        var eligible = MATCHING_API.findEligibleProviderIds(CATEGORY_ID, MAPUTO, null);
 
         assertThat(eligible).contains(providerInsideRadius);
     }
 
     @Test
     void excludesProviderOutsideRadius() {
-        var eligible = MATCHING_API.findEligibleProviderIds(CATEGORY_ID, LISBON, null);
+        var eligible = MATCHING_API.findEligibleProviderIds(CATEGORY_ID, MAPUTO, null);
 
         assertThat(eligible).doesNotContain(providerOutsideRadius);
     }
 
     @Test
     void includesProviderAtOrNearTheExactRadiusBoundary() {
-        var eligible = MATCHING_API.findEligibleProviderIds(CATEGORY_ID, LISBON, null);
+        var eligible = MATCHING_API.findEligibleProviderIds(CATEGORY_ID, MAPUTO, null);
 
         assertThat(eligible).contains(providerExactBoundary);
     }
 
     @Test
     void excludesProviderWithoutActiveSubscription() {
-        var eligible = MATCHING_API.findEligibleProviderIds(CATEGORY_ID, LISBON, null);
+        var eligible = MATCHING_API.findEligibleProviderIds(CATEGORY_ID, MAPUTO, null);
 
         assertThat(eligible).doesNotContain(providerNoActiveSubscription);
     }
 
     @Test
     void includesProviderInPastDueGracePeriod() {
-        var eligible = MATCHING_API.findEligibleProviderIds(CATEGORY_ID, LISBON, null);
+        var eligible = MATCHING_API.findEligibleProviderIds(CATEGORY_ID, MAPUTO, null);
 
         assertThat(eligible).contains(providerInPastDueGracePeriod);
     }
 
     @Test
     void excludesProviderWhosePastDueGracePeriodHasExpired() {
-        var eligible = MATCHING_API.findEligibleProviderIds(CATEGORY_ID, LISBON, null);
+        var eligible = MATCHING_API.findEligibleProviderIds(CATEGORY_ID, MAPUTO, null);
 
         assertThat(eligible).doesNotContain(providerPastDueGraceExpired);
     }
 
     @Test
     void excludesProviderNotApproved() {
-        var eligible = MATCHING_API.findEligibleProviderIds(CATEGORY_ID, LISBON, null);
+        var eligible = MATCHING_API.findEligibleProviderIds(CATEGORY_ID, MAPUTO, null);
 
         assertThat(eligible).doesNotContain(providerNotApproved);
     }
@@ -197,7 +197,7 @@ class MatchingEligibilityTest {
     @Test
     void isEligibleAgreesWithFindEligibleProviderIdsForASingleProvider() {
         boolean eligible = MATCHING_API.isEligible(
-                new EligibilityQuery(providerInsideRadius, CATEGORY_ID, LISBON, null));
+                new EligibilityQuery(providerInsideRadius, CATEGORY_ID, MAPUTO, null));
 
         assertThat(eligible).isTrue();
     }
@@ -205,7 +205,7 @@ class MatchingEligibilityTest {
     @Test
     void isEligibleIsFalseForAProviderExcludedByApproval() {
         boolean eligible = MATCHING_API.isEligible(
-                new EligibilityQuery(providerNotApproved, CATEGORY_ID, LISBON, null));
+                new EligibilityQuery(providerNotApproved, CATEGORY_ID, MAPUTO, null));
 
         assertThat(eligible).isFalse();
     }
@@ -248,8 +248,8 @@ class MatchingEligibilityTest {
     private static String explain(String sql) {
         return String.join("\n", JDBC.sql("EXPLAIN (ANALYZE, BUFFERS, FORMAT TEXT) " + sql)
                 .param("categoryId", CATEGORY_ID)
-                .param("lat", LISBON.lat(), java.sql.Types.DOUBLE)
-                .param("lon", LISBON.lon(), java.sql.Types.DOUBLE)
+                .param("lat", MAPUTO.lat(), java.sql.Types.DOUBLE)
+                .param("lon", MAPUTO.lon(), java.sql.Types.DOUBLE)
                 .param("regionCode", (String) null, java.sql.Types.VARCHAR)
                 .param("maxRadiusM", pt.servimatch.modules.geo.CoverageSql.MAX_RADIUS_METERS)
                 .param("visibilityToleranceSeconds",
@@ -391,7 +391,7 @@ class MatchingEligibilityTest {
         JDBC.sql("""
                 INSERT INTO provider_service_area (provider_id, mode, center, radius_m)
                 SELECT p.id, 'RADIUS',
-                       ST_SetSRID(ST_MakePoint(-9.5 + random() * 2.0, 38.5 + random() * 3.0), 4326)::geography,
+                       ST_SetSRID(ST_MakePoint(31.5 + random() * 2.0, -27.5 + random() * 3.0), 4326)::geography,
                        (1000 + random() * 29000)::int
                 FROM provider_profile p JOIN users u ON u.id = p.user_id
                 WHERE u.keycloak_sub LIKE 'it-bulk-' || :categoryId || '-%' AND random() < 0.5

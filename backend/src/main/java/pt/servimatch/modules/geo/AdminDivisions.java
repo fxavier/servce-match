@@ -15,7 +15,7 @@ import java.util.Optional;
  */
 public interface AdminDivisions {
 
-    /** Províncias ordenadas por nome (collation pt, insensível a acentos); distritos idem. */
+    /** Províncias ordenadas por nome (ordem alfabética pt-PT, {@link java.text.Collator}); distritos idem. */
     List<Province> provinces();
 
     /** Correspondência exata por P-code; {@code null} ou em branco devolve vazio. */

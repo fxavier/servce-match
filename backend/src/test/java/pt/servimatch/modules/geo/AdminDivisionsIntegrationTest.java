@@ -8,7 +8,9 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import pt.servimatch.testsupport.SharedPostgis;
 
+import java.text.Collator;
 import java.util.List;
+import java.util.Locale;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -16,6 +18,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
 @ActiveProfiles("requests-it")
 class AdminDivisionsIntegrationTest {
+
+    private static final Collator PT_COLLATOR = Collator.getInstance(Locale.forLanguageTag("pt-PT"));
 
     @Autowired
     private AdminDivisions adminDivisions;
@@ -51,11 +55,22 @@ class AdminDivisionsIntegrationTest {
     }
 
     @Test
-    void provincesAreSortedByNameIgnoringAccents() {
+    void provincesAreSortedByPtCollator() {
         List<String> names = adminDivisions.provinces().stream().map(Province::name).toList();
 
         assertThat(names.indexOf("Zambézia")).isGreaterThan(names.indexOf("Tete"));
-        assertThat(names).isSorted();
+        assertThat(names).isSortedAccordingTo(PT_COLLATOR::compare);
+    }
+
+    /** Em ordem de code point "Mágoe" ficaria depois de "Marara" (á &gt; r); o Collator pt-PT trata-o como "Magoe". */
+    @Test
+    void districtsAreSortedByPtCollatorNotCodePoint() {
+        List<String> tete = adminDivisions.provinces().stream()
+                .filter(p -> p.code().equals("MZ-T")).findFirst().orElseThrow()
+                .districts().stream().map(District::name).toList();
+
+        assertThat(tete).isSortedAccordingTo(PT_COLLATOR::compare);
+        assertThat(tete.indexOf("Mágoe")).isNotNegative().isLessThan(tete.indexOf("Marara"));
     }
 
     @Test

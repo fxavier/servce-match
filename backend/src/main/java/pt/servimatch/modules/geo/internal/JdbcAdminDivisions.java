@@ -1,5 +1,7 @@
 package pt.servimatch.modules.geo.internal;
 
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import pt.servimatch.modules.geo.AdminDivisions;
@@ -16,10 +18,11 @@ import java.util.Optional;
 
 /**
  * {@link AdminDivisions} sobre as tabelas {@code province}/{@code district}
- * (V23, ADR-0017 D2; fonte OCHA COD-AB). Carrega-as uma única vez, no primeiro
- * acesso (não no construtor: o bean pode ser criado antes de o Flyway
- * terminar) e mantém mapas imutáveis — os dados só mudam por migração e um
- * deploy reinicia a aplicação.
+ * (V23, ADR-0017 D2; fonte OCHA COD-AB). Carrega-as uma única vez e mantém
+ * mapas imutáveis — os dados só mudam por migração e um deploy reinicia a
+ * aplicação. O carregamento é aquecido em {@link ApplicationReadyEvent}
+ * (migrações já aplicadas; falha o arranque se o catálogo estiver vazio) e,
+ * como salvaguarda, é preguiçoso no primeiro acesso — nunca no construtor.
  */
 @Component
 class JdbcAdminDivisions implements AdminDivisions {
@@ -32,6 +35,14 @@ class JdbcAdminDivisions implements AdminDivisions {
 
     JdbcAdminDivisions(JdbcClient jdbc) {
         this.jdbc = jdbc;
+    }
+
+    @EventListener(ApplicationReadyEvent.class)
+    void warmUp() {
+        Snapshot loaded = snapshot();
+        if (loaded.provinces().isEmpty() || loaded.districtsByCode().isEmpty()) {
+            throw new IllegalStateException("Admin division catalogue is empty: V23 migration not applied?");
+        }
     }
 
     @Override
