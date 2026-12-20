@@ -191,6 +191,9 @@ class ProvidersService implements ProvidersApi {
      */
     @Transactional
     ProviderProfileDto updateMyProfile(UUID providerId, UpdateProviderProfileRequest request) {
+        // Primeira instrução da transação: serializa as atualizações do mesmo perfil antes de
+        // qualquer contagem ser lida (os limites do plano comparam-se com o estado já confirmado).
+        repository.lockProfile(providerId);
         ProviderProfileRow current = repository.findById(providerId)
                 .orElseThrow(() -> new IllegalStateException("Perfil de prestador inexistente após provisionamento: " + providerId));
 
