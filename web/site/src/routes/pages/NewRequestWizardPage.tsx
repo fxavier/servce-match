@@ -18,12 +18,6 @@ import { fieldErrorsFrom, toProblem } from '../../lib/problem';
 import { services } from '../../services';
 import type { CreateServiceRequest, ServiceRequest } from '../../services/types';
 
-/**
- * O contrato declara `address` como `Address & { required: [regionCode] }`, que o
- * gerador renderiza como `Address & Record<string, never>` (nenhum objeto o
- * satisfaz). O cast é a única forma de enviar uma morada válida até o
- * `api-contract` declarar `regionCode` com `properties` — pedido registado no PR.
- */
 function toRequestAddress(draft: WizardDraft): CreateServiceRequest['address'] {
   return {
     line1: draft.line1,
@@ -32,7 +26,7 @@ function toRequestAddress(draft: WizardDraft): CreateServiceRequest['address'] {
     provinceCode: draft.provinceCode || undefined,
     regionCode: draft.regionCode,
     country: 'MZ',
-  } as unknown as CreateServiceRequest['address'];
+  };
 }
 
 const STEP_LABELS = ['Categoria', 'Descrição', 'Morada', 'Fotografias'];
