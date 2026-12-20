@@ -8,7 +8,7 @@
   (mantém-se, com exceção temporária), ADR-0017, ADR-0019
 - **Decisões do ledger registadas:** D3, D4 (corrigido por D14), D5, D8, D12, D13,
   D14, D15, D16, D17, D22 (run `mozambique-market`); D27–D31 na
-  [adenda de 2026-12-20](#adenda--2026-12-20-d27d31); D29 emendado, H2 e redação de
+  [adenda de 2026-12-20](#adenda--2026-12-20-d27d31); D29 emendado, H2, H1/M1/M2 e redação de
   D3 corrigida na [adenda 2](#adenda-2--2026-12-20-revisão-g6-d29-emendado-h2-d3)
 
 ## Contexto e Problema
@@ -490,6 +490,20 @@ A frase "um segundo gateway entra como adaptador novo, sem tocar no domínio"
 sobrevendia a *port*: ver o texto corrigido em D3. Não há decisão nova; o custo
 "fornecedor único" das Consequências fica mais exato — trocar de gateway é
 localizado, acrescentar um segundo exige ADR.
+
+### Endurecimento da auditoria A8 (H1, M1, M2)
+
+- **H1 — Guarda contra troca de preço.** Enquanto existir push vivo, mudar plano ou
+  pagador responde `409`; em defesa em profundidade, a ativação e a renovação fazem
+  CAS sobre `agreed_amount_cents` igual ao montante pago. Divergência não aplica
+  nada, devolve `AMOUNT_MISMATCH` e marca o pagamento para reembolso manual (D16).
+- **M1 — Limite de pushes por subscrição:** 3 por hora, 6 por dia e pausa de 10
+  minutos depois de um push falhado, contados na tabela `payment`; excedido,
+  responde `409` com `Retry-After` (o contrato não tem `429` nestes *endpoints*).
+  Aplica-se também aos pushes de renovação.
+- **M2 — Webhooks em quarentena guardam só o SHA-256 e o tamanho do corpo**, nunca o
+  corpo (pode conter PII). *Seguimento em aberto:* não há ainda *job* de retenção
+  para os eventos de webhook guardados.
 
 ### Questões em aberto / gatilhos de reavaliação
 
