@@ -137,13 +137,16 @@ public class JdbcPaymentRepository {
     /**
      * Pagamento confirmado: {@code SUCCEEDED} a partir de qualquer estado
      * não-concluído (um sucesso tardio, depois do nosso TTL, é dinheiro recebido
-     * na mesma). {@code manualReview} marca-o para operações no mesmo
-     * {@code UPDATE} (D16), de modo que a marca nunca se perde.
+     * na mesma). {@code manualReview} é o motivo de revisão <b>deste</b> desfecho
+     * (montante, ciclo, pago depois do terminal, subscrição apagada) e grava-se no mesmo
+     * {@code UPDATE} (D16). A marca prévia, numa linha ainda não concluída, só pode ser a de
+     * push preso ({@code flagForManualReview}): liquidar resolve-a, pelo que é substituída e
+     * não acumulada. Os motivos de duplicado são marcados depois, por {@code flagSucceededCycle}.
      */
     public boolean markSucceeded(ChargeRef ref, boolean manualReview) {
         return jdbcClient.sql("""
                         UPDATE payment
-                        SET status = 'SUCCEEDED', requires_manual_review = requires_manual_review OR :review
+                        SET status = 'SUCCEEDED', requires_manual_review = :review
                         WHERE transaction_id = :ref AND status IN ('SUBMITTING', 'PENDING', 'EXPIRED', 'FAILED')
                         """)
                 .param("ref", ref.value())
