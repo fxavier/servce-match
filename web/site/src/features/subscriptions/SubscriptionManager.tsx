@@ -16,7 +16,6 @@ const STATUS_LABEL: Record<string, string> = {
   PENDING: 'Pendente',
   ACTIVE: 'Ativa',
   PAST_DUE: 'Pagamento em atraso',
-  EXPIRED: 'Expirada',
   CANCELLED: 'Cancelada',
 };
 
@@ -43,7 +42,8 @@ export function SubscriptionManager({ subscription, checkoutInFlight = false }: 
   });
 
   const canPayNow = (subscription.status === 'PAST_DUE' || subscription.status === 'PENDING') && phase.kind !== 'waiting' && !checkoutInFlight;
-  const terminal = subscription.status === 'EXPIRED' || subscription.status === 'CANCELLED';
+  const graceEnded = subscription.status === 'PAST_DUE' && !!subscription.graceEndsAt && Date.parse(subscription.graceEndsAt) <= Date.now();
+  const terminal = subscription.status === 'CANCELLED';
 
   return (
     <div className="surface-card mt-6 flex flex-col gap-4 p-5">
@@ -62,7 +62,13 @@ export function SubscriptionManager({ subscription, checkoutInFlight = false }: 
       </div>
 
       {subscription.status === 'PAST_DUE' && subscription.graceEndsAt ? (
-        <p className="text-body text-foreground">Pagamento em atraso. Prazo de graça até {formatDate(subscription.graceEndsAt)}.</p>
+        graceEnded ? (
+          <p className="text-body text-foreground">
+            Pagamento em atraso. O prazo de graça terminou em {formatDate(subscription.graceEndsAt)}; pague agora para voltar a ficar visível.
+          </p>
+        ) : (
+          <p className="text-body text-foreground">Pagamento em atraso. Prazo de graça até {formatDate(subscription.graceEndsAt)}.</p>
+        )
       ) : null}
 
       {subscription.payer ? (
