@@ -684,7 +684,8 @@ Com apps publicadas nas lojas, os clientes **não se atualizam instantaneamente*
 ACTIVE ──fim do período, push de renovação──▶ PAST_DUE (grace_ends_at = fim + 3 dias)
 PAST_DUE ──SUCCESS com paidAt < grace_ends_at + tolerância (15 min)──▶ ACTIVE
           (período [fim anterior, fim anterior + 1 mês))
-PAST_DUE ──graça + tolerância + margem (30 min) sem pagamento──▶ CANCELLED
+PAST_DUE ──graça + tolerância + margem (30 min) sem pagamento e sem cobrança por resolver──▶ CANCELLED
+          (com cobrança por resolver: retido até graça + tolerância + 24 h; depois, cancela)
 ACTIVE/PAST_DUE + cancel_at_period_end ──período terminado (sem push novo)──▶ CANCELLED
 Estado terminal único da subscrição: CANCELLED (ADR-0018 D29, adenda 2)
 SUCCESS depois de CANCELLED (ou fora da janela): registado e marcado para operações; não reativa
@@ -696,9 +697,19 @@ Renovação por **push** conduzido por nós (ADR-0018 D4/D14/D15): o gateway nã
 termina em `grace_ends_at`; o **pagamento** é aceite se `paidAt < grace_ends_at +
 LATE_PAYMENT_TOLERANCE` (= TTL do push, 15 min), com `paidAt = min(instante
 observado, expiração do push)`; o **cancelamento** só é consolidado pelo
-`GraceExpiryJob` depois de `grace_ends_at + tolerância + CANCEL_MARGIN` (30 min),
-para a reconciliação recuperar webhooks perdidos antes do estado terminal — o
-arranque falha se a cadência da reconciliação não couber na margem. Até lá a API
+`GraceExpiryJob` depois de `grace_ends_at + tolerância + CANCEL_MARGIN` (30 min)
+**e** só se `payments` não tiver **cobrança por resolver** para a subscrição — push
+vivo (`SUBMITTING`/`PENDING`) ou evento verificado ainda por aplicar dentro da janela
+de reprocessamento (ADR-0018 D34). `billing` pergunta-o pela porta
+`UnsettledChargeQuery`, declarada em `billing` e implementada só por `payments`, sem
+dependência de módulo nova. A retenção tem teto: `grace_ends_at + tolerância +
+CANCEL_HOLD_LIMIT` (24 h); passado ele, cancela-se e um pagamento posterior cai em
+D16. A margem e a verificação de arranque (o arranque falha se a cadência da
+reconciliação não couber na margem) ficam como segunda linha. Um push de renovação
+só se abre dentro da **janela de cobrança de renovação** (`PAST_DUE` ∧ `now <
+grace_ends_at`, `Subscription.renewalChargeWindowOpen`, D35) — regra da cobrança,
+não de visibilidade, avaliada no relógio da aplicação como toda a cadeia de
+cobrança. Até lá a API
 pode devolver `PAST_DUE` com `graceEndsAt` já passado: **os clientes tratam
 `graceEndsAt` no passado como graça terminada**. As constantes vivem só em
 `BillingCalendar`. Não-renovação declarada durante a graça cancela no próximo ciclo

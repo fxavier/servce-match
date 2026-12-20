@@ -9,7 +9,8 @@
 - **Decisões do ledger registadas:** D3, D4 (corrigido por D14), D5, D8, D12, D13,
   D14, D15, D16, D17, D22 (run `mozambique-market`); D27–D31 na
   [adenda de 2026-12-20](#adenda--2026-12-20-d27d31); D29 emendado, H2, H1/M1/M2 e redação de
-  D3 corrigida na [adenda 2](#adenda-2--2026-12-20-revisão-g6-d29-emendado-h2-d3)
+  D3 corrigida na [adenda 2](#adenda-2--2026-12-20-revisão-g6-d29-emendado-h2-d3);
+  D34 (resolve F3) e D35 na [adenda 3](#adenda-3--2026-12-20-f3-e-g5-d34-d35)
 
 ## Contexto e Problema
 
@@ -515,7 +516,9 @@ localizado, acrescentar um segundo exige ADR.
   a mesma classe de defeito que o literal único de visibilidade evita. *Gatilho:*
   qualquer mudança ao conjunto de estados que conferem plano → `billing` publica uma
   consulta única de "plano em vigor" e `providers` passa a consumi-la.
-- **F3 — Cancelamento da graça acoplado por tempo à reconciliação.** D30 resolve
+- **F3 — Cancelamento da graça acoplado por tempo à reconciliação.** *(Resolvida
+  pela [adenda 3](#adenda-3--2026-12-20-f3-e-g5-d34-d35), D34: guarda por estado à
+  frente da margem.)* D30 resolve
   com uma margem e uma verificação de arranque; continua a ser um acoplamento
   temporal entre dois *jobs*. Alternativa por estado: o `GraceExpiryJob` não cancela
   enquanto houver push do ciclo em estado não final ou não reconciliado. *Gatilho:*
@@ -531,11 +534,334 @@ localizado, acrescentar um segundo exige ADR.
 regenerar/ajustar no mesmo PR; uma subscrição `EXPIRED` numa base de
 desenvolvimento antiga deixa de ser legível (`down -v`).
 
+## Adenda 3 — 2026-12-20 (F3 e G5): D34, D35
+
+Decisões do `arquiteto` sobre as issues #21 (F3 da revisão G6) e #40 (revisão G5 da
+#20). **Refinam** D28 e D30 sem os revogar: a tolerância, a margem e a verificação de
+arranque mantêm-se, e nenhuma janela de visibilidade (D13) ou de aceitação (D28)
+muda. Por isso ficam como adenda e não como ADR novo, apesar de o gatilho de F3
+(adenda 2) apontar para um ADR novo: esse gatilho previa *substituir* o mecanismo
+temporal; aqui acrescenta-se uma guarda por estado **à frente** dele e o mecanismo
+temporal continua em vigor como segunda linha.
+
+### D34 — Cancelamento da graça guardado pelo estado das cobranças (resolve F3)
+
+**Problema.** O `GraceExpiryJob` (em `billing`) passa `PAST_DUE → CANCELLED` só por
+tempo (D30). O que impede cancelar uma subscrição cujo pagamento a reconciliação
+ainda vai recuperar é a cadência da reconciliação caber em `CANCEL_MARGIN`; uma
+reconciliação atrasada (job parado, gateway em baixo) permite "pago e cancelado". O
+estado das cobranças vive em `payments`, que `billing` não pode ler: `billing → {}` e
+`payments → {billing, providers, users}` (ver os `package-info.java` de ambos).
+
+**Opções consideradas**
+
+1. **Porta em `billing`, implementada por `payments`** (inversão de dependência):
+   `billing` declara a interface no seu pacote de topo; `payments` fornece o único
+   *bean*; o `GraceExpiryJob` consulta-a antes de cancelar.
+2. **Veto por evento**: `billing` publica "graça a esgotar" e `payments` veta.
+3. **Mover a decisão terminal para `payments`**: um *job* em `payments` chama um
+   método novo de `SubscriptionLifecycle` que cancela.
+4. **`billing` lê `payment` por SQL** (fragmento publicado por `payments`).
+
+**Decisão: opção 1.** Nenhuma dependência de módulo nova, nenhuma interface nomeada
+nova.
+
+**A porta** (pacote de topo de `billing`, exposto por omissão; escrita pelo
+`backend-payments`):
+
+```java
+package pt.servimatch.modules.billing;
+
+public interface UnsettledChargeQuery {
+    /**
+     * Subconjunto de subscriptionIds com pelo menos uma cobrança por resolver em
+     * now (ADR-0018 D34). Coleção vazia → conjunto vazio, sem consulta.
+     * Erro → exceção; nunca um conjunto vazio (seria falha aberta).
+     */
+    Set<UUID> subscriptionsWithUnsettledCharge(Collection<UUID> subscriptionIds, Instant now);
+}
+```
+
+- **Única implementação:** em `payments.internal` (por exemplo
+  `JdbcUnsettledChargeQuery`, `@Component`). `billing` **não** tem implementação por
+  omissão: nada de `@ConditionalOnMissingBean`, `Optional<>`, `ObjectProvider` ou
+  *stub* "sem cobranças" em código de produção. Sem o *bean*, o arranque falha.
+- **Precedente:** `SubscriptionLifecycle.createPending(…, Predicate<UUID> hasLivePush)`
+  já recebe de `payments` o facto "push vivo", na mesma direção. D34 generaliza-o
+  para um chamador agendado, onde não há `payments` na pilha para passar o facto.
+
+**"Cobrança por resolver" — definição exata.** A subscrição `S` tem cobrança por
+resolver no instante `now` se e só se existe uma linha `p` em `payment` com
+`p.subscription_id = S` e pelo menos uma de:
+
+- **(a) push vivo:** `p.status IN ('SUBMITTING', 'PENDING')` — de **qualquer** ciclo
+  e com `expires_at` passado ou não. Em `PAST_DUE` não há push vivo legítimo de outro
+  ciclo; se houver, é anomalia e retém (falha fechada).
+- **(b) evento verificado por aplicar:** existe `e` em `payment_gateway_event` com
+  `e.transaction_id = p.transaction_id`, `e.signature_verified = true`,
+  `e.processing_status IN ('RECEIVED', 'FAILED')` e
+  `e.received_at > now − ReconciliationJob.RETRY_WINDOW` — **seja qual for**
+  `p.status`. Cobre o push já fechado como `EXPIRED`/`FAILED` cujo `SUCCESS` chegou e
+  ficou por aplicar (`markSucceeded` aceita essas origens e D28 ainda o pode aceitar).
+
+**Não** é cobrança por resolver: `p.status = 'SUCCEEDED'` (o `ChargeOutcomeApplier`
+chama `confirmPayment` **antes** de gravar `SUCCEEDED`, pelo que um sucesso gravado
+já foi visto por `billing`; um `AMOUNT_MISMATCH` fica `PAST_DUE` e cancela, como H1
+manda); `FAILED`/`EXPIRED` sem evento por aplicar; eventos `PROCESSED`/`IGNORED`;
+quarentena (`signature_verified = false`); eventos fora de `RETRY_WINDOW`.
+
+**Princípio:** a guarda retém o cancelamento **exatamente enquanto a reconciliação
+ainda tem trabalho que pode mudar o desfecho do ciclo**. (a) é o conjunto de
+`findLiveOlderThan`/`findExpiredLive`; (b) é o de `findStaleUnprocessed`, sem o
+limite inferior `LIVE_AFTER` (um evento acabado de chegar também retém). A janela de
+(b) **reutiliza** a constante `ReconciliationJob.RETRY_WINDOW`; não se cria um
+segundo literal. Colunas e índices já existem (`idx_payment_subscription_id`,
+`idx_payment_gateway_event_transaction_id`, ambos `CHAR(12)`): sem migração.
+
+**Algoritmo do `GraceExpiryJob`** (continua em `billing`, mesma cadência):
+
+1. `now = clock.instant()`.
+2. **Candidatas:** `SELECT id, provider_id, grace_ends_at FROM subscription WHERE
+   status = 'PAST_DUE' AND grace_ends_at + (LATE_PAYMENT_TOLERANCE + CANCEL_MARGIN) <
+   now` — o predicado temporal de D30, inalterado. Sem `LIMIT`, como hoje.
+3. **Forçadas:** candidatas com `grace_ends_at + LATE_PAYMENT_TOLERANCE +
+   CANCEL_HOLD_LIMIT < now`. As restantes são **guardadas**.
+4. **Retidas:** `H = UnsettledChargeQuery.subscriptionsWithUnsettledCharge(ids de
+   todas as candidatas, now)`. Se a porta lançar, `H = todas as candidatas`, regista
+   `ERROR` (`GRACE_CANCEL_GUARD_UNAVAILABLE`, sem PII) e segue para o passo 5.
+5. **A cancelar:** `forçadas ∪ (guardadas − H)`, com o *compare-and-set*
+   `UPDATE subscription SET status = 'CANCELLED', grace_ends_at = NULL WHERE id IN
+   (:ids) AND status = 'PAST_DUE' AND grace_ends_at + (LATE_PAYMENT_TOLERANCE +
+   CANCEL_MARGIN) < :now RETURNING id, provider_id`, e publica `SubscriptionCancelled`
+   por cada linha devolvida. Conjunto vazio → nenhum `UPDATE`.
+6. **Registo:** `INFO` com a contagem de retidas; `WARN` `GRACE_CANCEL_FORCED` (com
+   `subscriptionId` e `correlation_id`, sem PII) por cada forçada que estava em `H`.
+
+**Transações.** O passo 4 corre **fora** da transação do cancelamento: no Postgres,
+uma exceção SQL aborta a transação em curso e o passo 5 deixaria de poder correr. O
+passo 5 e a publicação dos eventos correm **numa só** transação (os
+`@ApplicationModuleListener` só recebem eventos publicados dentro de uma). O
+`@Transactional` atual sobre `run()` passa a cobrir só o passo 5 (por exemplo,
+`TransactionTemplate`).
+
+**Corridas.** O `ChargeOutcomeApplier` aplica `confirmPayment` (CAS sobre a
+subscrição) e **só depois** grava o pagamento como `SUCCEEDED`. Logo: se a guarda vê o
+push vivo, retém; se o vê `SUCCEEDED`, a subscrição já saiu de `PAST_DUE` e o CAS do
+passo 5 não a toca (o Postgres reavalia o `WHERE` sobre a linha confirmada). Durante a
+retenção não se abre push novo: a janela de cobrança fechou em `grace_ends_at` (D35).
+Um `SUCCESS` que chega **depois** do cancelamento, para um pagamento que a guarda já
+via como final e sem evento por aplicar, continua a ser D16 — como antes.
+
+**Limite da retenção.** Nada pode manter `PAST_DUE` para sempre:
+
+- um push de renovação só se abre com `now < grace_ends_at` (D35) e com TTL ≤
+  `LATE_PAYMENT_TOLERANCE` (D28), logo `expires_at ≤ grace_ends_at + tolerância`;
+- a reconciliação fecha-o como `EXPIRED` depois de `expires_at + EXPIRY_SLACK` assim
+  que o gateway responda `Pending`/`NotFound`, ou aplica o desfecho conclusivo; só
+  `Unreachable` o mantém vivo, e é marcado `STUCK_LIVE_PUSH` para operações depois de
+  `expires_at + STUCK_AFTER_EXPIRY` (1 h);
+- um evento por aplicar deixa de reter ao sair de `RETRY_WINDOW` (1 dia);
+- **teto absoluto:** `CANCEL_HOLD_LIMIT = 24 h`, **constante única em
+  `BillingCalendar`**, contada a partir de `grace_ends_at + LATE_PAYMENT_TOLERANCE`.
+  Passado o teto, cancela-se mesmo com cobrança por resolver (passo 3). O push que
+  ficou vivo continua a ser reconciliado em `payments`; se vier a ser pago, é
+  `PAID_AFTER_TERMINAL` (D16).
+
+Em operação normal o cancelamento ocorre, no pior caso, em `grace_ends_at + 45 min +
+cadência`, como em D30. Em degradação, no máximo em `grace_ends_at + 15 min + 24 h +
+cadência do GraceExpiryJob`.
+
+**Porque 24 h.** (i) Excede por uma ordem de grandeza `STUCK_AFTER_EXPIRY +
+EXPIRY_SLACK` (65 min): quando o teto chega, o push preso já está marcado. (ii) Cobre
+um dia de indisponibilidade do gateway — o incidente realista em que a reconciliação
+não obtém resposta. (iii) A retenção tem custo para o prestador: sem "pagar agora"
+(janela fechada, D35) e sem novo *checkout* (`createPending` devolve a `PAST_DUE`
+intacta), fica bloqueado; um dia é o custo aceite. Relação verificada por teste:
+`STUCK_AFTER_EXPIRY + EXPIRY_SLACK < CANCEL_HOLD_LIMIT`.
+
+**`CANCEL_MARGIN` e `ReconciliationCadenceCheck` mantêm-se**, sem alteração, como
+**segunda linha**: a guarda por estado passa a ser a barreira principal, e a margem
+preserva a garantia anterior se a implementação da porta tiver um defeito (por
+exemplo, um conjunto de estados errado). A verificação de arranque mantém a cadência
+da reconciliação apertada, que agora determina quanto dura a retenção em operação
+normal. Retirar qualquer dos dois exige decisão registada.
+
+**Âmbito.** Só o `GraceExpiryJob`. O `NonRenewalPeriodEndJob` não consulta a porta:
+o caso de D27 (push vivo aprovado depois da não-renovação) continua aceite e cai em
+D16.
+
+**Fronteira Modulith — o que muda nos `package-info.java`** (`backend-platform`):
+
+- `billing`: `allowedDependencies = {}` **inalterado**. Só Javadoc: registar
+  `UnsettledChargeQuery` como a "inversão por interface" que o próprio ficheiro já
+  previa, com implementação única em `payments` e sem implementação por omissão.
+- `payments`: `allowedDependencies = {"modules.billing", "modules.providers",
+  "modules.users"}` **inalterado**. Só Javadoc: acrescentar `UnsettledChargeQuery` à
+  lista de tipos do pacote de topo de `billing` que usa (aqui, implementa).
+- Sem interface nomeada nova: a porta vive no pacote de topo de `billing`, que
+  `"modules.billing"` já autoriza. `billing` referencia só um tipo seu; a
+  implementação referencia `billing` (direção já permitida). Não há ciclo.
+  `ApplicationModules.verify()` tem de passar sem alargar nada; se falhar, é defeito
+  de implementação, não motivo para alargar.
+
+**Opções rejeitadas.**
+
+- **2 (veto por evento):** os eventos chegam depois do *commit*; um veto assíncrono
+  não pode ser falha fechada e acrescenta um protocolo entre módulos.
+- **3 (decisão em `payments`):** obrigaria a expor em `SubscriptionLifecycle` uma
+  transição terminal pública, ao alcance de todos os módulos que dependem de `billing`
+  (`providers` incluído) — a operação mais perigosa da API —, e partiria a regra
+  temporal (graça + tolerância + margem) entre dois módulos.
+- **4 (SQL sobre `payment`):** `billing → payments` fecharia um ciclo com `payments →
+  billing`; o ADR-0010 não o cobre.
+
+**Testes obrigatórios** (`backend-payments`; integração com base de dados real,
+`FakePaymentGateway`, implementação real da porta, relógio fixo; estado alcançado pelo
+caminho de produção — `SubscriptionPeriodEndJob`/`SubscriptionCharging.charge`,
+`ReconciliationJob`, `WebhookIngestService` —, nunca por `INSERT` em `payment` ou
+`payment_gateway_event`, ADR-0011 D9):
+
+1. **Reconciliação atrasada para além da margem → não cancela.** Renovação aberta com
+   o gateway falso a responder `Pending`; sem webhook e sem correr a reconciliação;
+   relógio em `grace_ends_at + LATE_PAYMENT_TOLERANCE + CANCEL_MARGIN + 1 min`;
+   `GraceExpiryJob.run()` → 0 canceladas, subscrição `PAST_DUE`, nenhum
+   `SubscriptionCancelled`.
+2. **…e depois sucesso → continua.** O gateway falso passa a responder
+   `Succeeded(at)` com `at` dentro da janela de D28; corre a reconciliação →
+   subscrição `ACTIVE`, período `[ciclo, ciclo + 1 mês)`; novo `GraceExpiryJob.run()`
+   → nada cancelado.
+3. **…ou falha → cancela na execução seguinte.** Em alternativa a 2, o gateway falso
+   responde `Failed`; reconciliação → pagamento `FAILED`; `GraceExpiryJob.run()` →
+   `CANCELLED` e um `SubscriptionCancelled`.
+4. **Evento verificado por aplicar retém.** Push fechado como `EXPIRED` pela
+   reconciliação; chega um `SUCCESS` assinado por `WebhookIngestService` com uma falha
+   injetada na aplicação (por exemplo, um *spy* do `ChargeOutcomeApplier` que lança
+   uma vez), e o evento fica `RECEIVED` ou `FAILED`; `GraceExpiryJob.run()` depois da
+   margem → não cancela; o reprocessamento da reconciliação aplica-o → `ACTIVE`.
+5. **Teto.** Push vivo com o gateway falso `Unreachable`; relógio em `grace_ends_at +
+   LATE_PAYMENT_TOLERANCE + CANCEL_HOLD_LIMIT + 1 min` → `CANCELLED`, com
+   `GRACE_CANCEL_FORCED`; um `Succeeded` posterior → `TERMINAL`,
+   `requires_manual_review = true`.
+6. **Porta indisponível.** Implementação de teste que lança: candidatas dentro do
+   teto não são canceladas, as forçadas são; o job não lança.
+7. **Constantes:** `STUCK_AFTER_EXPIRY + EXPIRY_SLACK < CANCEL_HOLD_LIMIT`.
+
+Os testes de `billing` que constroem o `GraceExpiryJob` diretamente passam a receber
+um *stub* explícito da porta (código de teste; nunca em `src/main`). Os testes de D30
+existentes (`graceJobDoesNotCancelBeforeTolerancePlusMarginAndCancelsJustAfterIt`,
+etc.) mantêm-se com o *stub* "sem cobranças por resolver".
+
+### D35 — Janela de cobrança de renovação: regra própria, não o literal de visibilidade (resolve #40)
+
+**Problema.** `DefaultSubscriptionLifecycle.ticketFor` calcula `inGrace` em Java
+(`PAST_DUE ∧ graceEndsAt > now`, relógio da aplicação), uma comparação com a graça
+parecida com a sub-cláusula do literal de visibilidade (que usa `now()` da base de
+dados). A revisão G5 perguntou se devia derivar do literal.
+
+**Opções consideradas**
+
+- **(a) Regra distinta, nomeada e num só sítio**, em Java.
+- **(b) Derivar do literal:** `billing` publica a sub-cláusula de graça como fragmento
+  SQL e `ticketFor` consulta a base de dados com o `now()` dela.
+
+**Decisão: (a).**
+
+- Nome da regra: **janela de cobrança de renovação** — o intervalo em que se pode
+  **abrir** um push de renovação (bilhete) para o ciclo em dívida.
+- Sítio único: `pt.servimatch.modules.billing.Subscription`,
+  ```java
+  /** Janela de cobrança de renovação (ADR-0018 D35). Não é visibilidade: ver D13. */
+  public boolean renewalChargeWindowOpen(Instant now) {
+      return status == SubscriptionStatus.PAST_DUE
+              && graceEndsAt != null
+              && now.isBefore(graceEndsAt);
+  }
+  ```
+- `ticketFor` passa a `first || s.renewalChargeWindowOpen(now)`; o resto
+  (pagador, preço acordado) não muda. A primeira cobrança (`PENDING`) não tem janela e
+  fica fora do método.
+- Fronteira estrita, no mesmo sentido do literal: no instante `grace_ends_at` a
+  subscrição já não é visível nem pode abrir cobrança.
+- Depois disto, **nenhuma** outra comparação Java de `graceEndsAt` com um instante em
+  `billing` ou `payments`. As comparações SQL que ficam são três regras nomeadas,
+  cada uma num sítio: visibilidade (`SubscriptionVisibilitySql`, D13), aceitação
+  (`JdbcSubscriptionRepository.applyRenewalPayment`, D28) e cancelamento
+  (`GraceExpiryJob`, D30/D34).
+
+**Porque não é o literal de visibilidade.**
+
+1. **Conjunto diferente.** O literal concede visibilidade a `ACTIVE` no período, e
+   isso não abre cobrança. Só a sub-cláusula de graça coincide.
+2. **Pergunta diferente.** A visibilidade responde "pode ser mostrado agora" (leitura,
+   D13). A janela responde "pode pedir-se dinheiro para este ciclo" (escrita). Partilhar
+   o literal ligaria uma mudança de política de visibilidade (por exemplo, encurtar a
+   graça visível) à capacidade de cobrar, sem que ninguém o decidisse.
+3. **Relógio coerente na cadeia de cobrança.** Abertura (`now`), `expires_at = now +
+   TTL`, `paidAt = min(observado, expires_at)` e aceitação (`applyRenewalPayment`
+   compara `:paidAt`, um parâmetro, não `now()`) usam **todos** o relógio da
+   aplicação, e `openRenewalCycle` recebe o mesmo `now`. Derivar a janela do `now()`
+   da base de dados introduziria, nessa cadeia, a mistura de relógios que a revisão
+   queria eliminar. Como TTL ≤ `LATE_PAYMENT_TOLERANCE` (D28), todo o push aberto
+   dentro da janela é aceitável.
+4. **(b) mete uma ida à base de dados num caminho de escrita**, dentro da transação
+   que bloqueia a linha (`lockById`), só para partilhar uma comparação.
+
+**Testes obrigatórios** (`backend-payments`):
+
+- Unitários de `Subscription.renewalChargeWindowOpen`: `PAST_DUE` com `graceEndsAt =
+  now + 1 s` → `true`; `graceEndsAt = now` → `false`; `graceEndsAt = now − 1 s` →
+  `false`; `PAST_DUE` com `graceEndsAt` nulo → `false`; `ACTIVE` → `false`;
+  `PENDING` → `false`.
+- Por `SubscriptionLifecycle.beginCharge` (caminho de produção): `PAST_DUE` dentro da
+  graça → bilhete com `cycleStart = currentPeriodEnd`; `PAST_DUE` com a graça
+  terminada (incluindo dentro da tolerância de D28) → vazio; `ACTIVE` sem renovação
+  devida → vazio.
+
+### Consequências negativas desta adenda
+
+- **`PAST_DUE` "fantasma" pode durar até ~24 h 25 min** em degradação (antes, ~55
+  min); nesse intervalo o prestador não consegue pagar nem voltar a subscrever, e a
+  leitura de D30 nos clientes (`graceEndsAt` no passado = graça terminada) continua
+  obrigatória. A visibilidade não é afetada (D13).
+- **O teto reabre "pago e cancelado"** quando o gateway fica sem resposta mais de 24 h
+  e o push acaba aprovado: limitado, e tratado por D16 com reembolso manual — que
+  continua sem superfície operacional (F5).
+- **`billing` deixa de arrancar sem `payments`**: o *bean* da porta é obrigatório, e
+  os testes de `billing` passam a precisar de um *stub* explícito.
+- **D34 acopla-se a três factos internos de `payments`**: o conjunto de estados vivos,
+  os `processing_status` dos eventos e `RETRY_WINDOW`. Mudar qualquer um sem rever
+  D34 reabre o defeito.
+- **Dois mecanismos (estado e tempo) coexistem** no cancelamento: mais para raciocinar
+  e testar.
+- **D35 deixa dois relógios em regras vizinhas**: durante segundos, junto de
+  `grace_ends_at`, um prestador pode estar invisível (relógio da base de dados) e ainda
+  conseguir abrir cobrança (relógio da aplicação), ou o inverso. Aceite: a aceitação
+  do pagamento tem 15 min de tolerância e a visibilidade não muda.
+- **`renewalChargeWindowOpen` é público** num tipo exposto de `billing`; pode ser mal
+  usado como visibilidade. O Javadoc proíbe-o e a revisão rejeita esse uso.
+
+### Questões em aberto / gatilhos de reavaliação (adenda 3)
+
+- **F3 — resolvida por D34.**
+- **#40 (G5) — resolvida por D35.**
+- **F1 e F5 mantêm-se.** F5 ganha um sinal: `GRACE_CANCEL_FORCED` é mais um aviso só
+  em log.
+- **Gatilho D34:** qualquer alteração aos estados vivos de `payment`, aos valores de
+  `payment_gateway_event.processing_status` ou a `ReconciliationJob.RETRY_WINDOW` →
+  rever a definição de "cobrança por resolver" no mesmo PR. Um `GRACE_CANCEL_FORCED`
+  em produção → rever `CANCEL_HOLD_LIMIT`.
+- **Gatilho D28 + D34:** se o sandbox mostrar que o gateway não impõe
+  `expiration_datetime` (`TODO_PAYTEK`), o limite por `expires_at` enfraquece e o teto
+  passa a ser o único limite; nesse caso, ADR novo para a regra de `paidAt`.
+
 ## Ligações
 
 - iMaliWay — documentação da API (push, estado, webhooks, *Pay-By-Link*), lida em
   2026-12-19: https://imaliway.co.mz/doc2/doc.html
 - RFC 2104 (HMAC): https://www.rfc-editor.org/rfc/rfc2104
+- Spring Modulith — *Fundamentals* (`allowedDependencies`: o nome do módulo autoriza o
+  pacote de base; interfaces nomeadas exigem `::`), lido em 2026-12-20, base de D34:
+  https://docs.spring.io/spring-modulith/reference/fundamentals.html
 - ITU-T E.164: https://www.itu.int/rec/T-REC-E.164
 - JSON Schema 2020-12 core, §4.2.1 (o modelo de dados não distingue inteiros de
   outros números) e §6.3 (inteiros "SHOULD NOT" ter parte fracionária), lido em
