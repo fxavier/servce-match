@@ -72,21 +72,17 @@ public interface SubscriptionLifecycle {
     boolean isVisibilityEligible(UUID providerId);
 
     /**
-     * O plano <b>em vigor</b> do prestador (ADR-0019 D32 emendada), ou vazio. É a única definição da
-     * regra "que subscrição define o plano": consumidores (limites, selo premium) usam este método e
-     * nunca filtram {@link SubscriptionStatus} eles próprios.
+     * O plano <b>em vigor</b> do prestador (ADR-0019 D32 emendada), ou vazio: o plano da subscrição
+     * que concede visibilidade agora, pelo <b>mesmo literal</b> de {@link #isVisibilityEligible}
+     * ({@link SubscriptionVisibilitySql}: estado, fim do período e graça, comparados na leitura, falha
+     * fechada). Não há segunda cópia da regra: consumidores (limites, selo premium) usam este método
+     * e nunca filtram {@link SubscriptionStatus}.
      *
-     * <p>Devolve o plano da subscrição {@code ACTIVE}, ou {@code PAST_DUE} ainda dentro da graça
-     * ({@code grace_ends_at} no futuro, comparado na leitura). Vazio para {@code PENDING} (plano
-     * pedido, não pago), {@code CANCELLED}, sem subscrição, e para {@code PAST_DUE} com graça
-     * esgotada ou sem {@code grace_ends_at} (falha fechada, como o literal de visibilidade: um
-     * {@code GraceExpiryJob} atrasado não prolonga o plano). {@code ACTIVE} não olha ao fim do
-     * período (D32 só fala de estado; a passagem a {@code PAST_DUE} é do push de renovação).
-     *
-     * <p>O plano devolve-se mesmo que o administrador o tenha desativado (D9). Vazio significa
-     * "nenhum plano em vigor": o que fazer então (limites mais restritivos dos planos ativos,
-     * sem selo) é política do consumidor, não regra de subscrição. Não é gating de visibilidade
-     * (usar {@link #isVisibilityEligible}).
+     * <p>Vazio para {@code PENDING}, {@code CANCELLED}, sem subscrição, {@code ACTIVE} com período
+     * terminado (ex.: não-renovação à espera do job) e {@code PAST_DUE} com graça esgotada ou sem
+     * {@code grace_ends_at}. O plano devolve-se mesmo que o administrador o tenha desativado (D9).
+     * Vazio significa "nenhum plano em vigor"; o que fazer então (limites mais restritivos, sem selo)
+     * é política do consumidor.
      */
     Optional<SubscriptionPlan> planInForce(UUID providerId);
 

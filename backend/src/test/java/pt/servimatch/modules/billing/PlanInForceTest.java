@@ -112,4 +112,21 @@ class PlanInForceTest {
                 jdbc, providerId);
         assertThat(lifecycle.planInForce(providerId)).isEmpty();
     }
+
+    @Test
+    void activeWithNonRenewalWhosePeriodEndedFailsClosedWhileTheJobHasNotRun() {
+        // openRenewalCycle skips cancel_at_period_end, so the row stays ACTIVE until the job runs;
+        // visibility is already false and so must be the plan. Only the period (time) is written directly.
+        UUID providerId = TestDatabase.createProvider(jdbc);
+        Subscription s = SubscriptionFixtures.activate(lifecycle, providerId, TestDatabase.createPlan(jdbc, 4500));
+        lifecycle.declareNonRenewal(s.id());
+        jdbc.sql("""
+                UPDATE subscription SET current_period_start = now() - interval '31 days',
+                       current_period_end = now() - interval '1 hour' WHERE id = :id""")
+                .param("id", s.id()).update();
+        Subscription stuck = lifecycle.findById(s.id()).orElseThrow();
+        assertThat(stuck.status()).isEqualTo(SubscriptionStatus.ACTIVE);
+        assertThat(lifecycle.isVisibilityEligible(providerId)).isFalse();
+        assertThat(lifecycle.planInForce(providerId)).isEmpty();
+    }
 }
