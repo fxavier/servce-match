@@ -31,6 +31,9 @@ public final class SubscriptionFixtures {
     /** Número de teste sintético no formato Vodacom/M-Pesa ({@code +2588[2-7]xxxxxxx}). */
     private static final PayerAccount PAYER = new PayerAccount(Msisdn.parse("+258840000099"), MobileWallet.MPESA);
 
+    /** Predicado explícito "nenhum push vivo": estes testes não têm {@code payments} a responder pelo facto. */
+    public static final java.util.function.Predicate<UUID> NO_LIVE_PUSH = subscriptionId -> false;
+
     private SubscriptionFixtures() {
     }
 
@@ -51,7 +54,7 @@ public final class SubscriptionFixtures {
 
     /** {@code PENDING → ACTIVE} num plano existente (por exemplo um plano semeado). */
     public static Subscription activate(SubscriptionLifecycle lifecycle, UUID providerId, UUID planId) {
-        Subscription pending = lifecycle.createPending(providerId, planId, PAYER);
+        Subscription pending = lifecycle.createPending(providerId, planId, PAYER, NO_LIVE_PUSH);
         PaymentApplication applied = confirm(lifecycle, pending.id(), null, Instant.now());
         if (applied != PaymentApplication.APPLIED) {
             throw new IllegalStateException("Fixture could not activate the subscription: " + applied);

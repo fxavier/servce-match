@@ -54,7 +54,7 @@ class SubscriptionLifecycleStateMachineTest {
     }
 
     private Subscription pending(UUID provider) {
-        return lifecycle.createPending(provider, planId(), PAYER);
+        return lifecycle.createPending(provider, planId(), PAYER, SubscriptionFixtures.NO_LIVE_PUSH);
     }
 
     /** ACTIVE cujo período terminou há {@code endedAgo}. */
@@ -137,9 +137,9 @@ class SubscriptionLifecycleStateMachineTest {
         // — o invariante é o mesmo, a resposta é que deixa de ser um erro.
         UUID provider = providerId();
         UUID plan = planId();
-        Subscription first = lifecycle.createPending(provider, plan, PAYER);
+        Subscription first = lifecycle.createPending(provider, plan, PAYER, SubscriptionFixtures.NO_LIVE_PUSH);
 
-        Subscription second = lifecycle.createPending(provider, plan, PAYER);
+        Subscription second = lifecycle.createPending(provider, plan, PAYER, SubscriptionFixtures.NO_LIVE_PUSH);
 
         assertThat(second.id()).isEqualTo(first.id());
         assertThat(second.status()).isEqualTo(SubscriptionStatus.PENDING);
@@ -153,7 +153,7 @@ class SubscriptionLifecycleStateMachineTest {
         SubscriptionFixtures.confirm(lifecycle, active.id(), null, Instant.now());
 
         Subscription returned = lifecycle.createPending(provider, planId(),
-                new PayerAccount(Msisdn.parse("+258860000099"), MobileWallet.EMOLA));
+                new PayerAccount(Msisdn.parse("+258860000099"), MobileWallet.EMOLA), SubscriptionFixtures.NO_LIVE_PUSH);
 
         assertThat(returned.id()).isEqualTo(active.id());
         assertThat(returned.status()).isEqualTo(SubscriptionStatus.ACTIVE);
@@ -172,7 +172,7 @@ class SubscriptionLifecycleStateMachineTest {
         // testes acima (ADR-0011 D9).
         UUID provider = providerId();
         UUID plan = planId();
-        lifecycle.createPending(provider, plan, PAYER);
+        lifecycle.createPending(provider, plan, PAYER, SubscriptionFixtures.NO_LIVE_PUSH);
 
         assertThatThrownBy(() -> jdbcClient.sql("""
                         INSERT INTO subscription (id, provider_id, plan_id, status, agreed_amount_cents, agreed_currency)

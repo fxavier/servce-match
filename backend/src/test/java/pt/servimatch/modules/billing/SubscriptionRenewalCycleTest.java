@@ -54,7 +54,7 @@ class SubscriptionRenewalCycleTest {
     }
 
     private Subscription pending(long price) {
-        return lifecycle.createPending(TestDatabase.createProvider(jdbc), planId(price), PAYER);
+        return lifecycle.createPending(TestDatabase.createProvider(jdbc), planId(price), PAYER, SubscriptionFixtures.NO_LIVE_PUSH);
     }
 
     /** Subscrição ACTIVE cujo período terminou há {@code endedAgo} (primeira cobrança paga há 1 mês + endedAgo). */
@@ -87,7 +87,7 @@ class SubscriptionRenewalCycleTest {
     @Test
     void createPendingStoresTheAgreedPriceAndPayerAndLaterPlanPriceChangesDoNotMoveIt() {
         UUID plan = planId(4500);
-        Subscription subscription = lifecycle.createPending(TestDatabase.createProvider(jdbc), plan, PAYER);
+        Subscription subscription = lifecycle.createPending(TestDatabase.createProvider(jdbc), plan, PAYER, SubscriptionFixtures.NO_LIVE_PUSH);
 
         assertThat(subscription.status()).isEqualTo(SubscriptionStatus.PENDING);
         assertThat(subscription.agreedAmountCents()).isEqualTo(4500L);
@@ -106,11 +106,11 @@ class SubscriptionRenewalCycleTest {
     @Test
     void repeatedCheckoutRepointsAPendingSubscriptionAndResnapshotsPriceAndPayer() {
         UUID provider = TestDatabase.createProvider(jdbc);
-        Subscription first = lifecycle.createPending(provider, planId(4500), PAYER);
+        Subscription first = lifecycle.createPending(provider, planId(4500), PAYER, SubscriptionFixtures.NO_LIVE_PUSH);
         PayerAccount other = new PayerAccount(Msisdn.parse("+258860000099"), MobileWallet.EMOLA);
         UUID secondPlan = planId(7000);
 
-        Subscription second = lifecycle.createPending(provider, secondPlan, other);
+        Subscription second = lifecycle.createPending(provider, secondPlan, other, SubscriptionFixtures.NO_LIVE_PUSH);
 
         assertThat(second.id()).isEqualTo(first.id());
         assertThat(second.planId()).isEqualTo(secondPlan);
@@ -122,10 +122,10 @@ class SubscriptionRenewalCycleTest {
     void createPendingRejectsAnInactivePlanButRenewalOfAnExistingSubscriberStillCharges() {
         UUID plan = planId(4500);
         UUID provider = TestDatabase.createProvider(jdbc);
-        Subscription subscription = lifecycle.createPending(provider, plan, PAYER);
+        Subscription subscription = lifecycle.createPending(provider, plan, PAYER, SubscriptionFixtures.NO_LIVE_PUSH);
         jdbc.sql("UPDATE subscription_plan SET active = false WHERE id = :id").param("id", plan).update();
 
-        assertThatThrownBy(() -> lifecycle.createPending(TestDatabase.createProvider(jdbc), plan, PAYER))
+        assertThatThrownBy(() -> lifecycle.createPending(TestDatabase.createProvider(jdbc), plan, PAYER, SubscriptionFixtures.NO_LIVE_PUSH))
                 .isInstanceOf(IllegalArgumentException.class);
         // D20: plano desativado continua a cobrar o assinante existente ao preço acordado.
         assertThat(lifecycle.beginCharge(subscription.id(), Instant.now())).isPresent()

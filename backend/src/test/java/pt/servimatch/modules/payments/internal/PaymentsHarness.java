@@ -76,7 +76,7 @@ final class PaymentsHarness implements AutoCloseable {
     }
 
     Subscription pending(long priceCents) {
-        return lifecycle.createPending(provider(), TestDatabase.createPlan(jdbc, priceCents), PAYER);
+        return lifecycle.createPending(provider(), TestDatabase.createPlan(jdbc, priceCents), PAYER, SubscriptionFixtures.NO_LIVE_PUSH);
     }
 
     /** ACTIVE cujo período terminou há {@code endedAgo} (primeira cobrança paga há um mês + {@code endedAgo}). */

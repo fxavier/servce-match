@@ -37,7 +37,7 @@ class SubscriptionVisibilityGraceTest {
 
     /** Subscrição ACTIVE cujo período terminou há {@code endedAgo}. */
     private Subscription activeEnded(Duration endedAgo) {
-        Subscription s = lifecycle.createPending(TestDatabase.createProvider(jdbc), TestDatabase.createPlan(jdbc, 4500), payer);
+        Subscription s = lifecycle.createPending(TestDatabase.createProvider(jdbc), TestDatabase.createPlan(jdbc, 4500), payer, SubscriptionFixtures.NO_LIVE_PUSH);
         Instant paidAt = Instant.now().atZone(BillingCalendar.ZONE).minusMonths(1).toInstant()
                 .minus(endedAgo).truncatedTo(ChronoUnit.MICROS);
         SubscriptionFixtures.confirm(lifecycle, s.id(), null, paidAt);
@@ -46,7 +46,7 @@ class SubscriptionVisibilityGraceTest {
 
     @Test
     void pendingNeverGrantsVisibility() {
-        Subscription s = lifecycle.createPending(TestDatabase.createProvider(jdbc), TestDatabase.createPlan(jdbc, 4500), payer);
+        Subscription s = lifecycle.createPending(TestDatabase.createProvider(jdbc), TestDatabase.createPlan(jdbc, 4500), payer, SubscriptionFixtures.NO_LIVE_PUSH);
         assertThat(visibleViaFragment(s.providerId())).isFalse();
     }
 

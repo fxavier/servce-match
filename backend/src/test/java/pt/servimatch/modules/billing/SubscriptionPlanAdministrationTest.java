@@ -150,12 +150,12 @@ class SubscriptionPlanAdministrationTest {
     @Test
     void priceChangeKeepsAgreedPriceOfExistingSubscriptionAndAppliesToNewOnes() {
         SubscriptionPlan before = plan(4500);
-        Subscription existing = lifecycle.createPending(TestDatabase.createProvider(jdbcClient), before.id(), PAYER);
+        Subscription existing = lifecycle.createPending(TestDatabase.createProvider(jdbcClient), before.id(), PAYER, SubscriptionFixtures.NO_LIVE_PUSH);
 
         administration.update(before.code(), changes(before, 9000), adminUser());
 
         assertThat(lifecycle.findById(existing.id()).orElseThrow().agreedAmountCents()).isEqualTo(4500);
-        Subscription fresh = lifecycle.createPending(TestDatabase.createProvider(jdbcClient), before.id(), PAYER);
+        Subscription fresh = lifecycle.createPending(TestDatabase.createProvider(jdbcClient), before.id(), PAYER, SubscriptionFixtures.NO_LIVE_PUSH);
         assertThat(fresh.agreedAmountCents()).isEqualTo(9000);
         ChargeTicket ticket = lifecycle.beginCharge(existing.id(), Instant.now()).orElseThrow();
         assertThat(ticket.amountCents()).isEqualTo(4500);
@@ -164,7 +164,7 @@ class SubscriptionPlanAdministrationTest {
     @Test
     void deactivatedPlanLeavesTheActiveListButExistingSubscriberStillRenewsAtAgreedPrice() {
         SubscriptionPlan before = plan(4500);
-        Subscription subscription = lifecycle.createPending(TestDatabase.createProvider(jdbcClient), before.id(), PAYER);
+        Subscription subscription = lifecycle.createPending(TestDatabase.createProvider(jdbcClient), before.id(), PAYER, SubscriptionFixtures.NO_LIVE_PUSH);
         Instant paidAt = Instant.now().atZone(BillingCalendar.ZONE).minusMonths(1).toInstant()
                 .minus(1, ChronoUnit.HOURS).truncatedTo(ChronoUnit.MICROS);
         SubscriptionFixtures.confirm(lifecycle, subscription.id(), null, paidAt);
