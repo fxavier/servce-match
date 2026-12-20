@@ -236,11 +236,11 @@ class ListConversationsIntegrationTest {
         UUID id = UUID.randomUUID();
         jdbcClient.sql("""
                         INSERT INTO service_request (
-                            id, customer_id, category_id, title, address_line1, address_postal_code,
-                            address_city, address_country, status, published_at
+                            id, customer_id, category_id, title, address_line1,
+                            address_city, address_region_code, address_province_code, address_country, status, published_at
                         ) VALUES (
-                            :id, :customerId, :categoryId, :title, 'Rua Teste', '1000-001',
-                            'Lisboa', 'PT', 'PUBLISHED', now()
+                            :id, :customerId, :categoryId, :title, 'Rua Teste',
+                            'Maputo', 'MOZ.011.001', 'MZ-MPM', 'MZ', 'PUBLISHED', now()
                         )
                         """)
                 .param("id", id)

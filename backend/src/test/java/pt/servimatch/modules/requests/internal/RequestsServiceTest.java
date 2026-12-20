@@ -9,6 +9,8 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.ErrorResponseException;
 import pt.servimatch.modules.categories.CategoriesApi;
+import pt.servimatch.modules.geo.AdminDivisions;
+import pt.servimatch.modules.geo.District;
 import pt.servimatch.modules.matching.MatchingApi;
 import pt.servimatch.modules.providers.ProvidersApi;
 import pt.servimatch.modules.requests.RequestPublished;
@@ -59,6 +61,8 @@ class RequestsServiceTest {
     private MatchingApi matchingApi;
     @Mock
     private UploadsApi uploadsApi;
+    @Mock
+    private AdminDivisions adminDivisions;
 
     private ApplicationEventPublisher events;
     private RequestsService service;
@@ -70,7 +74,9 @@ class RequestsServiceTest {
     @BeforeEach
     void setUp() {
         events = mock(ApplicationEventPublisher.class);
-        service = new RequestsService(repository, categoriesApi, uploadAssetLinker, events, providersApi, matchingApi, uploadsApi);
+        service = new RequestsService(repository, categoriesApi, uploadAssetLinker, events, providersApi, matchingApi, uploadsApi, adminDivisions);
+        lenient().when(adminDivisions.district("MOZ.011.001"))
+                .thenReturn(Optional.of(new District("MOZ.011.001", "KaMpfumo", "MZ-MPM")));
         lenient().when(uploadAssetLinker.findByRequestId(any())).thenReturn(List.of());
         lenient().when(categoriesApi.findById(any())).thenReturn(Optional.empty());
     }
@@ -119,7 +125,7 @@ class RequestsServiceTest {
         when(categoriesApi.findActiveById(categoryId)).thenReturn(Optional.empty());
         CreateServiceRequestRequest request = new CreateServiceRequestRequest(
                 categoryId, "Fuga de água na cozinha", null,
-                new AddressDto("Rua Teste", null, "1000-001", "Lisboa", "1106", "PT", null),
+                new AddressDto("Rua Teste", null, "Maputo", "MOZ.011.001", null, "MZ", null),
                 "NORMAL", null, null);
 
         assertThatThrownBy(() -> service.createDraft(ownerId, request))
@@ -145,7 +151,7 @@ class RequestsServiceTest {
 
         CreateServiceRequestRequest request = new CreateServiceRequestRequest(
                 categoryId, "Fuga de água na cozinha", null,
-                new AddressDto("Rua Teste", null, "1000-001", "Lisboa", "1106", "PT", null),
+                new AddressDto("Rua Teste", null, "Maputo", "MOZ.011.001", null, "MZ", null),
                 "NORMAL", null, List.of(imageA, imageB));
 
         service.createDraft(ownerId, request);
@@ -178,7 +184,7 @@ class RequestsServiceTest {
 
         CreateServiceRequestRequest request = new CreateServiceRequestRequest(
                 categoryId, "Fuga de água na cozinha", null,
-                new AddressDto("Rua Teste", null, "1000-001", "Lisboa", "1106", "PT", null),
+                new AddressDto("Rua Teste", null, "Maputo", "MOZ.011.001", null, "MZ", null),
                 "NORMAL", null, List.of(imageA, imageB));
 
         ServiceRequestDto dto = service.createDraft(ownerId, request);
@@ -186,6 +192,70 @@ class RequestsServiceTest {
         assertThat(dto.images()).extracting(ImageRefDto::id).containsExactly(imageA, imageB);
         assertThat(dto.images()).extracting(ImageRefDto::url)
                 .containsExactly("https://signed.example/a", "https://signed.example/b");
+    }
+
+    // ---------------------------------------------------------------- morada moçambicana (ADR-0017 D2)
+
+    private CreateServiceRequestRequest requestWith(AddressDto address) {
+        return new CreateServiceRequestRequest(categoryId, "Fuga de água na cozinha", null, address, "NORMAL", null, null);
+    }
+
+    private void categoryExists() {
+        when(categoriesApi.findActiveById(categoryId)).thenReturn(Optional.of(new CategoriesApi.CategoryView(categoryId, null, "cat", "Categoria", true)));
+    }
+
+    private void assertBadRequestWithoutWrite(AddressDto address) {
+        categoryExists();
+        assertThatThrownBy(() -> service.createDraft(ownerId, requestWith(address)))
+                .isInstanceOfSatisfying(ErrorResponseException.class,
+                        ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+        verify(repository, never()).insertDraft(any());
+    }
+
+    @Test
+    void createDraftDerivesTheProvinceFromTheDistrict() {
+        categoryExists();
+        when(repository.insertDraft(any())).thenReturn(requestId);
+        when(repository.findById(requestId)).thenReturn(Optional.of(row("DRAFT", null)));
+
+        service.createDraft(ownerId, requestWith(new AddressDto("Rua Teste", null, "Maputo", "MOZ.011.001", null, null, null)));
+
+        org.mockito.ArgumentCaptor<RequestRepository.NewRequest> captor = org.mockito.ArgumentCaptor.forClass(RequestRepository.NewRequest.class);
+        verify(repository).insertDraft(captor.capture());
+        assertThat(captor.getValue().provinceCode()).isEqualTo("MZ-MPM");
+        assertThat(captor.getValue().country()).isEqualTo("MZ");
+    }
+
+    @Test
+    void createDraftRejectsUnknownDistrict() {
+        assertBadRequestWithoutWrite(new AddressDto("Rua Teste", null, "Maputo", "MOZ.999.999", null, "MZ", null));
+    }
+
+    @Test
+    void createDraftRejectsMissingDistrict() {
+        assertBadRequestWithoutWrite(new AddressDto("Rua Teste", null, "Maputo", " ", null, "MZ", null));
+    }
+
+    @Test
+    void createDraftRejectsAProvinceThatDoesNotMatchTheDistrict() {
+        assertBadRequestWithoutWrite(new AddressDto("Rua Teste", null, "Maputo", "MOZ.011.001", "MZ-N", "MZ", null));
+    }
+
+    @Test
+    void createDraftRejectsAnyCountryOtherThanMozambique() {
+        assertBadRequestWithoutWrite(new AddressDto("Rua Teste", null, "Maputo", "MOZ.011.001", null, "PT", null));
+    }
+
+    @Test
+    void createDraftAcceptsAMatchingProvince() {
+        categoryExists();
+        when(repository.insertDraft(any())).thenReturn(requestId);
+        when(repository.findById(requestId)).thenReturn(Optional.of(row("DRAFT", null)));
+
+        ServiceRequestDto dto = service.createDraft(ownerId,
+                requestWith(new AddressDto("Rua Teste", null, "Maputo", "MOZ.011.001", "MZ-MPM", "MZ", null)));
+
+        assertThat(dto.address().provinceCode()).isEqualTo("MZ-MPM");
     }
 
     // ---------------------------------------------------------------- listMine (GET /v1/requests)
@@ -226,7 +296,7 @@ class RequestsServiceTest {
 
         assertThat(page.items()).singleElement().satisfies(dto -> {
             assertThat(dto.address().line1()).isEqualTo("Rua Teste");
-            assertThat(dto.address().postalCode()).isEqualTo("1000-001");
+            assertThat(dto.address().regionCode()).isEqualTo("MOZ.011.001");
         });
     }
 
@@ -237,7 +307,7 @@ class RequestsServiceTest {
     /**
      * Defeito C4 (IDOR) fechado nesta onda: {@code ?status=DRAFT} devolvia
      * pedidos ainda não publicados de qualquer cliente, incluindo morada
-     * completa e código postal, porque o {@code statusFilter} chegava cru à
+     * completa, porque o {@code statusFilter} chegava cru à
      * consulta. {@code DRAFT} é um valor de enum válido — por isso não basta
      * a validação genérica de {@link ServiceRequestStatus#valueOf}; tem de
      * ser rejeitado pela allowlist do inbox, que é mais estrita do que a de
@@ -297,7 +367,7 @@ class RequestsServiceTest {
         ServiceRequestDto dto = service.getForViewer(requestId, ownerId, null, false);
 
         assertThat(dto.address().line1()).isEqualTo("Rua Teste");
-        assertThat(dto.address().postalCode()).isEqualTo("1000-001");
+        assertThat(dto.address().regionCode()).isEqualTo("MOZ.011.001");
     }
 
     @Test
@@ -312,12 +382,12 @@ class RequestsServiceTest {
 
     /**
      * Auditoria confirmada: um prestador elegível não pode receber
-     * {@code line1}/{@code line2}, o código postal completo, nem as
+     * {@code line1}/{@code line2}, nem as
      * coordenadas exatas — só granularidade de zona.
      */
     @Test
     void getForViewerMasksAddressForAnEligibleProvider() {
-        ServiceRequestRow published = rowWithLocation("PUBLISHED", 38.716701, -9.139899);
+        ServiceRequestRow published = rowWithLocation("PUBLISHED", -25.969201, 32.573199);
         when(repository.findById(requestId)).thenReturn(Optional.of(published));
         UUID viewerProviderId = UUID.randomUUID();
         when(matchingApi.isEligible(any())).thenReturn(true);
@@ -326,10 +396,12 @@ class RequestsServiceTest {
 
         assertThat(dto.address().line1()).isNull();
         assertThat(dto.address().line2()).isNull();
-        assertThat(dto.address().postalCode()).isEqualTo("1000");
-        assertThat(dto.address().city()).isEqualTo("Lisboa");
-        assertThat(dto.address().location().lat()).isEqualTo(38.72);
-        assertThat(dto.address().location().lon()).isEqualTo(-9.14);
+        assertThat(dto.address().city()).isEqualTo("Maputo");
+        assertThat(dto.address().regionCode()).isEqualTo("MOZ.011.001");
+        assertThat(dto.address().provinceCode()).isEqualTo("MZ-MPM");
+        assertThat(dto.address().country()).isEqualTo("MZ");
+        assertThat(dto.address().location().lat()).isEqualTo(-25.97);
+        assertThat(dto.address().location().lon()).isEqualTo(32.57);
     }
 
     /**
@@ -340,7 +412,7 @@ class RequestsServiceTest {
      */
     @Test
     void addressMaskingRoundingIsDeterministicAcrossRepeatedReads() {
-        ServiceRequestRow published = rowWithLocation("PUBLISHED", 38.716701, -9.139899);
+        ServiceRequestRow published = rowWithLocation("PUBLISHED", -25.969201, 32.573199);
         when(repository.findById(requestId)).thenReturn(Optional.of(published));
         UUID viewerProviderId = UUID.randomUUID();
         when(matchingApi.isEligible(any())).thenReturn(true);
@@ -354,14 +426,14 @@ class RequestsServiceTest {
     private ServiceRequestRow row(String status, Instant publishedAt) {
         return new ServiceRequestRow(
                 requestId, ownerId, categoryId, "Fuga de água na cozinha", "desc",
-                "Rua Teste", null, "1000-001", "Lisboa", "1106", "PT",
+                "Rua Teste", null, "Maputo", "MOZ.011.001", "MZ-MPM", "MZ",
                 null, null, "NORMAL", null, status, publishedAt, Instant.now());
     }
 
     private ServiceRequestRow rowWithLocation(String status, double lat, double lon) {
         return new ServiceRequestRow(
                 requestId, ownerId, categoryId, "Fuga de água na cozinha", "desc",
-                "Rua Teste", null, "1000-001", "Lisboa", "1106", "PT",
+                "Rua Teste", null, "Maputo", "MOZ.011.001", "MZ-MPM", "MZ",
                 lat, lon, "NORMAL", null, status, Instant.now(), Instant.now());
     }
 }

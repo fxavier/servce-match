@@ -87,7 +87,9 @@ class ListMyRequestsIntegrationTest {
         mockMvc.perform(get("/v1/requests").with(customerJwt(customerSub)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items[0].address.line1").value("Rua Teste"))
-                .andExpect(jsonPath("$.items[0].address.postalCode").value("1000-001"));
+                .andExpect(jsonPath("$.items[0].address.regionCode").value("MOZ.011.001"))
+                .andExpect(jsonPath("$.items[0].address.provinceCode").value("MZ-MPM"))
+                .andExpect(jsonPath("$.items[0].address.postalCode").doesNotExist());
     }
 
     private static RequestPostProcessor customerJwt(String subject) {
@@ -120,11 +122,11 @@ class ListMyRequestsIntegrationTest {
         UUID id = UUID.randomUUID();
         jdbcClient.sql("""
                         INSERT INTO service_request (
-                            id, customer_id, category_id, title, address_line1, address_postal_code,
-                            address_city, address_country, status
+                            id, customer_id, category_id, title, address_line1,
+                            address_city, address_region_code, address_province_code, address_country, status
                         ) VALUES (
-                            :id, :customerId, :categoryId, 'Fuga de água na cozinha', 'Rua Teste', '1000-001',
-                            'Lisboa', 'PT', :status
+                            :id, :customerId, :categoryId, 'Fuga de água na cozinha', 'Rua Teste',
+                            'Maputo', 'MOZ.011.001', 'MZ-MPM', 'MZ', :status
                         )
                         """)
                 .param("id", id)
