@@ -14,6 +14,7 @@ import pt.servimatch.modules.geo.District;
 import pt.servimatch.modules.matching.MatchingApi;
 import pt.servimatch.modules.providers.ProvidersApi;
 import pt.servimatch.modules.requests.RequestPublished;
+import pt.servimatch.modules.requests.UrgencyLevel;
 import pt.servimatch.modules.uploads.ImageRef;
 import pt.servimatch.modules.uploads.UploadPurpose;
 import pt.servimatch.modules.uploads.UploadsApi;
@@ -126,7 +127,7 @@ class RequestsServiceTest {
         CreateServiceRequestRequest request = new CreateServiceRequestRequest(
                 categoryId, "Fuga de água na cozinha", null,
                 new AddressDto("Rua Teste", null, "Maputo", "MOZ.011.001", null, "MZ", null),
-                "NORMAL", null, null);
+                UrgencyLevel.NORMAL, null, null);
 
         assertThatThrownBy(() -> service.createDraft(ownerId, request))
                 .isInstanceOfSatisfying(ErrorResponseException.class,
@@ -152,7 +153,7 @@ class RequestsServiceTest {
         CreateServiceRequestRequest request = new CreateServiceRequestRequest(
                 categoryId, "Fuga de água na cozinha", null,
                 new AddressDto("Rua Teste", null, "Maputo", "MOZ.011.001", null, "MZ", null),
-                "NORMAL", null, List.of(imageA, imageB));
+                UrgencyLevel.NORMAL, null, List.of(imageA, imageB));
 
         service.createDraft(ownerId, request);
 
@@ -185,7 +186,7 @@ class RequestsServiceTest {
         CreateServiceRequestRequest request = new CreateServiceRequestRequest(
                 categoryId, "Fuga de água na cozinha", null,
                 new AddressDto("Rua Teste", null, "Maputo", "MOZ.011.001", null, "MZ", null),
-                "NORMAL", null, List.of(imageA, imageB));
+                UrgencyLevel.NORMAL, null, List.of(imageA, imageB));
 
         ServiceRequestDto dto = service.createDraft(ownerId, request);
 
@@ -197,7 +198,7 @@ class RequestsServiceTest {
     // ---------------------------------------------------------------- morada moçambicana (ADR-0017 D2)
 
     private CreateServiceRequestRequest requestWith(AddressDto address) {
-        return new CreateServiceRequestRequest(categoryId, "Fuga de água na cozinha", null, address, "NORMAL", null, null);
+        return new CreateServiceRequestRequest(categoryId, "Fuga de água na cozinha", null, address, UrgencyLevel.NORMAL, null, null);
     }
 
     private void categoryExists() {
