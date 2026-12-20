@@ -1,21 +1,25 @@
 package pt.servimatch.modules.billing;
 
 /**
- * Ciclo de vida da subscrição (ARQUITETURA §12.1, ADR-0007).
+ * Ciclo de vida da subscrição (ARQUITETURA §12.1, ADR-0018 e adenda; renovação
+ * conduzida por nós, sem débito automático).
  *
  * <pre>
- * (checkout) ──▶ PENDING ──pagamento ok──▶ ACTIVE ──fim do período sem renovar──▶ EXPIRED
- *                   │                         │
- *                   └──pagamento falha──▶ PAST_DUE ──retries/janela esgotam──▶ CANCELLED
- *                                            │
- *                                            └──pagamento ok──▶ ACTIVE
- *        ACTIVE ──cancelar (cancel_at_period_end)──▶ fim do período ──▶ CANCELLED
+ * (checkout) ──▶ PENDING ──pagamento verificado──▶ ACTIVE
+ *                   ▲  │
+ *                   └──┘ a primeira cobrança falha: continua PENDING (nunca PAST_DUE)
+ *
+ * ACTIVE ──fim do período, push de renovação──▶ PAST_DUE (graça de 3 dias, grace_ends_at)
+ * PAST_DUE ──pagamento verificado──▶ ACTIVE (período ancorado no fim do anterior)
+ * PAST_DUE ──graça esgotada sem pagamento──▶ CANCELLED
+ * ACTIVE/PAST_DUE ──não-renovação (cancel_at_period_end)──▶ fim do período ──▶ CANCELLED
  * </pre>
  *
- * <p>{@code EXPIRED} e {@code CANCELLED} são estados terminais: nenhuma
- * transição os abandona. Um evento de pagamento tardio referente a uma
- * subscrição já terminal nunca a ressuscita — ver
- * {@code SubscriptionLifecycle}.
+ * <p>Só um evento de pagamento verificado do gateway leva a {@code ACTIVE}.
+ * {@code CANCELLED} é terminal: um pagamento tardio nunca a ressuscita, fica
+ * registado e marcado para operações — ver {@code SubscriptionLifecycle}.
+ * {@code EXPIRED} é <b>apenas legado</b> (D29): pode existir em linhas antigas
+ * mas já não é escrito por nenhum caminho de produção.
  */
 public enum SubscriptionStatus {
     PENDING,
