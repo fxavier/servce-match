@@ -13,6 +13,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -246,19 +247,44 @@ public class JdbcSubscriptionRepository {
     }
 
     /**
-     * Fim da graça sem pagamento: {@code PAST_DUE → CANCELLED} (D14), só depois de
-     * {@code grace_ends_at + atraso} (D28/D30: tolerância mais folga de cancelamento). Devolve (id, providerId) de cada linha.
+     * Candidatas ao fim da graça (D14, D30): {@code PAST_DUE} com
+     * {@code grace_ends_at + atraso < now} (atraso = tolerância + folga de cancelamento). Sem {@code LIMIT}.
      */
-    public List<CancelledRow> cancelGraceExpired(Instant now, long delaySeconds) {
+    public List<GraceCandidate> findGraceCancellationCandidates(Instant now, long delaySeconds) {
         return jdbcClient.sql("""
-                        UPDATE subscription SET status = 'CANCELLED', grace_ends_at = NULL
-                        WHERE status = 'PAST_DUE' AND grace_ends_at + make_interval(secs => :toleranceSeconds) < :now
-                        RETURNING id, provider_id
+                        SELECT id, provider_id, grace_ends_at FROM subscription
+                        WHERE status = 'PAST_DUE' AND grace_ends_at + make_interval(secs => :delaySeconds) < :now
                         """)
                 .param("now", Timestamp.from(now))
-                .param("toleranceSeconds", (double) delaySeconds)
+                .param("delaySeconds", (double) delaySeconds)
+                .query((rs, n) -> new GraceCandidate((UUID) rs.getObject("id"), (UUID) rs.getObject("provider_id"),
+                        rs.getTimestamp("grace_ends_at").toInstant()))
+                .list();
+    }
+
+    /**
+     * Fim da graça sem pagamento: {@code PAST_DUE → CANCELLED} (D14) para os {@code ids} escolhidos, em
+     * <i>compare-and-set</i>: o predicado temporal repete-se no {@code UPDATE}, e uma subscrição que entretanto
+     * saiu de {@code PAST_DUE} não é tocada (D34). Devolve (id, providerId) de cada linha cancelada.
+     */
+    public List<CancelledRow> cancelGraceExpired(Collection<UUID> ids, Instant now, long delaySeconds) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        return jdbcClient.sql("""
+                        UPDATE subscription SET status = 'CANCELLED', grace_ends_at = NULL
+                        WHERE id IN (:ids) AND status = 'PAST_DUE'
+                          AND grace_ends_at + make_interval(secs => :delaySeconds) < :now
+                        RETURNING id, provider_id
+                        """)
+                .param("ids", ids)
+                .param("now", Timestamp.from(now))
+                .param("delaySeconds", (double) delaySeconds)
                 .query((rs, n) -> new CancelledRow((UUID) rs.getObject("id"), (UUID) rs.getObject("provider_id")))
                 .list();
+    }
+
+    public record GraceCandidate(UUID id, UUID providerId, Instant graceEndsAt) {
     }
 
     /** Não-renovação alcançada: {@code ACTIVE/PAST_DUE} com {@code cancel_at_period_end} e período terminado → {@code CANCELLED}. */

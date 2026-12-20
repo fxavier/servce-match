@@ -37,6 +37,14 @@ public final class BillingCalendar {
      */
     public static final Duration CANCEL_MARGIN = Duration.ofMinutes(30);
 
+    /**
+     * Teto absoluto da retenção do cancelamento (ADR-0018 D34), contado a partir de
+     * {@code grace_ends_at + LATE_PAYMENT_TOLERANCE}: passado o teto, o {@code GraceExpiryJob} cancela mesmo
+     * com cobrança por resolver. Tem de ser maior que {@code STUCK_AFTER_EXPIRY + EXPIRY_SLACK} (payments).
+     * Única constante.
+     */
+    public static final Duration CANCEL_HOLD_LIMIT = Duration.ofHours(24);
+
     private BillingCalendar() {
     }
 

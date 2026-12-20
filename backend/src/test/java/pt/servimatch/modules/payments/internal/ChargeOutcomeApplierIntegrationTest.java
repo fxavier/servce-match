@@ -155,8 +155,8 @@ class ChargeOutcomeApplierIntegrationTest {
 
         // Webhook perdido: o job corre depois de grace+tolerância e NÃO pode cancelar (D30); a reconciliação recupera depois.
         h.clock.advance(Duration.between(h.clock.instant(), graceEnd.plus(BillingCalendar.LATE_PAYMENT_TOLERANCE).plusSeconds(1)));
-        new pt.servimatch.modules.billing.internal.GraceExpiryJob(h.subscriptionRepository,
-                (org.springframework.context.ApplicationEventPublisher) h.events::add, h.clock).run();
+        pt.servimatch.modules.billing.NoUnsettledCharges.graceJob(h.subscriptionRepository,
+                (org.springframework.context.ApplicationEventPublisher) h.events::add, h.dataSource, h.clock).run();
         assertThat(h.reload(active.id()).status()).isEqualTo(SubscriptionStatus.PAST_DUE);
         h.applier.apply(ref, new ChargeStatus.Succeeded(graceEnd.plus(Duration.ofMinutes(13))));
 

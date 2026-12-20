@@ -9,7 +9,6 @@ import pt.servimatch.modules.billing.events.SubscriptionCancelled;
 import pt.servimatch.modules.billing.events.SubscriptionChargeRequested;
 import pt.servimatch.modules.billing.events.SubscriptionPastDue;
 import pt.servimatch.modules.billing.internal.DefaultSubscriptionLifecycle;
-import pt.servimatch.modules.billing.internal.GraceExpiryJob;
 import pt.servimatch.modules.billing.internal.JdbcSubscriptionPlanRepository;
 import pt.servimatch.modules.billing.internal.JdbcSubscriptionRepository;
 import pt.servimatch.modules.billing.internal.NonRenewalPeriodEndJob;
@@ -318,8 +317,7 @@ class SubscriptionRenewalCycleTest {
         assertThat(lifecycle.isVisibilityEligible(active.providerId())).isFalse();
         assertThat(lifecycle.beginCharge(active.id(), Instant.now())).isEmpty();
 
-        new GraceExpiryJob(repository, (ApplicationEventPublisher) events::add,
-                Clock.fixed(Instant.now(), ZoneOffset.UTC)).run();
+        NoUnsettledCharges.graceJob(repository, (ApplicationEventPublisher) events::add, TestDatabase.dataSource(), Clock.fixed(Instant.now(), ZoneOffset.UTC)).run();
 
         Subscription cancelled = lifecycle.findById(active.id()).orElseThrow();
         assertThat(cancelled.status()).isEqualTo(SubscriptionStatus.CANCELLED);
@@ -336,7 +334,7 @@ class SubscriptionRenewalCycleTest {
         Subscription active = activeWithPeriodEndedAgo(Duration.ofHours(1));
         lifecycle.beginCharge(active.id(), Instant.now());
 
-        new GraceExpiryJob(repository, (ApplicationEventPublisher) events::add, Clock.systemUTC()).run();
+        NoUnsettledCharges.graceJob(repository, (ApplicationEventPublisher) events::add, TestDatabase.dataSource(), Clock.systemUTC()).run();
 
         assertThat(lifecycle.findById(active.id()).orElseThrow().status()).isEqualTo(SubscriptionStatus.PAST_DUE);
     }
@@ -389,7 +387,7 @@ class SubscriptionRenewalCycleTest {
     private static final Duration CANCEL_DELAY = BillingCalendar.LATE_PAYMENT_TOLERANCE.plus(BillingCalendar.CANCEL_MARGIN);
 
     private void runGraceJobAt(Instant at) {
-        new GraceExpiryJob(repository, (ApplicationEventPublisher) events::add, Clock.fixed(at, ZoneOffset.UTC)).run();
+        NoUnsettledCharges.graceJob(repository, (ApplicationEventPublisher) events::add, TestDatabase.dataSource(), Clock.fixed(at, ZoneOffset.UTC)).run();
     }
 
     @Test
@@ -445,7 +443,7 @@ class SubscriptionRenewalCycleTest {
         Instant boundary = s.graceEnd().plus(BillingCalendar.LATE_PAYMENT_TOLERANCE);
 
         // O job agendado de produção corre com o relógio real (issue #41).
-        new GraceExpiryJob(repository, (ApplicationEventPublisher) events::add, Clock.systemUTC()).run();
+        NoUnsettledCharges.graceJob(repository, (ApplicationEventPublisher) events::add, TestDatabase.dataSource(), Clock.systemUTC()).run();
 
         assertThat(SubscriptionFixtures.confirm(lifecycle, s.subscription().id(), s.cycleStart(), boundary)).isEqualTo(PaymentApplication.TERMINAL);
         assertThat(SubscriptionFixtures.confirm(lifecycle, s.subscription().id(), s.cycleStart(), boundary.minusMillis(1)))
