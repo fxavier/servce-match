@@ -7,7 +7,7 @@ openapi: 3.1.0
 
 info:
   title: ServiMatch API
-  version: "2.0.0"
+  version: "2.1.0"
   description: |
     Contrato REST do **ServiMatch** — marketplace de serviços locais.
 
@@ -366,6 +366,7 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/ProblemDetails' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: Pedido não aceita propostas no estado atual.
@@ -1219,7 +1220,7 @@ components:
     Money:
       type: object
       properties:
-        amountCents: { type: integer, format: int64, minimum: 0, example: 150000, description: MZN em centavos. }
+        amountCents: { type: integer, format: int64, minimum: 0, example: 150000, description: "MZN em centavos. Enviado como literal inteiro JSON, sem parte decimal (1000.0 é rejeitado com 400)." }
         currency: { type: string, example: "MZN", minLength: 3, maxLength: 3 }
       required: [amountCents, currency]
 
@@ -1299,6 +1300,12 @@ components:
             - $ref: '#/components/schemas/Address'
             - type: object
               required: [regionCode]
+              properties:
+                regionCode:
+                  type: string
+                  pattern: '^MOZ\.[0-9]{3}\.[0-9]{3}$'
+                  example: "MOZ.011.001"
+                  description: Distrito (P-code admin2, ADR-0017 D2). Obrigatório na criação; ausente devolve 400.
         urgency: { $ref: '#/components/schemas/UrgencyLevel' }
         availability: { type: string, description: Texto livre com disponibilidade do cliente. }
         imageIds:
@@ -1329,8 +1336,11 @@ components:
 
     CreateProposal:
       type: object
+      description: Corpo da proposta. O preço só aceita a moeda `MZN` (apenas MZN); outra moeda devolve 400.
       properties:
-        price: { $ref: '#/components/schemas/Money' }
+        price:
+          description: Apenas MZN; outra moeda devolve 400.
+          $ref: '#/components/schemas/Money'
         description: { type: string, maxLength: 2000 }
         leadTimeDays: { type: integer, minimum: 0 }
         validUntil: { type: string, format: date-time }
@@ -1669,7 +1679,7 @@ components:
                 currency: { const: "MZN" }
         maxCategories: { type: [integer, "null"], minimum: 1, description: "null = ilimitado" }
         maxAreas: { type: [integer, "null"], minimum: 1, description: "null = ilimitado" }
-        rankingBoost: { type: integer, minimum: 0, maximum: 100, description: Limite de entrada apenas (0 a 100; ADR-0019 D9). }
+        rankingBoost: { type: integer, minimum: 0, maximum: 100, description: "Limite de entrada apenas (0 a 100; ADR-0019 D9). Enviado como literal inteiro JSON, sem parte decimal (1000.0 é rejeitado com 400); o mesmo vale para maxCategories e maxAreas." }
         hasBadge: { type: boolean }
         active: { type: boolean }
       required: [name, price, maxCategories, maxAreas, rankingBoost, hasBadge, active]
@@ -1691,7 +1701,7 @@ components:
           oneOf:
             - $ref: '#/components/schemas/MaskedPayer'
             - type: "null"
-        graceEndsAt: { type: [string, "null"], format: date-time, description: Fim do período de graça quando PAST_DUE (ADR-0018 D13). }
+        graceEndsAt: { type: [string, "null"], format: date-time, description: "Fim do período de graça quando PAST_DUE (ADR-0018 D13). Um graceEndsAt no passado significa que a graça terminou, mesmo que o estado ainda seja PAST_DUE: o cancelamento corre até cerca de 45 min depois (ADR-0018 D30). Os clientes têm de o tratar como terminado." }
       required: [id, providerId, planId, status]
 
     ProviderApprovalStatus:

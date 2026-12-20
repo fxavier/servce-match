@@ -835,7 +835,7 @@ export interface components {
         Money: {
             /**
              * Format: int64
-             * @description MZN em centavos.
+             * @description MZN em centavos. Enviado como literal inteiro JSON, sem parte decimal (1000.0 é rejeitado com 400).
              * @example 150000
              */
             amountCents: number;
@@ -922,7 +922,13 @@ export interface components {
              * @description Morada do pedido. O distrito (`regionCode`) é obrigatório na criação: o backend não
              *     faz geocodificação, pelo que um pedido sem distrito não corresponde a nenhum prestador.
              */
-            address: components["schemas"]["Address"] & Record<string, never>;
+            address: components["schemas"]["Address"] & {
+                /**
+                 * @description Distrito (P-code admin2, ADR-0017 D2). Obrigatório na criação; ausente devolve 400.
+                 * @example MOZ.011.001
+                 */
+                regionCode: string;
+            };
             urgency?: components["schemas"]["UrgencyLevel"];
             /** @description Texto livre com disponibilidade do cliente. */
             availability?: string;
@@ -948,7 +954,9 @@ export interface components {
             /** Format: date-time */
             publishedAt?: string | null;
         };
+        /** @description Corpo da proposta. O preço só aceita a moeda `MZN` (apenas MZN); outra moeda devolve 400. */
         CreateProposal: {
+            /** @description Apenas MZN; outra moeda devolve 400. */
             price: components["schemas"]["Money"];
             description: string;
             leadTimeDays?: number;
@@ -1251,7 +1259,7 @@ export interface components {
             maxCategories: number | null;
             /** @description null = ilimitado */
             maxAreas: number | null;
-            /** @description Limite de entrada apenas (0 a 100; ADR-0019 D9). */
+            /** @description Limite de entrada apenas (0 a 100; ADR-0019 D9). Enviado como literal inteiro JSON, sem parte decimal (1000.0 é rejeitado com 400); o mesmo vale para maxCategories e maxAreas. */
             rankingBoost: number;
             hasBadge: boolean;
             active: boolean;
@@ -1275,7 +1283,7 @@ export interface components {
             payer?: components["schemas"]["MaskedPayer"] | null;
             /**
              * Format: date-time
-             * @description Fim do período de graça quando PAST_DUE (ADR-0018 D13).
+             * @description Fim do período de graça quando PAST_DUE (ADR-0018 D13). Um graceEndsAt no passado significa que a graça terminou, mesmo que o estado ainda seja PAST_DUE: o cancelamento corre até cerca de 45 min depois (ADR-0018 D30). Os clientes têm de o tratar como terminado.
              */
             graceEndsAt?: string | null;
         };
@@ -1754,6 +1762,7 @@ export interface operations {
                     "application/json": components["schemas"]["Proposal"];
                 };
             };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             /**
              * @description Sem permissão. Inclui o caso de **subscrição inativa**
