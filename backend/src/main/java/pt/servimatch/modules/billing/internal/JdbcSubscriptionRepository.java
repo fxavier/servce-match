@@ -114,9 +114,15 @@ public class JdbcSubscriptionRepository {
         return inserted == 0 ? Optional.empty() : findById(id);
     }
 
-    /** Reaponta uma {@code PENDING} ao plano, volta a fixar o preço acordado e o pagador (só se ainda {@code PENDING}). */
-    public Subscription repointPending(UUID id, UUID planId, PayerAccount payer) {
-        jdbcClient.sql("""
+    /**
+     * Reaponta uma {@code PENDING} ao plano, volta a fixar o preço acordado e o pagador — só se ainda
+     * {@code PENDING} <b>e sem push vivo</b>: com um push em curso o pagador aprova o valor antigo, e
+     * reapreçar faria o pagamento falhar o CAS do montante. O {@code NOT EXISTS} lê a tabela
+     * {@code payment} (módulo {@code payments}, mesmo dono) para que a regra valha no domínio e não
+     * dependa do controlador. {@code true} se a linha foi alterada.
+     */
+    public boolean repointPending(UUID id, UUID planId, PayerAccount payer) {
+        return jdbcClient.sql("""
                         UPDATE subscription s
                         SET plan_id = p.id,
                             agreed_amount_cents = p.price_amount_cents,
@@ -125,13 +131,14 @@ public class JdbcSubscriptionRepository {
                             payer_wallet = :wallet
                         FROM subscription_plan p
                         WHERE s.id = :id AND s.status = 'PENDING' AND p.id = :planId
+                          AND NOT EXISTS (SELECT 1 FROM payment pay WHERE pay.subscription_id = s.id
+                                          AND pay.transaction_id IS NOT NULL AND pay.status IN ('SUBMITTING', 'PENDING'))
                         """)
                 .param("id", id)
                 .param("planId", planId)
                 .param("msisdn", payer == null ? null : payer.msisdn().e164())
                 .param("wallet", payer == null ? null : payer.wallet().name())
-                .update();
-        return findById(id).orElseThrow();
+                .update() > 0;
     }
 
     /** Troca o pagador de uma subscrição não-terminal; {@code true} se a linha foi alterada. */

@@ -107,6 +107,9 @@ public class SubscriptionController {
             subscription = subscriptionLifecycle.createPending(providerId.get(), plan.get().id(), payer.get());
         } catch (IllegalArgumentException planBecameInactive) {
             return unprocessable("Plano de subscrição inexistente ou inativo.");
+        } catch (IllegalStateException paymentInProgress) {
+            return problem(HttpStatus.CONFLICT, ProblemType.CONFLICT, "Conflito de estado",
+                    "Existe um pedido de pagamento em curso; aguarde que expire antes de mudar o plano ou o pagador.");
         }
         if (subscription.status() != SubscriptionStatus.PENDING) {
             // Já paga. Um novo checkout cobraria uma segunda vez pelo mesmo período.

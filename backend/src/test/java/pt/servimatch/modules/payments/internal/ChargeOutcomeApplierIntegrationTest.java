@@ -342,7 +342,10 @@ class ChargeOutcomeApplierIntegrationTest {
         Subscription subscription = h.pending(4500);
         ChargeRef ref = pushFor(subscription);
         UUID premium = pt.servimatch.testsupport.TestDatabase.createPlan(h.jdbc, 9900);
-        h.lifecycle.createPending(subscription.providerId(), premium, PaymentsHarness.PAYER);
+        // O domínio já recusa este repoint (theDomainRefusesToRepointPlanOrPayerWhileAPushIsLive); o UPDATE simula
+        // uma escrita que contorne essa guarda para provar a defesa em profundidade do montante.
+        h.jdbc.sql("UPDATE subscription SET plan_id = :plan, agreed_amount_cents = 9900 WHERE id = :id")
+                .param("plan", premium).param("id", subscription.id()).update();
         assertThat(h.reload(subscription.id()).agreedAmountCents()).isEqualTo(9900L);
 
         h.applier.apply(ref, new ChargeStatus.Succeeded(h.clock.instant()));
@@ -363,5 +366,35 @@ class ChargeOutcomeApplierIntegrationTest {
 
         assertThat(h.reload(active.id()).status()).isEqualTo(SubscriptionStatus.PAST_DUE);
         assertThat(flagged(ref)).isTrue();
+    }
+
+    @Test
+    void aSamePlanRetryAfterAnAdminPriceRiseDoesNotRepriceUnderALivePush() {
+        Subscription subscription = h.pending(4500);
+        UUID planId = subscription.planId();
+        ChargeRef ref = pushFor(subscription);
+        h.jdbc.sql("UPDATE subscription_plan SET price_amount_cents = 9900 WHERE id = :id").param("id", planId).update();
+
+        // O duplo clique / retry do mesmo plano e pagador: não pode reapreçar a subscrição com o push de 45,00 vivo.
+        Subscription retried = h.lifecycle.createPending(subscription.providerId(), planId, PaymentsHarness.PAYER);
+        assertThat(retried.agreedAmountCents()).isEqualTo(4500L);
+
+        h.applier.apply(ref, new ChargeStatus.Succeeded(h.clock.instant()));
+
+        assertThat(h.reload(subscription.id()).status()).isEqualTo(SubscriptionStatus.ACTIVE);
+        assertThat(flagged(ref)).isFalse();
+    }
+
+    @Test
+    void theDomainRefusesToRepointPlanOrPayerWhileAPushIsLive() {
+        Subscription subscription = h.pending(4500);
+        pushFor(subscription);
+        UUID premium = pt.servimatch.testsupport.TestDatabase.createPlan(h.jdbc, 9900);
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                        () -> h.lifecycle.createPending(subscription.providerId(), premium, PaymentsHarness.PAYER))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(h.reload(subscription.id()).planId()).isEqualTo(subscription.planId());
+        assertThat(h.reload(subscription.id()).agreedAmountCents()).isEqualTo(4500L);
     }
 }

@@ -24,6 +24,7 @@ import pt.servimatch.platform.observability.CorrelationIdSupport;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -123,7 +124,16 @@ public class DefaultSubscriptionLifecycle implements SubscriptionLifecycle {
         }
         log.info("Reusing existing PENDING subscription instead of creating a second (correlation_id={}, subscriptionId={})",
                 CorrelationIdSupport.currentOrNull(), existing.id());
-        return subscriptionRepository.repointPending(existing.id(), planId, payer);
+        if (subscriptionRepository.repointPending(existing.id(), planId, payer)) {
+            return subscriptionRepository.findById(existing.id()).orElseThrow();
+        }
+        // Não alterou nada: ou há um push vivo, ou deixou de ser PENDING. O mesmo plano e pagador é um retry
+        // idempotente (o preço acordado do push em curso mantém-se); qualquer mudança é recusada.
+        Subscription current = subscriptionRepository.findById(existing.id()).orElseThrow();
+        if (current.status() == SubscriptionStatus.PENDING && current.planId().equals(planId) && Objects.equals(current.payer(), payer)) {
+            return current;
+        }
+        throw new IllegalStateException("Subscription cannot be repointed while a payment is in progress");
     }
 
     @Override
