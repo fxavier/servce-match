@@ -13,9 +13,9 @@ description: Como escrever consultas geoespaciais corretas e indexáveis com Pos
   compila, executa e devolve lixo silenciosamente. É o erro clássico e não dá
   erro nenhum.
 
-Para Portugal continental, `geography` é a escolha certa: a diferença de precisão
-face a uma projeção métrica é irrelevante para este caso de uso e evita
-conversões espalhadas pelo código.
+Para Moçambique, `geography` é a escolha certa: o país estende-se por cerca de
+2 000 km de norte a sul, o que torna qualquer projeção métrica única imprecisa
+nos extremos, e evita conversões espalhadas pelo código.
 
 ## Índices
 
@@ -89,7 +89,7 @@ Desenho obrigatório:
 Testcontainers com imagem **PostGIS** (não Postgres puro, não H2). Casos:
 dentro do raio, fora do raio, exatamente na fronteira, região correspondente e
 não correspondente, prestador sem subscrição ativa, prestador não aprovado.
-Coordenadas fixas e reais (ex. Lisboa/Porto) para os resultados serem legíveis
+Coordenadas fixas e reais (ex. Maputo/Matola, Beira) para os resultados serem legíveis
 quando o teste falhar.
 
 ## Referências

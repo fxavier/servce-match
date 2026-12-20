@@ -80,6 +80,45 @@ const providerApprovals = new Map<string, ProviderApprovalRecord>([
   ],
 ]);
 
+const PROVINCES = [
+  {
+    code: 'MZ-MPM',
+    name: 'Cidade de Maputo',
+    districts: [
+      { code: 'MOZ.011.001', name: 'KaMpfumo' },
+      { code: 'MOZ.011.002', name: 'Nlhamankulu' },
+    ],
+  },
+  { code: 'MZ-S', name: 'Sofala', districts: [{ code: 'MOZ.009.001', name: 'Beira' }] },
+];
+const DISTRICT_PROVINCE = new Map(PROVINCES.flatMap((province) => province.districts.map((d) => [d.code, province.code] as const)));
+
+interface PlanRecord {
+  id: string;
+  code: string;
+  name: string;
+  price: { amountCents: number; currency: 'MZN' };
+  interval: 'MONTHLY';
+  maxCategories: number | null;
+  maxAreas: number | null;
+  rankingBoost: number;
+  hasBadge: boolean;
+  active: boolean;
+}
+
+const plans: PlanRecord[] = [
+  { id: '5d4b0f0e-0000-4000-8000-000000000001', code: 'basic', name: 'Basic', price: { amountCents: 50000, currency: 'MZN' }, interval: 'MONTHLY', maxCategories: 1, maxAreas: 2, rankingBoost: 0, hasBadge: false, active: true },
+  { id: '5d4b0f0e-0000-4000-8000-000000000002', code: 'professional', name: 'Professional', price: { amountCents: 150000, currency: 'MZN' }, interval: 'MONTHLY', maxCategories: 3, maxAreas: 5, rankingBoost: 10, hasBadge: true, active: true },
+  { id: '5d4b0f0e-0000-4000-8000-000000000003', code: 'legacy', name: 'Legacy', price: { amountCents: 90000, currency: 'MZN' }, interval: 'MONTHLY', maxCategories: null, maxAreas: null, rankingBoost: 5, hasBadge: false, active: false },
+];
+
+/** Subscrição do prestador (por `sub`): PENDING na 1ª leitura depois do push, ACTIVE na 2ª. */
+const subscriptions = new Map<string, { planId: string; reads: number; payer: { maskedMsisdn: string; wallet: string } }>();
+
+function maskMsisdn(msisdn: string): string {
+  return `${msisdn.slice(0, 4)} ${msisdn.slice(4, 6)} ••• ••${msisdn.slice(-2)}`;
+}
+
 const VALID_TRANSITIONS: Record<string, ('APPROVED' | 'REJECTED' | 'SUSPENDED')[]> = {
   PENDING: ['APPROVED', 'REJECTED'],
   APPROVED: ['SUSPENDED'],
@@ -130,6 +169,83 @@ export function createMockBackend() {
     res.json([CATEGORY]);
   });
 
+  app.get('/v1/regions', (_req, res) => {
+    res.set('Cache-Control', 'public, max-age=86400').json(PROVINCES);
+  });
+
+  app.get('/v1/subscription-plans', (_req, res) => {
+    res.json(plans.filter((plan) => plan.active));
+  });
+
+  app.post('/v1/subscriptions', (req, res) => {
+    const { sub, roles } = claimsFromAuthorization(req);
+    const { planId, payerMsisdn, wallet } = (req.body ?? {}) as { planId?: string; payerMsisdn?: string; wallet?: string };
+    if (!sub || !roles.includes('PROVIDER')) {
+      res.status(403).type('application/problem+json').json(problem(403, 'forbidden', 'Sem permissão.'));
+      return;
+    }
+    if (!plans.some((plan) => plan.id === planId) || !payerMsisdn || !/^\+258 ?8[2-7][0-9]{7}$/.test(payerMsisdn) || !wallet) {
+      res.status(400).type('application/problem+json').json(problem(400, 'validation', 'Dados inválidos', 'Número pagador inválido.'));
+      return;
+    }
+    const payer = { maskedMsisdn: maskMsisdn(payerMsisdn), wallet };
+    subscriptions.set(sub, { planId: planId as string, reads: 0, payer });
+    res.status(201).json({ subscriptionId: randomUUID(), status: 'PENDING', wallet, maskedMsisdn: payer.maskedMsisdn, chargeStatus: 'PUSH_SENT' });
+  });
+
+  app.get('/v1/subscriptions/me', (req, res) => {
+    const { sub } = claimsFromAuthorization(req);
+    const record = sub ? subscriptions.get(sub) : undefined;
+    if (!sub || !record) {
+      res.status(404).type('application/problem+json').json(problem(404, 'not-found', 'Nunca subscreveu nenhum plano.'));
+      return;
+    }
+    record.reads += 1;
+    res.json({
+      id: 'e2e-subscription-1',
+      providerId: sub,
+      planId: record.planId,
+      status: record.reads >= 2 ? 'ACTIVE' : 'PENDING',
+      cancelAtPeriodEnd: false,
+      payer: record.payer,
+    });
+  });
+
+  app.get('/v1/admin/subscription-plans', (req, res) => {
+    if (!claimsFromAuthorization(req).roles.includes('ADMIN')) {
+      res.status(403).type('application/problem+json').json(problem(403, 'forbidden', 'Sem permissão de administrador.'));
+      return;
+    }
+    res.json(plans);
+  });
+
+  app.put('/v1/admin/subscription-plans/:code', (req, res) => {
+    if (!claimsFromAuthorization(req).roles.includes('ADMIN')) {
+      res.status(403).type('application/problem+json').json(problem(403, 'forbidden', 'Sem permissão de administrador.'));
+      return;
+    }
+    const plan = plans.find((candidate) => candidate.code === req.params.code);
+    if (!plan) {
+      res.status(404).type('application/problem+json').json(problem(404, 'not-found', 'Plano não encontrado.'));
+      return;
+    }
+    const body = (req.body ?? {}) as Partial<PlanRecord>;
+    if (!body.price || body.price.currency !== 'MZN' || body.price.amountCents < 1000) {
+      res.status(400).type('application/problem+json').json(problem(400, 'validation', 'Dados inválidos', 'Preço mínimo de 10 MT.'));
+      return;
+    }
+    Object.assign(plan, {
+      name: body.name,
+      price: body.price,
+      maxCategories: body.maxCategories ?? null,
+      maxAreas: body.maxAreas ?? null,
+      rankingBoost: body.rankingBoost,
+      hasBadge: body.hasBadge,
+      active: body.active,
+    });
+    res.json(plan);
+  });
+
   app.post('/v1/requests', (req, res) => {
     const { categoryId, title, description, address, urgency, availability } = req.body ?? {};
     if (!categoryId || !title || !address) {
@@ -139,6 +255,13 @@ export function createMockBackend() {
         .json(problem(422, 'validation', 'Dados inválidos', 'categoryId, title e address são obrigatórios.'));
       return;
     }
+
+    const provinceCode = DISTRICT_PROVINCE.get(address.regionCode);
+    if (!provinceCode || (address.provinceCode && address.provinceCode !== provinceCode)) {
+      res.status(400).type('application/problem+json').json(problem(400, 'validation', 'Dados inválidos', 'Distrito inválido.'));
+      return;
+    }
+    address.provinceCode = provinceCode;
 
     const id = randomUUID();
     const record: ServiceRequestRecord = {
@@ -203,7 +326,7 @@ export function createMockBackend() {
         verified: true,
         premiumBadge: true,
       },
-      price: { amountCents: 7500, currency: 'EUR' },
+      price: { amountCents: 350000, currency: 'MZN' },
       description: 'Posso ir já amanhã de manhã resolver a fuga.',
       leadTimeDays: 1,
       status: 'SENT',

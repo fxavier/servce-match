@@ -45,7 +45,7 @@ import pt.servimatch.platform.security.UserProvisioningPort;
  *
  * <p>Por omissão, tudo exige autenticação; as únicas exceções são as
  * operações marcadas {@code security: []} em {@code docs/api/openapi.yaml}
- * (contrato congelado v1.0.0) e os endpoints de saúde do Actuator
+ * (contrato v2.0.0) e os endpoints de saúde do Actuator
  * necessários à orquestração. Qualquer novo endpoint público tem de
  * refletir uma alteração equivalente no contrato — não o contrário.
  *
@@ -64,8 +64,9 @@ public class SecurityConfig {
 
     /**
      * Endpoints públicos, alinhados com {@code security: []} no contrato
-     * (v1.0.0): estado de versão da app, catálogo de categorias, pesquisa de
-     * prestadores, listagem de planos, perfil público do prestador e as
+     * (v2.0.0): estado de versão da app, catálogo de categorias, pesquisa de
+     * prestadores, listagem de planos, divisões administrativas
+     * ({@code /v1/regions}), perfil público do prestador e as
      * suas avaliações (páginas indexáveis {@code /prestadores/{id}}).
      *
      * <p><b>Padrões de um único segmento</b> ({@code /v1/providers/*}) casam
@@ -80,6 +81,7 @@ public class SecurityConfig {
     private static final String[] PUBLIC_GET_ENDPOINTS = {
             "/v1/app/version-status",
             "/v1/categories",
+            "/v1/regions",
             "/v1/search/providers",
             "/v1/subscription-plans",
             "/v1/providers/*",
@@ -188,6 +190,10 @@ public class SecurityConfig {
                         // pelo registo público (ADR-0012): métricas de infraestrutura
                         // não são um dado que um cliente da plataforma deva conseguir ler.
                         .requestMatchers("/actuator/**").hasRole("ADMIN")
+                        // Todo o /v1/admin/** exige ADMIN ao nível do URL: um não-admin
+                        // recebe 403 antes de o corpo ser validado (sem 400 a vazar o
+                        // formato do pedido).
+                        .requestMatchers("/v1/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .jwt(jwt -> jwt.decoder(jwtDecoder).jwtAuthenticationConverter(jwtAuthenticationConverter)))

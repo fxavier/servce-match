@@ -2,25 +2,44 @@ package pt.servimatch.modules.payments.internal;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import pt.servimatch.modules.billing.ChargeTicket;
+import pt.servimatch.modules.payments.ChargeRef;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
- * Persistência de {@code payment} (V12). {@code created_at} é
- * deliberadamente definido como o instante do evento <b>do lado do
- * gateway</b> (não o instante de inserção) — é o que permite ao
- * processador detetar eventos fora de ordem por comparação simples de
- * {@code MAX(created_at)} por subscrição, sem precisar de uma coluna nova
- * no schema (skill {@code payment-webhook-hardening}: "compara
- * timestamp/versão do evento com o estado atual").
+ * Persistência de {@code payment} para o push iMaliWay (ADR-0018 D12). A
+ * referência da cobrança vive só em {@code transaction_id}; as colunas antigas
+ * do gateway ({@code gateway} com DEFAULT na base de dados, e o identificador
+ * anulável desde a V24) não se escrevem — caem no plano 011.
+ *
+ * <p>Todas as mudanças de estado são {@code UPDATE ... WHERE status IN (...)}
+ * condicionais: um evento atrasado ou repetido não regride um pagamento
+ * já concluído (ordem de chegada não é garantida).
  */
 @Repository
 public class JdbcPaymentRepository {
+
+    static final String SUBMITTING = "SUBMITTING";
+    static final String PENDING = "PENDING";
+    static final String SUCCEEDED = "SUCCEEDED";
+    static final String FAILED = "FAILED";
+    static final String EXPIRED = "EXPIRED";
+
+    /** Estados em que o push ainda pode concluir. */
+    static final Set<String> LIVE = Set.of(SUBMITTING, PENDING);
+
+    private static final String COLUMNS = """
+            id, subscription_id, provider_id, transaction_id, cycle_paid_from, amount_cents, currency,
+            status, created_at, expires_at, requires_manual_review
+            """;
 
     private final JdbcClient jdbcClient;
 
@@ -28,114 +47,201 @@ public class JdbcPaymentRepository {
         this.jdbcClient = jdbcClient;
     }
 
-    public void insertPending(UUID subscriptionId, UUID providerId, String gateway, String gatewayPaymentId,
-                               long amountCents, String currency, Instant createdAt) {
-        jdbcClient.sql("""
-                        INSERT INTO payment (id, subscription_id, provider_id, gateway, gateway_payment_id, amount_cents, currency, status, created_at, updated_at)
-                        VALUES (:id, :subscriptionId, :providerId, :gateway, :gatewayPaymentId, :amountCents, :currency, 'PENDING', :createdAt, :createdAt)
-                        ON CONFLICT (gateway, gateway_payment_id) DO NOTHING
-                        """)
-                .param("id", UUID.randomUUID())
-                .param("subscriptionId", subscriptionId)
-                .param("providerId", providerId)
-                .param("gateway", gateway)
-                .param("gatewayPaymentId", gatewayPaymentId)
-                .param("amountCents", amountCents)
-                .param("currency", currency)
-                .param("createdAt", Timestamp.from(createdAt))
-                .update();
-    }
-
     /**
-     * Regista (ou atualiza) o resultado de um pagamento. Se
-     * {@code (gateway, gatewayPaymentId)} já existir (ex.: a linha
-     * {@code PENDING} criada no checkout), atualiza o estado sem tocar em
-     * {@code created_at} — preserva o instante original do evento. Se não
-     * existir (ex.: fatura de renovação automática Stripe, sem checkout
-     * nosso prévio), insere de novo com {@code created_at = occurredAt}.
+     * Grava o pagamento {@code SUBMITTING} <b>antes</b> do pedido ao gateway.
+     * {@code false} se já existe um push vivo para (subscrição, ciclo): o índice
+     * único parcial {@code uq_payment_one_live_push_per_cycle} arbitra. Usa
+     * {@code ON CONFLICT DO NOTHING} sobre esse índice e não um {@code INSERT}
+     * que rebenta: em Postgres a violação aborta a transação e o chamador ainda
+     * precisa de a usar.
      */
-    public void upsertResult(UUID subscriptionId, UUID providerId, UUID gatewayEventId, String gateway,
-                              String gatewayPaymentId, long amountCents, String currency, String status, Instant occurredAt) {
-        jdbcClient.sql("""
-                        INSERT INTO payment (id, subscription_id, provider_id, gateway_event_id, gateway, gateway_payment_id, amount_cents, currency, status, created_at, updated_at)
-                        VALUES (:id, :subscriptionId, :providerId, :gatewayEventId, :gateway, :gatewayPaymentId, :amountCents, :currency, :status, :occurredAt, :occurredAt)
-                        ON CONFLICT (gateway, gateway_payment_id) DO UPDATE
-                            SET status = EXCLUDED.status,
-                                subscription_id = COALESCE(payment.subscription_id, EXCLUDED.subscription_id),
-                                gateway_event_id = EXCLUDED.gateway_event_id,
-                                updated_at = now()
-                        """)
-                .param("id", UUID.randomUUID())
-                .param("subscriptionId", subscriptionId)
-                .param("providerId", providerId)
-                .param("gatewayEventId", gatewayEventId)
-                .param("gateway", gateway)
-                .param("gatewayPaymentId", gatewayPaymentId)
-                .param("amountCents", amountCents)
-                .param("currency", currency)
-                .param("status", status)
-                .param("occurredAt", Timestamp.from(occurredAt))
-                .update();
-    }
-
-    /** Maior {@code created_at} (instante do evento no gateway) já aplicado a esta subscrição — guarda contra desordem. */
-    public Optional<Instant> maxAppliedEventTime(UUID subscriptionId) {
-        Timestamp max = jdbcClient.sql("""
-                        SELECT max(created_at) FROM payment
-                        WHERE subscription_id = :subscriptionId AND status IN ('SUCCEEDED','FAILED')
-                        """)
-                .param("subscriptionId", subscriptionId)
-                .query(Timestamp.class)
-                .optional()
-                .orElse(null);
-        return Optional.ofNullable(max).map(Timestamp::toInstant);
-    }
-
-    /** Referência de pagamento mais recente da subscrição — usada pela reconciliação para consultar o gateway. */
-    public Optional<String> latestGatewayPaymentId(UUID subscriptionId) {
+    public boolean insertSubmitting(UUID paymentId, ChargeTicket ticket, ChargeRef ref, Instant createdAt, Instant expiresAt) {
         return jdbcClient.sql("""
-                        SELECT gateway_payment_id FROM payment
-                        WHERE subscription_id = :subscriptionId
-                        ORDER BY created_at DESC
-                        LIMIT 1
+                        INSERT INTO payment (id, subscription_id, provider_id, transaction_id, cycle_paid_from,
+                                             amount_cents, currency, status, created_at, updated_at, expires_at)
+                        VALUES (:id, :subscriptionId, :providerId, :ref, :cycleStart,
+                                :amountCents, :currency, 'SUBMITTING', :createdAt, :createdAt, :expiresAt)
+                        ON CONFLICT (subscription_id, COALESCE(cycle_paid_from, '-infinity'::timestamptz))
+                            WHERE transaction_id IS NOT NULL AND status IN ('SUBMITTING', 'PENDING')
+                            DO NOTHING
+                        """)
+                .param("id", paymentId)
+                .param("subscriptionId", ticket.subscriptionId())
+                .param("providerId", ticket.providerId())
+                .param("ref", ref.value())
+                .param("cycleStart", timestamp(ticket.cycleStart()))
+                .param("amountCents", ticket.amountCents())
+                .param("currency", ticket.currency())
+                .param("createdAt", Timestamp.from(createdAt))
+                .param("expiresAt", Timestamp.from(expiresAt))
+                .update() > 0;
+    }
+
+    public Optional<PaymentRow> findLiveFor(UUID subscriptionId, Instant cycleStart) {
+        return jdbcClient.sql("SELECT " + COLUMNS + """
+                        FROM payment
+                        WHERE subscription_id = :subscriptionId AND transaction_id IS NOT NULL
+                          AND status IN ('SUBMITTING', 'PENDING')
+                          AND COALESCE(cycle_paid_from, '-infinity'::timestamptz)
+                              = COALESCE(CAST(:cycleStart AS timestamptz), '-infinity'::timestamptz)
                         """)
                 .param("subscriptionId", subscriptionId)
-                .query(String.class)
+                .param("cycleStart", timestamp(cycleStart))
+                .query(JdbcPaymentRepository::mapRow)
                 .optional();
     }
 
-    public Optional<UUID> findSubscriptionIdByGatewayPaymentId(String gateway, String gatewayPaymentId) {
-        return jdbcClient.sql("SELECT subscription_id FROM payment WHERE gateway = :gateway AND gateway_payment_id = :gatewayPaymentId AND subscription_id IS NOT NULL")
-                .param("gateway", gateway)
-                .param("gatewayPaymentId", gatewayPaymentId)
-                .query(UUID.class)
-                .optional();
-    }
-
-    /** Falhas consecutivas desde o último pagamento com sucesso — base da janela/tentativas de {@code PAST_DUE}. */
-    public FailureStreak failureStreak(UUID subscriptionId) {
-        Timestamp lastSuccess = jdbcClient.sql("""
-                        SELECT max(created_at) FROM payment WHERE subscription_id = :subscriptionId AND status = 'SUCCEEDED'
+    /** {@code true} se a subscrição tem algum push vivo (qualquer ciclo). */
+    public boolean hasLivePush(UUID subscriptionId) {
+        return jdbcClient.sql("""
+                        SELECT EXISTS (SELECT 1 FROM payment WHERE subscription_id = :subscriptionId
+                                       AND transaction_id IS NOT NULL AND status IN ('SUBMITTING', 'PENDING'))
                         """)
                 .param("subscriptionId", subscriptionId)
-                .query(Timestamp.class)
-                .optional()
-                .orElse(null);
-        String sql = lastSuccess == null
-                ? "SELECT count(*), min(created_at) FROM payment WHERE subscription_id = :subscriptionId AND status = 'FAILED'"
-                : "SELECT count(*), min(created_at) FROM payment WHERE subscription_id = :subscriptionId AND status = 'FAILED' AND created_at > :lastSuccess";
-        var spec = jdbcClient.sql(sql).param("subscriptionId", subscriptionId);
-        if (lastSuccess != null) {
-            spec = spec.param("lastSuccess", lastSuccess);
-        }
-        return spec.query((ResultSet rs, int rowNum) -> {
-                    long count = rs.getLong(1);
-                    Timestamp since = rs.getTimestamp(2);
-                    return new FailureStreak(count, since == null ? null : since.toInstant());
-                })
+                .query(Boolean.class)
                 .single();
     }
 
-    public record FailureStreak(long attempts, Instant since) {
+    /** Pushes da subscrição desde {@code since}, do mais recente para o mais antigo — base do limite de envio. */
+    public List<PushAttempt> pushesSince(UUID subscriptionId, Instant since) {
+        return jdbcClient.sql("""
+                        SELECT created_at, status FROM payment
+                        WHERE subscription_id = :subscriptionId AND transaction_id IS NOT NULL AND created_at > :since
+                        ORDER BY created_at DESC
+                        """)
+                .param("subscriptionId", subscriptionId)
+                .param("since", Timestamp.from(since))
+                .query((rs, n) -> new PushAttempt(rs.getTimestamp("created_at").toInstant(), rs.getString("status")))
+                .list();
+    }
+
+    public record PushAttempt(Instant createdAt, String status) {
+    }
+
+    public Optional<PaymentRow> findByRef(ChargeRef ref) {
+        return jdbcClient.sql("SELECT " + COLUMNS + " FROM payment WHERE transaction_id = :ref")
+                .param("ref", ref.value())
+                .query(JdbcPaymentRepository::mapRow)
+                .optional();
+    }
+
+    /** Transição condicional; {@code true} só se a linha estava num dos estados {@code from}. */
+    public boolean transition(ChargeRef ref, Set<String> from, String to) {
+        return jdbcClient.sql("UPDATE payment SET status = :to WHERE transaction_id = :ref AND status IN (:from)")
+                .param("to", to)
+                .param("ref", ref.value())
+                .param("from", from)
+                .update() > 0;
+    }
+
+    /**
+     * Pagamento confirmado: {@code SUCCEEDED} a partir de qualquer estado
+     * não-concluído (um sucesso tardio, depois do nosso TTL, é dinheiro recebido
+     * na mesma). {@code manualReview} marca-o para operações no mesmo
+     * {@code UPDATE} (D16), de modo que a marca nunca se perde.
+     */
+    public boolean markSucceeded(ChargeRef ref, boolean manualReview) {
+        return jdbcClient.sql("""
+                        UPDATE payment
+                        SET status = 'SUCCEEDED', requires_manual_review = requires_manual_review OR :review
+                        WHERE transaction_id = :ref AND status IN ('SUBMITTING', 'PENDING', 'EXPIRED', 'FAILED')
+                        """)
+                .param("ref", ref.value())
+                .param("review", manualReview)
+                .update() > 0;
+    }
+
+    /** Marca para operações (D16); {@code true} só na transição (já marcado = no-op). */
+    public boolean flagForManualReview(ChargeRef ref) {
+        return jdbcClient.sql("UPDATE payment SET requires_manual_review = true WHERE transaction_id = :ref AND NOT requires_manual_review")
+                .param("ref", ref.value())
+                .update() > 0;
+    }
+
+    /** Número de pagamentos {@code SUCCEEDED} do mesmo (subscrição, ciclo); mais de um é cobrança duplicada. */
+    public long countSucceededForCycle(UUID subscriptionId, Instant cycleStart) {
+        return jdbcClient.sql("""
+                        SELECT count(*) FROM payment
+                        WHERE subscription_id = :subscriptionId AND transaction_id IS NOT NULL
+                          AND status = 'SUCCEEDED'
+                          AND COALESCE(cycle_paid_from, '-infinity'::timestamptz)
+                              = COALESCE(CAST(:cycleStart AS timestamptz), '-infinity'::timestamptz)
+                        """)
+                .param("subscriptionId", subscriptionId)
+                .param("cycleStart", timestamp(cycleStart))
+                .query(Long.class)
+                .single();
+    }
+
+    /**
+     * Marca todos os {@code SUCCEEDED} do ciclo, num só {@code UPDATE}, para que operações veja sempre o par
+     * duplicado; devolve quantos mudaram (já marcados não contam).
+     */
+    public int flagSucceededCycle(UUID subscriptionId, Instant cycleStart) {
+        return jdbcClient.sql("""
+                        UPDATE payment SET requires_manual_review = true
+                        WHERE subscription_id = :subscriptionId AND transaction_id IS NOT NULL
+                          AND status = 'SUCCEEDED' AND NOT requires_manual_review
+                          AND COALESCE(cycle_paid_from, '-infinity'::timestamptz)
+                              = COALESCE(CAST(:cycleStart AS timestamptz), '-infinity'::timestamptz)
+                        """)
+                .param("subscriptionId", subscriptionId)
+                .param("cycleStart", timestamp(cycleStart))
+                .update();
+    }
+
+    /** Pushes vivos criados antes de {@code createdBefore}, os mais antigos primeiro, com os já assinalados para operações por último (não bloqueiam o lote mas continuam a ser reconciliados: um push preso pode ainda ser aprovado). */
+    public List<ChargeRef> findLiveOlderThan(Instant createdBefore, int limit) {
+        return jdbcClient.sql("""
+                        SELECT transaction_id FROM payment
+                        WHERE transaction_id IS NOT NULL AND status IN ('SUBMITTING', 'PENDING') AND created_at < :cutoff
+                        ORDER BY requires_manual_review, created_at LIMIT :limit
+                        """)
+                .param("cutoff", Timestamp.from(createdBefore))
+                .param("limit", limit)
+                .query((rs, n) -> new ChargeRef(rs.getString(1).trim()))
+                .list();
+    }
+
+    /** Pushes vivos cujo {@code expires_at} é anterior a {@code expiredBefore}, com os já assinalados para operações por último. */
+    public List<ChargeRef> findExpiredLive(Instant expiredBefore, int limit) {
+        return jdbcClient.sql("""
+                        SELECT transaction_id FROM payment
+                        WHERE transaction_id IS NOT NULL AND status IN ('SUBMITTING', 'PENDING') AND expires_at < :cutoff
+                        ORDER BY requires_manual_review, expires_at LIMIT :limit
+                        """)
+                .param("cutoff", Timestamp.from(expiredBefore))
+                .param("limit", limit)
+                .query((rs, n) -> new ChargeRef(rs.getString(1).trim()))
+                .list();
+    }
+
+    private static Timestamp timestamp(Instant instant) {
+        return instant == null ? null : Timestamp.from(instant);
+    }
+
+    private static PaymentRow mapRow(ResultSet rs, int rowNum) throws SQLException {
+        return new PaymentRow(
+                (UUID) rs.getObject("id"),
+                (UUID) rs.getObject("subscription_id"),
+                (UUID) rs.getObject("provider_id"),
+                new ChargeRef(rs.getString("transaction_id").trim()),
+                instant(rs.getTimestamp("cycle_paid_from")),
+                rs.getLong("amount_cents"),
+                rs.getString("currency"),
+                rs.getString("status"),
+                instant(rs.getTimestamp("created_at")),
+                instant(rs.getTimestamp("expires_at")),
+                rs.getBoolean("requires_manual_review"));
+    }
+
+    private static Instant instant(Timestamp timestamp) {
+        return timestamp == null ? null : timestamp.toInstant();
+    }
+
+    /** {@code subscriptionId} é anulável ({@code ON DELETE SET NULL}); {@code cycleStart} é nulo na primeira cobrança. */
+    public record PaymentRow(UUID id, UUID subscriptionId, UUID providerId, ChargeRef ref, Instant cycleStart,
+                             long amountCents, String currency, String status, Instant createdAt, Instant expiresAt,
+                             boolean requiresManualReview) {
     }
 }

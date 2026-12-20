@@ -4,18 +4,19 @@
 |---|---|
 | **Documento** | Especificação Funcional e Arquitetura de Referência |
 | **Produto** | ServiMatch — Marketplace de serviços locais |
-| **Versão** | 1.1 (refinada; inclui cliente móvel Flutter) |
+| **Versão** | 1.2 (mercado Moçambique — ADR-0017/0018/0019) |
 | **Estado** | Baseline para MVP |
 | **Data** | 2026-07-24 |
 | **Âmbito** | Clientes: Web (React) e Mobile (Flutter, iOS + Android) · Backend (Spring Boot, Modular Monolith) · Keycloak |
+| **Mercado** | Moçambique (único). Substituiu Portugal em 2026-12-19 — ver ADR-0017 |
 
-> **Nota de leitura.** Este documento reescreve e consolida a especificação original, resolvendo inconsistências (nomeadamente a autenticação, que passa a ser exclusivamente **Keycloak + OAuth2/OIDC**), acrescentando requisitos não-funcionais, decisões arquiteturais justificadas (ADRs), modelo de dados detalhado, máquinas de estado, contratos de API essenciais e estratégia de matching geográfico. As recomendações estão marcadas com **Recomendação** e as decisões formais em **ADR-xx**. A **v1.1** promove a aplicação móvel **Flutter** de "evolução futura" a **cliente de primeira classe** — app única para **Cliente + Prestador**, **iOS + Android**, sequenciada como *fast-follow* do web (ver ADR-0008 e ADR-0009).
+> **Nota de leitura.** Este documento reescreve e consolida a especificação original, resolvendo inconsistências (nomeadamente a autenticação, que passa a ser exclusivamente **Keycloak + OAuth2/OIDC**), acrescentando requisitos não-funcionais, decisões arquiteturais justificadas (ADRs), modelo de dados detalhado, máquinas de estado, contratos de API essenciais e estratégia de matching geográfico. As recomendações estão marcadas com **Recomendação** e as decisões formais em **ADR-xx**. A **v1.1** promove a aplicação móvel **Flutter** de "evolução futura" a **cliente de primeira classe** — app única para **Cliente + Prestador**, **iOS + Android**, sequenciada como *fast-follow* do web (ver ADR-0008 e ADR-0009). A **v1.2** muda o mercado de Portugal para **Moçambique**: moradas por distrito, `MZN`, formatação `pt-MZ`, fuso `Africa/Maputo` (ADR-0017), pagamento por carteira móvel via iMaliWay com renovação por push (ADR-0018) e planos geridos pelo administrador (ADR-0019).
 
 ---
 
 ## 1. Sumário Executivo
 
-O ServiMatch é um **marketplace B2C** que liga clientes a profissionais/empresas de serviços locais (limpeza, canalização, eletricidade, pintura, carpintaria, jardinagem, construção, remodelações, climatização, mudanças, reparações, assistência técnica, manutenção, entre outros).
+O ServiMatch é um **marketplace B2C**, em **Moçambique**, que liga clientes a profissionais/empresas de serviços locais (limpeza, canalização, eletricidade, pintura, carpintaria, jardinagem, construção, remodelações, climatização, mudanças, reparações, assistência técnica, manutenção, entre outros).
 
 O modelo de receita é **subscrição do lado da oferta**: o cliente usa a plataforma gratuitamente e paga zero por publicar pedidos; o prestador precisa de uma **subscrição ativa** para ser visível, receber pedidos e enviar propostas. Isto define um *marketplace com monetização single-sided* — decisão que simplifica a operação no MVP (sem gestão de escrow nem fluxo de dinheiro entre partes), a troco de um risco de arranque (*chicken-and-egg*) que a estratégia de go-to-market tem de endereçar.
 
@@ -80,9 +81,11 @@ O MVP suporta **planos mensais**. Estrutura de referência:
 
 | Plano | Preço/mês | Benefícios |
 |---|---|---|
-| Starter | € 19,90 | Até 3 categorias e 2 zonas |
-| Professional | € 39,90 | Categorias e zonas ilimitadas |
-| Premium | € 69,90 | Maior destaque, prioridade nas pesquisas, selo Premium |
+| Starter | 500 MZN | Até 3 categorias e 2 zonas |
+| Professional | 1 200 MZN | Categorias e zonas ilimitadas |
+| Premium | 2 500 MZN | Maior destaque, prioridade nas pesquisas, selo Premium |
+
+Valores iniciais (migração); a partir daí, **preço, nome, limites, *ranking boost*, selo e ativo são geridos pelo administrador** em `/v1/admin/subscription-plans`, sem deploy e com auditoria (ADR-0019). Moeda fixa `MZN`. Um subscritor paga sempre o **preço acordado** no *checkout*: mudar o preço do plano só afeta subscrições novas; mudar limites, *boost* ou selo afeta todos os subscritores do plano.
 
 **Decisão de MVP.** Basta **um único plano ativo** no arranque, mas o modelo de dados deve suportar múltiplos planos e *feature limits* desde já (§9), para não exigir migração de esquema quando os planos forem introduzidos. Os limites (nº de categorias, nº de zonas, prioridade de ranking, selo) devem ser **dados configuráveis no plano**, não constantes no código.
 
@@ -243,7 +246,7 @@ Uma única aplicação deployável, internamente particionada em **módulos de a
         (+PostGIS)        Store    (Nominatim) (push iOS/Android
                           (S3/R2)      │        /web + email)
                                   Payment Gateway
-                               (Stripe/Eupago/IfthenPay)
+                           (iMaliWay: M-Pesa/e-Mola/mKesh)
 ```
 
 Ambos os clientes (web e mobile) são consumidores da **mesma API REST** e autenticam contra o **mesmo Keycloak**, diferindo apenas no fluxo de obtenção/armazenamento de tokens (web: BFF/cookie ou PKCE em memória, §8.3; mobile: RFC 8252 + *secure storage*, §8.3.1 / ADR-0009).
@@ -259,20 +262,20 @@ de outro módulo é uma questão à parte, decidida no **ADR-0010**.
 | Módulo | Responsabilidade | Depende de (API pública) | Publica eventos | Estado |
 |---|---|---|---|---|
 | `users` | contas, papéis, moradas; ligação `keycloak_sub` ↔ `User` (provisionamento *just-in-time*) | — | — | implementado |
-| `providers` | perfil profissional, empresa, portfólio, categorias e zonas de atuação | `users` | — | implementado |
-| `requests` | pedidos, imagens, máquina de estados (§4.3) | `users`, `providers` | `RequestPublished` | implementado |
+| `providers` | perfil profissional, empresa, portfólio, categorias e zonas de atuação; limites do plano (ADR-0019) | `users`, `billing`, `categories`, `uploads`, `geo` | — | implementado |
+| `requests` | pedidos, imagens, máquina de estados (§4.3) | `users`, `uploads`, `categories`, `providers`, `matching`, `geo` | `RequestPublished` | implementado |
 | `proposals` | propostas e máquina de estados (§4.4) | `users`, `providers`, `requests` | `ProposalSent`, `ProposalAccepted` | implementado |
 | `bookings` | marcações criadas a partir de proposta aceite (§13) | `users`, `providers`, `requests`, `proposals` | — (`BookingCompleted` previsto) | implementado |
-| `reviews` | avaliações verificadas (só sobre `Booking` `COMPLETED`) | `users`, `bookings` | — (`ReviewSubmitted` previsto) | implementado |
-| `geo` | geocodificação e o fragmento SQL de cobertura partilhado (`CoverageSql`, §10.3) | — | — | implementado |
-| `matching` | predicado de elegibilidade prestador↔pedido (§10.3) | `geo` | — | implementado |
-| `search` | pesquisa de prestadores sobre PostgreSQL FTS (ADR-0005) | `geo` | — | implementado |
-| `billing` | planos e ciclo de vida da subscrição (§12) | — | `SubscriptionActivated`, `SubscriptionPastDue`, `SubscriptionExpired`, `SubscriptionCancelled` | implementado |
-| `payments` | *port* `PaymentGateway`, webhooks idempotentes, reconciliação (ADR-0007) | `billing` | — | implementado |
-| `categories` | catálogo e subcategorias | — | — | **por implementar** (Onda 1b, `backend-domain`) |
-| `chat` | conversas e mensagens (§11.3) | `users`, `requests`, `proposals` (evento) | `MessageSent` (previsto) | **por implementar** (Onda 1b, `backend-domain`) |
-| `uploads` | emissão de URL assinado, validação por *magic bytes*, confirmação de `imageId` (§11.2) | — | — | **por implementar** (Onda 1b, `backend-platform`) |
-| `notifications` | push (FCM/APNs) e email, preferências, `DeviceToken` multi-dispositivo | (subscreve eventos) | — | **por implementar** (Onda 1b, `backend-platform`) |
+| `reviews` | avaliações verificadas (só sobre `Booking` `COMPLETED`) | `users`, `providers`, `bookings` | — (`ReviewSubmitted` previsto) | implementado |
+| `geo` | catálogo de divisões administrativas (`AdminDivisions`: províncias e distritos, ADR-0017 D2; `GET /v1/regions`) e fragmento SQL de cobertura partilhado (`CoverageSql`, §10.3); geocodificação por implementar | — | — | implementado |
+| `matching` | predicado de elegibilidade prestador↔pedido (§10.3); visibilidade pelo fragmento publicado por `billing` (`SubscriptionVisibilitySql`) | `geo`, `billing` | — | implementado |
+| `search` | pesquisa de prestadores sobre PostgreSQL FTS (ADR-0005); visibilidade pelo mesmo fragmento de `billing` | `geo`, `billing` | — | implementado |
+| `billing` | planos, preço acordado e ciclo de vida da subscrição (§12); publica o literal único de visibilidade | — | `SubscriptionActivated`, `SubscriptionPastDue`, `SubscriptionChargeRequested`, `SubscriptionCancelled` (interface nomeada `events`) | implementado |
+| `payments` | *port* `PaymentGateway`, `SubscriptionCharging`, webhooks idempotentes, reconciliação (ADR-0018; ADR-0007 substituído) | `billing`, `providers`, `users` | — | implementado |
+| `categories` | catálogo e subcategorias (`GET /v1/categories`) | — | — | implementado |
+| `chat` | conversas e mensagens (§11.3) | `users`, `requests`, `proposals` (inclui evento `ProposalAccepted`), `uploads`, `providers` | — (`MessageSent` previsto) | implementado (REST; STOMP por implementar) |
+| `uploads` | emissão de URL assinado, validação por *magic bytes*, confirmação de `imageId` (§11.2) | `users` | — | implementado |
+| `notifications` | push (FCM/APNs) e email, preferências, `DeviceToken` multi-dispositivo | `users`, `proposals`, `providers`, `billing::events` | — | implementado (`DeviceToken` e *listeners*; envio real por ligar — despacho por log) |
 
 Fora de `modules/` ficam `pt.servimatch.platform.**` e `pt.servimatch.config.**`
 (erros, idempotência, *rate limiting*, correlação, segurança, registo de
@@ -367,7 +370,7 @@ módulo `bookings` a reagir ao evento, não por chamada síncrona a partir de
 **Contexto:** em julho/2026 coexistem **Spring Boot 3.5.x** (linha madura, ex. 3.5.13) e **Spring Boot 4.1** GA (Spring Framework 7, baseline Java 17+), com **Spring Modulith 2.1** alinhado ao ecossistema mais recente. **Decisão (fechada):** a baseline do projeto é **Spring Boot 3.5.x + Spring Modulith 1.4.x + Java 21 LTS**, fixada no `pom.xml` e não alterável sem ADR substituto. **Racional:** um MVP não deve absorver risco de *early adoption* no framework base; a atualização para 4.x é incremental e fica planeada, com critérios de saída explícitos (compatibilidade verificada dependência a dependência, MVP estabilizado, suíte de integração a cobrir auth/geo/pagamentos, ou aproximação do fim de suporte da linha 3.5.x). **Alternativa rejeitada:** arrancar em Boot 4.1 + Modulith 2.1 — defensável para quem privilegie longevidade sobre previsibilidade de prazo, mas troca risco conhecido por risco de ecossistema durante a construção do produto. Detalhe e critérios em `docs/adr/0003-versao-stack-backend.md`. *(Confirmar a matriz de compatibilidade nas fontes em §21 antes de fixar as versões exatas.)*
 
 ### ADR-04 — Geolocalização e matching com PostGIS
-**Decisão:** modelar zonas de atuação com **PostGIS** (`geography(Point)` + raio, ou regiões administrativas), matching por `ST_DWithin` com índice GiST — **na forma medida em §10.3**: a escrita ingénua do predicado, com o raio a vir de uma coluna, não ativa o índice. **Racional:** matching por proximidade é requisito central; PostGIS é a ferramenta correta e evita reinventar cálculo geoespacial. **Não é overengineering** — é a base natural sobre PostgreSQL. Detalhe em §10.
+**Decisão:** modelar zonas de atuação com **PostGIS** (`geography(Point)` + raio, ou regiões administrativas — o **distrito** moçambicano desde o ADR-0017), matching por `ST_DWithin` com índice GiST — **na forma medida em §10.3**: a escrita ingénua do predicado, com o raio a vir de uma coluna, não ativa o índice. **Racional:** matching por proximidade é requisito central; PostGIS é a ferramenta correta e evita reinventar cálculo geoespacial. **Não é overengineering** — é a base natural sobre PostgreSQL. Detalhe em §10.
 
 ### ADR-05 — Pesquisa: PostgreSQL FTS primeiro
 **Decisão:** *full-text search* nativo do PostgreSQL (`tsvector` + índice GIN, `pg_trgm` para *fuzzy*) no MVP; OpenSearch/Elasticsearch só quando os requisitos de relevância/escala o exigirem. **Racional:** evita operar um segundo *datastore* prematuramente.
@@ -375,8 +378,8 @@ módulo `bookings` a reagir ao evento, não por chamada síncrona a partir de
 ### ADR-06 — Redis condicional
 **Decisão:** Redis **opcional em single-instance**, **obrigatório em multi-instance** para *rate limiting* distribuído (Bucket4j), cache e relay de WebSocket. **Racional:** não pagar custo operacional antes de escalar horizontalmente.
 
-### ADR-07 — Estratégia de pagamentos multi-gateway
-**Decisão:** abstrair o gateway atrás de uma *port* de domínio (`PaymentGateway`) com implementações plugáveis; **Stripe Billing** como referência para subscrição recorrente com cartão, **Eupago/IfthenPay** para métodos locais (MB WAY, Multibanco). **Racional e risco:** a recorrência automática é trivial com cartão (Stripe); com Multibanco (referências one-shot) a renovação é *invoice-based* (nova referência por ciclo). Ver §12.
+### ADR-07 — Estratégia de pagamentos multi-gateway *(substituído pelo ADR-0018)*
+Decisão histórica para o mercado português (gateways portugueses e cartão). Substituída pelo ADR-18 quando o mercado passou a Moçambique; mantém-se dela a *port* `PaymentGateway` e os requisitos de webhook.
 
 ### ADR-08 — Aplicação móvel Flutter (app única, *fast-follow*)
 **Decisão:** uma só app Flutter para Cliente e Prestador, iOS + Android, sobre a mesma API REST; a UI adapta-se ao *role*, em *fast-follow* ao web. **Racional:** a diferença Cliente/Prestador é de UX e de *gating*, não de domínio — o ADR rejeita duas apps **no arranque**, o que deixa a separação em aberto se a UX do prestador divergir de forma significativa (gatilho de reavaliação, não decisão tomada). Ver §14.2 e `docs/adr/0008-app-movel-flutter.md`.
@@ -386,6 +389,17 @@ módulo `bookings` a reagir ao evento, não por chamada síncrona a partir de
 
 ### ADR-10 — Acesso a tabelas de outro módulo
 **Decisão:** leitura SQL entre módulos permitida apenas nos casos enumerados (consultas de conjunto em `matching`, `search`, `billing`), com *javadoc* e teste de integração; escrita proibida sem exceção. **Motivo:** `ApplicationModules.verify()` só vê tipos Java, e o predicado central perderia o índice se passasse por chamadas por prestador. **Custo aceite:** acoplamento ao esquema que o compilador não deteta. Ver §6.1, §6.3, §10.3 e `docs/adr/0010-acesso-sql-entre-modulos.md`.
+
+*ADR-11 a ADR-16: ver `docs/adr/README.md`.*
+
+### ADR-17 — Mercado Moçambique
+**Decisão:** Moçambique é o único mercado. Uma **quebra de contrato única** (remoção de `postalCode`, novo significado de `regionCode`, `MZN`), depois da qual a regra aditiva do ADR-0008 volta a valer. `regionCode` = **distrito** (P-code OCHA COD-AB, 161 distritos; fonte confirmada na adenda do ADR-0017), `provinceCode` = ISO 3166-2:MZ, bairro e referência em texto livre. NUIT adiado. Formatação `pt-MZ`, fuso `Africa/Maputo`, armazenamento em UTC, textos em português europeu. Ver `docs/adr/0017-mercado-mocambique.md`.
+
+### ADR-18 — Pagamentos iMaliWay e renovação por push
+**Decisão:** gateway único **iMaliWay** (M-Pesa, e-Mola, mKesh; iMali excluída até esclarecimento da Paytek) atrás da *port* `PaymentGateway`; renovação por **push USSD** conduzido por nós no fim do período, com **3 dias de graça** em `PAST_DUE` que **concedem visibilidade**, e `CANCELLED` se a graça se esgotar. Número pagador em `billing`, nunca em log. Ponto único de cobrança `SubscriptionCharging.charge`. Ver §12 e `docs/adr/0018-pagamentos-imaliway-e-renovacao-por-push.md`.
+
+### ADR-19 — Gestão de planos pelo administrador
+**Decisão:** preço, nome, limites, *boost*, selo e ativo editáveis pelo administrador; **preço acordado** mantido por subscrição; sem criação de planos; moeda fixa `MZN`. Limites de categorias e zonas aplicados **só a adições** (o excedente mantém-se), a partir do plano de uma subscrição `ACTIVE`/`PAST_DUE`; sem ela, os limites mais restritivos entre os planos ativos (adenda: D20, D32; D33 provisória). Ver §3.4 e `docs/adr/0019-gestao-de-planos-pelo-administrador.md`.
 
 ---
 
@@ -458,7 +472,7 @@ O `sub` (subject) do token Keycloak é a **chave estável** que liga a identidad
 
 ### 9.1 Entidades principais
 
-`User`, `Role`, `Address` (adiada — ver nota abaixo), `CustomerProfile`, `ProviderProfile`, `Company`, `Category`, `ProviderCategory`, `ProviderServiceArea`, `ServiceRequest`, `RequestImage`, `Proposal`, `Conversation`, `Message`, `Booking`, `Review`, `SubscriptionPlan`, `Subscription`, `Payment`, `Notification`, `DeviceToken`, `AuditLog`.
+`User`, `Role`, `Address` (adiada — ver nota abaixo), `CustomerProfile`, `ProviderProfile`, `Company`, `Category`, `ProviderCategory`, `ProviderServiceArea`, `ServiceRequest`, `RequestImage`, `Proposal`, `Conversation`, `Message`, `Booking`, `Review`, `SubscriptionPlan`, `Subscription`, `Payment`, `Notification`, `DeviceToken`, `AuditLog`, `District` (referência, ADR-0017).
 
 > **`Address` não está no schema v1.** A capacidade "gestão de moradas" (§4.1) mantém-se no roteiro, mas a tabela de moradas reutilizáveis **só é criada quando existir um endpoint que a leia ou escreva**. No contrato v1.0.0 a morada de um pedido é **embebida** em `ServiceRequest` (`address_text` + `location`), não referenciada por `id`: nada aponta para uma tabela de moradas. Criá-la agora não compra nada — é uma tabela nova, sem dados a migrar, pelo que adicioná-la mais tarde custa exatamente o mesmo. Não confundir com `DeviceToken`, que é criada em v1 porque o contrato **já** expõe `/v1/device-tokens`.
 
@@ -468,7 +482,11 @@ O `sub` (subject) do token Keycloak é a **chave estável** que liga a identidad
 
 **ProviderProfile** — `id`, `user_id`, `company_id?`, `headline`, `bio`, `verified`, `approval_status`, `rating_avg`, `rating_count`. N–M com `Category` (via `ProviderCategory`); 1–N `ProviderServiceArea`. **Sem `visibility_state`** (removido pelo ADR-0011): a visibilidade resolve-se na leitura, a partir de `billing`. `approval_status` só transita por `PATCH /v1/admin/providers/{providerId}/approval` (ADR-0011 D7); `rating_avg`/`rating_count` são agregados de `reviews` e continuam **sem produtor em produção** — achado registado no ADR-0011 D9, por resolver.
 
-**ProviderServiceArea** — `id`, `provider_id`, `mode` (`RADIUS` | `ADMIN_REGION`), `center geography(Point,4326)?`, `radius_m?`, `region_code?`. Índice **GiST** sobre `center`.
+**ProviderServiceArea** — `id`, `provider_id`, `mode` (`RADIUS` | `ADMIN_REGION`), `center geography(Point,4326)?`, `radius_m?`, `region_code?` (P-code de distrito, chave para `District`). Índice **GiST** sobre `center`.
+
+**District** (referência, ADR-0017 D2) — `code` (P-code admin2 do OCHA COD-AB), `name`, `province_code` (ISO 3166-2:MZ). Criada e mantida por migração versionada (`V23`, 161 distritos e 11 províncias); a proveniência (conjunto, versão, SHA-256) está no cabeçalho da `V23` e na adenda do ADR-0017. Valida `region_code` à entrada (distrito inexistente → `400`).
+
+**Morada no contrato** (ADR-0017) — `line1` (rua/avenida, bairro), `line2?` (ponto de referência), `city`, `regionCode` (distrito), `provinceCode` (ISO 3166-2:MZ, coerente com o distrito), `country` (`MZ`), `location`. **Sem código postal.** `docs/api/openapi.yaml` já descreve este modelo; a lista de províncias e distritos é exposta em `GET /v1/regions`.
 
 **Category** — `id`, `parent_id?` (hierarquia), `slug`, `name`, `active`. FTS sobre `name`.
 
@@ -484,11 +502,11 @@ O `sub` (subject) do token Keycloak é a **chave estável** que liga a identidad
 
 **Review** — `id`, `booking_id`, `author_id`, `target_id`, `rating (1..5)`, `comment`, `created_at`. **Único** `(booking_id, author_id)`, **não** `booking_id`: a avaliação é bilateral (§4.2, §4.6), logo a mesma marcação admite **duas** avaliações — uma por participante — mas nenhum autor avalia a mesma marcação duas vezes. É este duplicado por autor que o contrato rejeita com `409`. Constraints: `author_id <> target_id` e só se `Booking.status = COMPLETED`.
 
-**SubscriptionPlan** — `id`, `code`, `name`, `price_cents`, `interval` (`MONTHLY`), `max_categories?`, `max_areas?`, `ranking_boost`, `has_badge`, `active`. (Limites como dados, não código.)
+**SubscriptionPlan** — `id`, `code`, `name`, `price_cents`, `interval` (`MONTHLY`), `max_categories?`, `max_areas?`, `ranking_boost`, `has_badge`, `active`. (Limites como dados, não código; editáveis pelo administrador — ADR-0019. Moeda `MZN`.)
 
-**Subscription** — `id`, `provider_id`, `plan_id`, `status`, `current_period_start`, `current_period_end`, `cancel_at_period_end`, `gateway_customer_id`, `gateway_subscription_id?`. Índice sobre `(status, current_period_end)` para *jobs* de expiração.
+**Subscription** — `id`, `provider_id`, `plan_id`, `status`, `current_period_start`, `current_period_end`, `cancel_at_period_end`, preço acordado (`agreed_price_cents` + moeda, ADR-0019 D8), `payer_msisdn` (número pagador, PII — nunca em log, mascarado na API; ADR-0018 D5), `grace_ends_at?` (ADR-0018 D13). As colunas `gateway_*` dos gateways anteriores foram removidas (`V25`, ADR-0018 D3). Índice sobre `(status, current_period_end)` para *jobs* de expiração e renovação.
 
-**Payment** — `id`, `subscription_id?`, `provider_id`, `amount_cents`, `currency`, `gateway`, `gateway_payment_id`, `status`, `created_at`, `raw_event_id` (idempotência).
+**Payment** — `id`, `subscription_id?`, `provider_id`, `amount_cents`, `currency`, `gateway`, `gateway_payment_id`, referência de cobrança nossa (12 caracteres alfanuméricos, `partner_transaction_id` no iMaliWay, gravada **antes** do pedido ao gateway), `status`, `created_at`, `raw_event_id` (idempotência). Índice único parcial: no máximo **um push vivo por (subscrição, ciclo)** (ADR-0018 D12).
 
 **DeviceToken** — `id`, `user_id`, `token`, `platform` (`IOS` | `ANDROID` | `WEB`), `app_version`, `last_seen_at`, `created_at`. Suporta **múltiplos dispositivos por utilizador** para push (FCM/APNs); removido/invalidado no *logout*. Único sobre `(token)`; índice sobre `user_id`.
 
@@ -497,7 +515,8 @@ O `sub` (subject) do token Keycloak é a **chave estável** que liga a identidad
 ### 9.3 Notas de modelação
 
 - **UUID** como PK (evita enumeração e facilita geração distribuída); `created_at`/`updated_at` em todas as entidades.
-- **Dinheiro** em inteiros de menor unidade (`*_cents`) + `currency`; nunca `float`.
+- **Dinheiro** em inteiros de menor unidade (`*_cents`) + `currency`; nunca `float`. Mercado monomoeda `MZN`: `*_cents` são **centavos de metical** (ex.: 1 200 MZN → `120000`). Apresentação `pt-MZ` (`1200,00 MTn`).
+- **Datas** em UTC (`timestamptz`); apresentação e fronteiras de período dos *jobs* em `Africa/Maputo` (UTC+2, sem hora de verão) — ADR-0017 D10.
 - **Enums de estado** persistidos como texto/`varchar` com *check constraint*, não *ordinal*.
 - **Multi-tenant lógico** por *ownership* (não há tenants; é B2C), mas todas as *queries* de recurso filtram por dono.
 - **PII** concentrada em poucas tabelas para facilitar apagamento RGPD.
@@ -514,14 +533,14 @@ O `sub` (subject) do token Keycloak é a **chave estável** que liga a identidad
 
 ### 10.1 Geocoding
 
-Moradas → coordenadas via **Nominatim (OpenStreetMap)**. **Risco operacional:** a instância pública do Nominatim impõe **1 req/s** e proíbe uso pesado; para produção é necessário **auto-hospedar** o Nominatim ou usar um fornecedor de geocoding com SLA. Geocoding deve ser **assíncrono e com cache** (a mesma morada não é geocodificada duas vezes) e **fora do caminho crítico** da publicação do pedido.
+Moradas → coordenadas via **Nominatim (OpenStreetMap)**. **Risco operacional:** a instância pública do Nominatim impõe **1 req/s** e proíbe uso pesado; para produção é necessário **auto-hospedar** o Nominatim ou usar um fornecedor de geocoding com SLA. Geocoding deve ser **assíncrono e com cache** (a mesma morada não é geocodificada duas vezes) e **fora do caminho crítico** da publicação do pedido. Em Moçambique a cobertura de moradas do OpenStreetMap é desigual e não há código postal na morada (ADR-0017): razão adicional para o matching começar por distrito.
 
 ### 10.2 Modelo de cobertura do prestador
 
 Dois modos, combináveis:
 
 1. **Raio** — prestador define base (`center`) + `radius_m` (limitado a 100 km por *check constraint*, por razões de índice — §10.3). Match: `ST_DWithin(area.center, request.location, area.radius_m)`, **na forma de §10.3**, não literalmente assim.
-2. **Regiões administrativas** — prestador seleciona concelhos/distritos (`region_code`); o pedido é mapeado à região da sua localização. Match: `request.region_code IN (áreas do prestador)`.
+2. **Regiões administrativas** — prestador seleciona **distritos** de Moçambique (`region_code` = P-code do distrito, validado contra `District`; ADR-0017 D2); o pedido traz o distrito da sua morada. Match: `request.region_code IN (áreas do prestador)`.
 
 **Recomendação:** suportar ambos; **raio** dá melhor experiência (proximidade real) e **regiões** são mais intuitivas de configurar e independentes de geocoding preciso. No MVP, começar por **regiões administrativas** (determinístico, sem dependência forte de geocoding) e ativar **raio** assim que o geocoding self-hosted estiver estável.
 
@@ -548,8 +567,10 @@ JOIN provider_profile p ON p.id = c.provider_id
 WHERE p.approval_status = 'APPROVED'
   AND EXISTS (SELECT 1 FROM subscription s                 -- ADR-0011: um só literal,
               WHERE s.provider_id = p.id                   -- publicado por billing
-                AND s.status IN ('ACTIVE', 'PAST_DUE')     -- (grace faz parte da regra)
-                AND s.current_period_end >= now())
+                AND ((s.status IN ('ACTIVE', 'PAST_DUE')   -- (forma ilustrativa; o literal
+                      AND s.current_period_end >= now())   --  real é o fragmento de billing)
+                     OR (s.status = 'PAST_DUE'             -- graça: ADR-0018 D13
+                      AND s.grace_ends_at > now())))
   AND EXISTS (SELECT 1 FROM provider_category pc
               WHERE pc.provider_id = p.id AND pc.category_id = :category);
 ```
@@ -656,53 +677,84 @@ Com apps publicadas nas lojas, os clientes **não se atualizam instantaneamente*
 ### 12.1 Ciclo de vida da subscrição
 
 ```
-(criação/checkout) ──▶ PENDING ──pagamento ok──▶ ACTIVE ──fim do período sem renovar──▶ EXPIRED
-                          │                         │                                     │
-                          └──pagamento falha──▶ PAST_DUE ──retries falham──▶ CANCELLED    │
-                                                   │                                       │
-                                                   └──pagamento ok──▶ ACTIVE               │
-        ACTIVE ──cancelar──▶ (cancel_at_period_end=true) ──fim do período──▶ CANCELLED ◀──┘
+(checkout) ──push──▶ PENDING ──SUCCESS──▶ ACTIVE
+                       │  ▲
+                       └──┘ push falhado ou expirado: continua PENDING (novo push possível; sem graça)
+
+ACTIVE ──fim do período, push de renovação──▶ PAST_DUE (grace_ends_at = fim + 3 dias)
+PAST_DUE ──SUCCESS com paidAt < grace_ends_at + tolerância (15 min)──▶ ACTIVE
+          (período [fim anterior, fim anterior + 1 mês))
+PAST_DUE ──graça + tolerância + margem (30 min) sem pagamento──▶ CANCELLED
+ACTIVE/PAST_DUE + cancel_at_period_end ──período terminado (sem push novo)──▶ CANCELLED
+Estado terminal único da subscrição: CANCELLED (ADR-0018 D29, adenda 2)
+SUCCESS depois de CANCELLED (ou fora da janela): registado e marcado para operações; não reativa
 ```
+
+Renovação por **push** conduzido por nós (ADR-0018 D4/D14/D15): o gateway não renova sozinho. O prestador é avisado quando o push é enviado (evento de `billing` consumido por `notifications`). A falha da **primeira** cobrança não gera dívida: a subscrição fica `PENDING`. A não-renovação é declarada e retirada por *endpoint* próprio, não por página do gateway (ADR-0018; ADR-0015 D4 mantém-se).
+
+**Fronteiras temporais da graça** (adenda do ADR-0018, D27–D30): a **visibilidade**
+termina em `grace_ends_at`; o **pagamento** é aceite se `paidAt < grace_ends_at +
+LATE_PAYMENT_TOLERANCE` (= TTL do push, 15 min), com `paidAt = min(instante
+observado, expiração do push)`; o **cancelamento** só é consolidado pelo
+`GraceExpiryJob` depois de `grace_ends_at + tolerância + CANCEL_MARGIN` (30 min),
+para a reconciliação recuperar webhooks perdidos antes do estado terminal — o
+arranque falha se a cadência da reconciliação não couber na margem. Até lá a API
+pode devolver `PAST_DUE` com `graceEndsAt` já passado: **os clientes tratam
+`graceEndsAt` no passado como graça terminada**. As constantes vivem só em
+`BillingCalendar`. Não-renovação declarada durante a graça cancela no próximo ciclo
+do `NonRenewalPeriodEndJob`; um push ainda vivo aprovado depois disso cai em D16.
+Dois pagamentos `SUCCEEDED` do mesmo ciclo são ambos marcados para operações.
 
 **Visibilidade do prestador (revisto pelo ADR-0011).** Não existe campo
 `visibility_state`: a visibilidade **não é projetada** para `provider_profile`, é
-**resolvida na leitura** a partir de `Subscription.status`. O predicado único é
-`status ∈ {ACTIVE, PAST_DUE}` (o *grace* faz parte da definição, não é uma exceção
-dos leitores) **e** `current_period_end >= now`, exposto por
-`billing.SubscriptionLifecycle.isVisibilityEligible`. `EXPIRED`/`CANCELLED` nunca
+**resolvida na leitura** a partir de `Subscription`. O predicado único (ADR-0011,
+emendado pelo ADR-0018 D13) é
+`(status ∈ {ACTIVE, PAST_DUE} ∧ current_period_end ≥ now − tolerância) ∨
+(status = PAST_DUE ∧ grace_ends_at > now)` — a graça faz parte da definição, não é
+uma exceção dos leitores —, publicado **só** por `billing`
+(`SubscriptionVisibilitySql`, `SubscriptionLifecycle.isVisibilityEligible`).
+`grace_ends_at` nulo nega. `CANCELLED` (e `PENDING`) nunca
 concedem visibilidade. As transições continuam a ser disparadas por **webhooks** e
 por um **job de expiração** (varre `current_period_end < now` para casos sem
 webhook) — mas o job já **não** é o que separa quem paga de quem não paga: o
 predicado compara o período na própria leitura, para que um job atrasado não deixe
-ninguém a operar sem subscrição. A duração do *grace* é imposta pela transição
-`PAST_DUE → CANCELLED`, em `billing`, nunca por quem lê.
+ninguém a operar sem subscrição. O fim da graça é comparado **na leitura**
+(um job atrasado não prolonga visibilidade); a transição `PAST_DUE → CANCELLED`
+consolida o estado e publica o evento, em `billing`.
 
 A versão anterior desta secção descrevia `visibility_state` como campo derivado
 escrito por `billing` ao reagir aos eventos de subscrição. Esse produtor nunca
 existiu, e a sua ausência desativou o *gating* por subscrição nos dois sentidos —
 ver ADR-0011 para o diagnóstico e a decisão.
 
-### 12.2 Recorrência por método de pagamento
+### 12.2 Gateway e métodos de pagamento (ADR-0018)
 
-| Método | Recorrência automática | Estratégia |
-|---|---|---|
-| Cartão (Stripe Billing) | Sim (nativa) | Subscrição gerida pelo gateway; webhooks conduzem o estado |
-| MB WAY (Eupago/IfthenPay) | Parcial (débito recorrente onde suportado) | Confirmar suporte por fornecedor; senão, *invoice-based* |
-| Multibanco (referência) | Não | *Invoice-based*: gerar nova referência por ciclo; sem pagamento até à data → `EXPIRED` |
+**iMaliWay** (Paytek) é o gateway único, atrás da *port* `PaymentGateway`. Métodos: `mpesa`, `emola`, `mkesh` — todos por **push USSD** ao número pagador, que o prestador aprova no telemóvel.
 
-**Recomendação:** para o MVP com verdadeiro *auto-renew*, **Stripe Billing** é o caminho de menor esforço. Para maximizar conversão em PT, oferecer **MB WAY/Multibanco** via Eupago/IfthenPay em modelo *invoice-based* (renovação assistida). Abstrair tudo atrás da *port* `PaymentGateway` (ADR-07).
+| Aspeto | Decisão |
+|---|---|
+| Recorrência | Nenhuma automática. Push por ciclo conduzido por nós (`SubscriptionPeriodEndJob`); `RECURRING` do *Pay-By-Link* não usado (pergunta à Paytek) |
+| Montante | Sempre o **preço acordado** da subscrição (ADR-0019 D8); mínimo do gateway 10 MT |
+| Número pagador | E.164 `+258 8[2-7]XXXXXXX`, validado à entrada; operador sugerido pelo prefixo e escolhido pelo prestador; nunca em log, mascarado na API |
+| Ponto de cobrança | `payments.SubscriptionCharging.charge(subscriptionId)` — *checkout*, "pagar agora", renovação e reconciliação. Persistir antes de chamar; um push vivo por ciclo |
+| *Port* | `requestCharge` / `receive` (verificação + *parsing* fundidos) / `status`; desfecho único `ChargeStatus` aplicado por um `ChargeOutcomeApplier` |
+| TTL do push | Configurável, omissão 15 min, provisório até medição no sandbox (a omissão do gateway é 2 min) |
+| Testes | ADR-0016 mantém-se; *fixtures* documentadas até haver capturas do sandbox, e **sem ativação em produção** antes disso |
+
+Os gateways do mercado anterior (cartão via Stripe e os métodos locais portugueses via Eupago/IfthenPay, ADR-0007) foram **substituídos** e removidos do código e do schema (ADR-0018 D3). A carteira `imali` fica de fora até a Paytek esclarecer o endereçamento (ledger D22).
 
 ### 12.3 Webhooks — requisitos
 
 - **Verificação de assinatura** do gateway antes de processar.
 - **Idempotência:** persistir `raw_event_id`; ignorar duplicados (constraint única).
-- Processar como **evento de domínio** (`PaymentSucceeded`/`PaymentFailed`) → atualizar `Subscription` → atualizar `visibility_state`.
-- **Reconciliação:** job periódico compara estado local vs gateway (fonte de verdade do pagamento é o gateway).
+- Verificar também o ***timestamp*** do evento (iMaliWay: rejeitar acima de 5 minutos).
+- Processar como **evento de domínio** (`PaymentSucceeded`/`PaymentFailed`) → atualizar `Subscription` (a visibilidade resolve-se na leitura; `visibility_state` não existe — ADR-0011).
+- **Reconciliação:** job periódico compara estado local vs gateway (fonte de verdade do pagamento é o gateway); no iMaliWay, `status(ref)` sobre cobranças pendentes.
 
 ### 12.4 Antifraude e consistência
 
 - Nunca ativar subscrição por evento não verificado do cliente; só por webhook autenticado do gateway.
-- *Grace period* configurável em `PAST_DUE` antes de esconder o prestador.
+- **Período de graça** de 3 dias em `PAST_DUE` após o push de renovação, durante o qual o prestador continua visível (ADR-0018 D13).
 
 ---
 
@@ -735,7 +787,7 @@ App única para **Cliente + Prestador**, **iOS + Android** a partir de um códig
 - **Push:** `firebase_messaging` (FCM; APNs no iOS via FCM) + `flutter_local_notifications`.
 - **Chat em tempo real:** `stomp_dart_client` (STOMP sobre WebSocket).
 - **Media:** `image_picker`, `cached_network_image`.
-- **i18n:** `intl` + `flutter_localizations` (pt-PT).
+- **i18n:** `intl` + `flutter_localizations`; textos em português europeu, formatação `pt-MZ` (`MZN` → `MTn`) e fuso `Africa/Maputo` a partir de uma constante única (ADR-0017 D10).
 - **Observabilidade:** Firebase Crashlytics e/ou Sentry.
 - **CI/CD e distribuição:** Fastlane/Codemagic; **TestFlight** (iOS) e **Play Console** (Android); *beta* via Firebase App Distribution.
 - **Testes:** `flutter_test`, `mocktail`, `integration_test`, *golden tests*.
@@ -758,7 +810,7 @@ FTS PostgreSQL → OpenSearch/Elasticsearch (futuro). OpenStreetMap + **Nominati
 
 ### 14.7 Pagamentos
 
-*Port* `PaymentGateway` com adaptadores: **Stripe** (recorrência cartão), **Eupago/IfthenPay** (MB WAY/Multibanco), **PayPal** (opcional).
+*Port* `PaymentGateway` com um adaptador: **iMaliWay** (M-Pesa, e-Mola, mKesh por push USSD). Ver §12.2 e ADR-0018.
 
 ### 14.8 Deploy e infraestrutura
 
@@ -872,7 +924,7 @@ lib/
 │   ├── chat/             # stomp_dart_client
 │   ├── reviews/
 │   └── notifications/
-└── l10n/           # pt-PT
+└── l10n/           # textos pt (ortografia europeia); formatação pt-MZ
 ```
 
 A UI adapta-se ao *role* (Cliente vs Prestador) após login; a lógica de acesso a *features* de prestador respeita o **gating de subscrição** devolvido pelo backend (nunca decidido só no cliente).
@@ -922,7 +974,7 @@ Prioridade: cobrir **transições de estado** e o **predicado de matching/gating
 
 ### 19.1 MVP (v1)
 
-Registo/autenticação (Keycloak), perfis de cliente e prestador, catálogo de categorias, pedido com localização e fotografias, **matching por categoria + zona (regiões administrativas)**, propostas, chat, avaliações verificadas, **um plano de subscrição**, pagamento do plano (Stripe como referência), painel administrativo essencial, notificações por email. Push (FCM) pode entrar logo a seguir.
+Registo/autenticação (Keycloak), perfis de cliente e prestador, catálogo de categorias, pedido com localização e fotografias, **matching por categoria + zona (regiões administrativas)**, propostas, chat, avaliações verificadas, **um plano de subscrição**, pagamento do plano (iMaliWay, push por carteira móvel), painel administrativo essencial, notificações por email. Push (FCM) pode entrar logo a seguir.
 
 ### 19.2 Cortes conscientes no MVP
 
@@ -953,7 +1005,9 @@ Registo/autenticação (Keycloak), perfis de cliente e prestador, catálogo de c
 | Risco | Impacto | Mitigação |
 |---|---|---|
 | Arranque *two-sided* (poucos prestadores → poucos clientes) | Alto | GTM focado na oferta; período promocional de subscrição; *seeding* por região/categoria |
-| Recorrência de pagamento limitada em métodos PT (Multibanco) | Médio | Stripe (cartão) para auto-renew; *invoice-based* para métodos locais; comunicação clara de renovação |
+| Renovação depende de o prestador aprovar o push todos os meses | Médio | Período de graça visível de 3 dias; aviso ao enviar o push; "pagar agora" na app (ADR-0018) |
+| Gateway único (iMaliWay) e adaptador ainda sem capturas de sandbox | Médio-alto | *Port* `PaymentGateway` isola a troca; produção bloqueada até haver capturas (ADR-0016/0018); reconciliação por `status(ref)` |
+| Fonte dos códigos de distrito por confirmar | Médio | Tabela de referência versionada; origem registada em `data/SOURCE.md` antes de a considerar definitiva (ADR-0017) |
 | Limites/ToS do Nominatim público | Médio | Self-host do Nominatim ou fornecedor com SLA; cache de geocoding |
 | Operação do Keycloak (HA, backups) | Médio | HA + backups do realm; testes de restauro; monitorização |
 | XSS → roubo de token no SPA | Alto | Padrão BFF (cookie HttpOnly) ou tokens em memória; CSP; nunca `localStorage` |
@@ -977,7 +1031,8 @@ Registo/autenticação (Keycloak), perfis de cliente e prestador, catálogo de c
 - Problem Details (RFC 9457): https://www.rfc-editor.org/rfc/rfc9457
 - PostGIS — `ST_DWithin`: https://postgis.net/docs/ST_DWithin.html ; PostgreSQL FTS: https://www.postgresql.org/docs/current/textsearch.html
 - Nominatim — política de uso: https://operations.osmfoundation.org/policies/nominatim/
-- Stripe Billing (subscrições): https://docs.stripe.com/billing/subscriptions/overview ; Eupago: https://www.eupago.pt ; IfthenPay: https://www.ifthenpay.com
+- iMaliWay — API (push, estado, webhooks): https://imaliway.co.mz/doc2/doc.html
+- ISO 3166-2:MZ: https://www.iso.org/obp/ui/#iso:code:3166:MZ ; OCHA COD-AB Moçambique: https://data.humdata.org/dataset/cod-ab-moz ; IANA tz (`Africa/Maputo`): https://www.iana.org/time-zones
 - Bucket4j: https://bucket4j.com ; Resilience4j: https://resilience4j.readme.io ; Testcontainers: https://testcontainers.com
 - **Mobile:** Flutter: https://docs.flutter.dev ; OAuth 2.0 for Native Apps (RFC 8252): https://www.rfc-editor.org/rfc/rfc8252 ; flutter_appauth: https://pub.dev/packages/flutter_appauth ; flutter_secure_storage: https://pub.dev/packages/flutter_secure_storage ; flutter_map: https://pub.dev/packages/flutter_map ; firebase_messaging: https://pub.dev/packages/firebase_messaging ; stomp_dart_client: https://pub.dev/packages/stomp_dart_client ; Riverpod: https://riverpod.dev ; go_router: https://pub.dev/packages/go_router
 

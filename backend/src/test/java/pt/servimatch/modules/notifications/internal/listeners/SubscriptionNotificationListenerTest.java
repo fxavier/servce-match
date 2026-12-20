@@ -5,6 +5,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import pt.servimatch.modules.billing.events.SubscriptionActivated;
+import pt.servimatch.modules.billing.events.SubscriptionChargeRequested;
 import pt.servimatch.modules.billing.events.SubscriptionPastDue;
 import pt.servimatch.modules.notifications.internal.NotificationDispatcher;
 import pt.servimatch.modules.providers.ProvidersApi;
@@ -52,6 +53,47 @@ class SubscriptionNotificationListenerTest {
         when(providersApi.findUserIdByProviderId(providerId)).thenReturn(Optional.empty());
 
         listener.on(new SubscriptionPastDue(UUID.randomUUID(), providerId, Instant.now()));
+
+        verifyNoInteractions(dispatcher);
+    }
+
+    @Test
+    void firstCyclePushDispatchesPaymentRequestedWithoutMsisdn() {
+        SubscriptionNotificationListener listener = new SubscriptionNotificationListener(dispatcher, providersApi);
+        UUID subscriptionId = UUID.randomUUID();
+        UUID providerId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        Instant expiresAt = Instant.parse("2026-12-20T10:15:00Z");
+        when(providersApi.findUserIdByProviderId(providerId)).thenReturn(Optional.of(userId));
+
+        listener.on(new SubscriptionChargeRequested(subscriptionId, providerId, null, expiresAt, Instant.now()));
+
+        verify(dispatcher).dispatch(userId, "SUBSCRIPTION_PAYMENT_REQUESTED",
+                Map.of("subscriptionId", subscriptionId.toString(), "expiresAt", expiresAt.toString()));
+    }
+
+    @Test
+    void renewalPushDispatchesRenewalRequested() {
+        SubscriptionNotificationListener listener = new SubscriptionNotificationListener(dispatcher, providersApi);
+        UUID subscriptionId = UUID.randomUUID();
+        UUID providerId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        Instant expiresAt = Instant.parse("2026-12-20T10:15:00Z");
+        when(providersApi.findUserIdByProviderId(providerId)).thenReturn(Optional.of(userId));
+
+        listener.on(new SubscriptionChargeRequested(subscriptionId, providerId, Instant.now(), expiresAt, Instant.now()));
+
+        verify(dispatcher).dispatch(userId, "SUBSCRIPTION_RENEWAL_REQUESTED",
+                Map.of("subscriptionId", subscriptionId.toString(), "expiresAt", expiresAt.toString()));
+    }
+
+    @Test
+    void chargeRequestedForUnresolvableProviderIsSkippedWithoutThrowing() {
+        SubscriptionNotificationListener listener = new SubscriptionNotificationListener(dispatcher, providersApi);
+        UUID providerId = UUID.randomUUID();
+        when(providersApi.findUserIdByProviderId(providerId)).thenReturn(Optional.empty());
+
+        listener.on(new SubscriptionChargeRequested(UUID.randomUUID(), providerId, null, Instant.now(), Instant.now()));
 
         verifyNoInteractions(dispatcher);
     }

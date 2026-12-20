@@ -42,6 +42,9 @@ class ProposalsService implements ProposalsApi {
         this.events = events;
     }
 
+    /** Mercado monomoeda (ADR-0017 D10). */
+    private static final String CURRENCY = "MZN";
+
     @Override
     public Optional<ProposalView> findById(UUID proposalId) {
         return repository.findById(proposalId)
@@ -50,6 +53,9 @@ class ProposalsService implements ProposalsApi {
 
     @Transactional
     ProposalDto create(UUID requestId, UUID providerUserId, CreateProposalRequest request) {
+        if (!CURRENCY.equals(request.price().currency())) {
+            throw Problems.badRequest("Só são aceites montantes em MZN.");
+        }
         UUID providerId = providersApi.ensureProvisioned(providerUserId);
         ProvidersApi.ProviderEligibility eligibility = providersApi.checkEligibility(providerId).orElseThrow();
         if (!eligibility.isEligible()) {

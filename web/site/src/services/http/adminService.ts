@@ -3,8 +3,8 @@ import { api } from '../http';
 import type { AdminService } from '../interfaces';
 
 /**
- * Única operação `Admin` do contrato hoje: `decideProviderApproval`
- * (`openapi.yaml:800`). O servidor continua a ser a autoridade sobre a
+ * Operações `Admin` do contrato: `decideProviderApproval` e a gestão de planos
+ * (`listAllPlans`/`updatePlan`, ADR-0019). O servidor continua a ser a autoridade sobre a
  * transição — este serviço só transporta a decisão, nunca a valida a
  * mais (ver `features/admin/adminApprovalSchemas.ts`).
  */
@@ -17,6 +17,16 @@ export const adminServiceHttp: AdminService = {
       },
       body,
     });
+    if (error) throwProblem(error);
+    return data;
+  },
+  async listAllPlans() {
+    const { data, error } = await api.GET('/v1/admin/subscription-plans');
+    if (error) throwProblem(error);
+    return data;
+  },
+  async updatePlan(code, body) {
+    const { data, error } = await api.PUT('/v1/admin/subscription-plans/{code}', { params: { path: { code } }, body });
     if (error) throwProblem(error);
     return data;
   },

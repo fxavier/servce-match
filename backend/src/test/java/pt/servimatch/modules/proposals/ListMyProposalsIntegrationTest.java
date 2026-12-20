@@ -90,7 +90,7 @@ class ListMyProposalsIntegrationTest {
 
     private UUID createProposal(String providerSub, UUID requestId, long amountCents) throws Exception {
         String body = objectMapper.writeValueAsString(java.util.Map.of(
-                "price", java.util.Map.of("amountCents", amountCents, "currency", "EUR"),
+                "price", java.util.Map.of("amountCents", amountCents, "currency", "MZN"),
                 "description", "Reparo completo, material incluído."));
 
         String response = mockMvc.perform(post("/v1/requests/{id}/proposals", requestId)
@@ -133,11 +133,11 @@ class ListMyProposalsIntegrationTest {
         UUID id = UUID.randomUUID();
         jdbcClient.sql("""
                         INSERT INTO service_request (
-                            id, customer_id, category_id, title, address_line1, address_postal_code,
-                            address_city, address_country, status, published_at
+                            id, customer_id, category_id, title, address_line1,
+                            address_city, address_region_code, address_province_code, address_country, status, published_at
                         ) VALUES (
-                            :id, :customerId, :categoryId, 'Fuga de água na cozinha', 'Rua Teste', '1000-001',
-                            'Lisboa', 'PT', 'PUBLISHED', now()
+                            :id, :customerId, :categoryId, 'Fuga de água na cozinha', 'Rua Teste',
+                            'Maputo', 'MOZ.011.001', 'MZ-MPM', 'MZ', 'PUBLISHED', now()
                         )
                         """)
                 .param("id", id)
@@ -176,10 +176,10 @@ class ListMyProposalsIntegrationTest {
                 .param("p", providerId)
                 .param("c", categoryId)
                 .update();
-        UUID planId = TestDatabase.createPlan(jdbcClient, 0);
+        UUID planId = TestDatabase.createPlan(jdbcClient, 1000);
         jdbcClient.sql("""
-                        INSERT INTO subscription (provider_id, plan_id, status, gateway, current_period_start, current_period_end)
-                        VALUES (:p, :plan, 'ACTIVE', 'stripe', now(), now() + interval '30 days')
+                        INSERT INTO subscription (provider_id, plan_id, status, agreed_amount_cents, agreed_currency, current_period_start, current_period_end)
+                        VALUES (:p, :plan, 'ACTIVE', 1000, 'MZN', now(), now() + interval '30 days')
                         """)
                 .param("p", providerId)
                 .param("plan", planId)

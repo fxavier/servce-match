@@ -2,49 +2,71 @@ package pt.servimatch.modules.payments.internal;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import pt.servimatch.modules.billing.Subscription;
 import pt.servimatch.modules.billing.SubscriptionLifecycle;
-import pt.servimatch.modules.payments.GatewayFamily;
+import pt.servimatch.modules.payments.ChargeOutcome;
+import pt.servimatch.modules.payments.SubscriptionCharging;
+import pt.servimatch.platform.observability.CorrelationIdSupport;
 
-import java.time.Instant;
+import java.time.Clock;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 /**
- * Job de expiração (ARQUITETURA §12.1): varre {@code current_period_end < now}
- * para subscrições {@code ACTIVE} sem renovação confirmada por webhook —
- * a rede de segurança para quando o gateway nunca chega a notificar.
+ * Renovação conduzida por nós (ADR-0018 D4): no fim do período não há débito
+ * automático em carteira móvel, pelo que cada ciclo é um push novo. Para cada
+ * subscrição {@code ACTIVE} com período terminado e sem não-renovação, pede a
+ * cobrança ao ponto único {@link SubscriptionCharging#charge} — que a passa a
+ * {@code PAST_DUE} com graça e envia o push. O estado nunca muda aqui.
  *
- * <p><b>Não trata todos os métodos da mesma forma</b> (ADR-0007 §12.2, o
- * erro estrutural mais provável deste módulo): cartão (Stripe) tem
- * dunning nativo, pelo que aqui só entra em {@code PAST_DUE} (as
- * tentativas de cobrança continuam do lado do Stripe, conduzidas por
- * webhook); Multibanco/MB WAY (Eupago/IfthenPay) são *invoice-based* — sem
- * referência paga a tempo, não há "tentativa automática" nenhuma para
- * esperar, a subscrição expira diretamente.
+ * <p>Substitui o job antigo (que marcava {@code PAST_DUE} sem graça e competia com
+ * o {@code NonRenewalPeriodEndJob}). Uma falha numa subscrição não pára as outras;
+ * só se regista a contagem por desfecho — nunca o pagador.
  */
 @Component
 public class SubscriptionPeriodEndJob {
 
     private static final Logger log = LoggerFactory.getLogger(SubscriptionPeriodEndJob.class);
 
-    private final SubscriptionLifecycle subscriptionLifecycle;
+    static final int BATCH = 100;
 
-    public SubscriptionPeriodEndJob(SubscriptionLifecycle subscriptionLifecycle) {
+    private final SubscriptionLifecycle subscriptionLifecycle;
+    private final SubscriptionCharging subscriptionCharging;
+    private final Clock clock;
+
+    @Autowired
+    public SubscriptionPeriodEndJob(SubscriptionLifecycle subscriptionLifecycle, SubscriptionCharging subscriptionCharging) {
+        this(subscriptionLifecycle, subscriptionCharging, Clock.systemUTC());
+    }
+
+    public SubscriptionPeriodEndJob(SubscriptionLifecycle subscriptionLifecycle, SubscriptionCharging subscriptionCharging,
+                                    Clock clock) {
         this.subscriptionLifecycle = subscriptionLifecycle;
+        this.subscriptionCharging = subscriptionCharging;
+        this.clock = clock;
     }
 
     @Scheduled(cron = "${SERVIMATCH_BILLING_PERIOD_END_CRON:0 */15 * * * *}")
-    public void sweepPeriodEnds() {
-        Instant now = Instant.now();
-        for (Subscription subscription : subscriptionLifecycle.findActiveSubscriptionsPastPeriodEnd(now)) {
-            if (GatewayFamily.isInvoiceBased(subscription.gateway())) {
-                subscriptionLifecycle.expire(subscription.id(), now);
-                log.info("Subscription expired at period end (invoice-based gateway, no payment): subscriptionId={}", subscription.id());
-            } else {
-                subscriptionLifecycle.markPastDue(subscription.id(), now);
-                log.info("Subscription entered PAST_DUE at period end (recurring gateway dunning continues via webhook): subscriptionId={}", subscription.id());
+    public Map<ChargeOutcome, Integer> sweepPeriodEnds() {
+        List<UUID> due = subscriptionLifecycle.findDueForRenewal(clock.instant(), BATCH);
+        Map<ChargeOutcome, Integer> counts = new EnumMap<>(ChargeOutcome.class);
+        int failed = 0;
+        for (UUID subscriptionId : due) {
+            try {
+                counts.merge(subscriptionCharging.charge(subscriptionId), 1, Integer::sum);
+            } catch (RuntimeException e) {
+                failed++;
+                log.error("Renewal charge failed for a subscription (correlation_id={}, subscriptionId={}, error={})",
+                        CorrelationIdSupport.currentOrNull(), subscriptionId, e.getClass().getSimpleName());
             }
         }
+        if (!due.isEmpty()) {
+            log.info("Renewal sweep done (due={}, outcomes={}, failed={})", due.size(), counts, failed);
+        }
+        return counts;
     }
 }

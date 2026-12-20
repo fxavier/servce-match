@@ -24,7 +24,7 @@ export function LandingPage() {
         canonicalPath="/"
         jsonLd={localBusinessJsonLd({
           name: 'ServiMatch',
-          description: 'Marketplace de serviços locais em Portugal.',
+          description: 'Marketplace de serviços locais em Moçambique.',
           url: 'https://www.servimatch.pt/',
           areaServed: ['PT'],
         })}

@@ -8,6 +8,8 @@ import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 import org.springframework.beans.factory.annotation.Autowired;
+import pt.servimatch.modules.billing.SubscriptionLifecycle;
+import pt.servimatch.testsupport.SubscriptionFixtures;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -78,6 +80,9 @@ class FullCustomerJourneyRealAuthIntegrationTest {
     @Autowired
     private JdbcClient jdbcClient;
 
+    @Autowired
+    private SubscriptionLifecycle subscriptionLifecycle;
+
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     @DynamicPropertySource
@@ -108,13 +113,13 @@ class FullCustomerJourneyRealAuthIntegrationTest {
         createBody.put("description", "Torneira a pingar sem parar desde ontem.");
         Map<String, Object> address = new LinkedHashMap<>();
         address.put("line1", "Rua Teste 123");
-        address.put("postalCode", "1000-001");
-        address.put("city", "Lisboa");
-        address.put("regionCode", "PT-11");
-        address.put("country", "PT");
+        address.put("city", "Maputo");
+        address.put("regionCode", "MOZ.011.001");
+        address.put("provinceCode", "MZ-MPM");
+        address.put("country", "MZ");
         Map<String, Object> location = new LinkedHashMap<>();
-        location.put("lat", 38.7169);
-        location.put("lon", -9.1399);
+        location.put("lat", -25.97);
+        location.put("lon", 32.58);
         address.put("location", location);
         createBody.put("address", address);
         createBody.put("urgency", "NORMAL");
@@ -140,7 +145,7 @@ class FullCustomerJourneyRealAuthIntegrationTest {
         Map<String, Object> proposalBody = new LinkedHashMap<>();
         Map<String, Object> price = new LinkedHashMap<>();
         price.put("amountCents", 15_000);
-        price.put("currency", "EUR");
+        price.put("currency", "MZN");
         proposalBody.put("price", price);
         proposalBody.put("description", "Reparo completo, material incluído.");
         proposalBody.put("leadTimeDays", 2);
@@ -268,25 +273,13 @@ class FullCustomerJourneyRealAuthIntegrationTest {
                 .update();
         jdbcClient.sql("""
                         INSERT INTO provider_service_area (provider_id, mode, center, radius_m)
-                        VALUES (:p, 'RADIUS', ST_SetSRID(ST_MakePoint(-9.1399, 38.7169), 4326)::geography, 5000)
+                        VALUES (:p, 'RADIUS', ST_SetSRID(ST_MakePoint(32.58, -25.97), 4326)::geography, 5000)
                         """)
                 .param("p", providerId)
                 .update();
-        UUID planId = UUID.randomUUID();
-        jdbcClient.sql("""
-                        INSERT INTO subscription_plan (id, code, name, price_amount_cents)
-                        VALUES (:id, :code, 'Plano Teste', 0)
-                        """)
-                .param("id", planId)
-                .param("code", "test-plan-" + planId)
-                .update();
-        jdbcClient.sql("""
-                        INSERT INTO subscription (provider_id, plan_id, status, gateway, current_period_start, current_period_end)
-                        VALUES (:p, :plan, 'ACTIVE', 'stripe', now(), now() + interval '30 days')
-                        """)
-                .param("p", providerId)
-                .param("plan", planId)
-                .update();
+        // PENDING -> ACTIVE pelo caminho de produção do billing (createPending + confirmPayment, o que o
+        // webhook iMaliWay assinado invoca) — ADR-0011 D9; sem INSERT em subscription.
+        SubscriptionFixtures.activate(subscriptionLifecycle, jdbcClient, providerId);
         return providerId;
     }
 

@@ -19,8 +19,33 @@ export const subscriptionsServiceHttp: SubscriptionsService = {
     }
     return data;
   },
-  async create(body) {
-    const { data, error } = await api.POST('/v1/subscriptions', { body });
+  async create(body, idempotencyKey) {
+    const { data, error } = await api.POST('/v1/subscriptions', {
+      params: { header: { 'Idempotency-Key': idempotencyKey } },
+      body,
+    });
+    if (error) throwProblem(error);
+    return data;
+  },
+  async payNow(idempotencyKey) {
+    const { data, error } = await api.POST('/v1/subscriptions/me/payments', {
+      params: { header: { 'Idempotency-Key': idempotencyKey } },
+    });
+    if (error) throwProblem(error);
+    return data;
+  },
+  async changePayer(body) {
+    const { data, error } = await api.PUT('/v1/subscriptions/me/payer', { body });
+    if (error) throwProblem(error);
+    return data;
+  },
+  async declareNonRenewal() {
+    const { data, error } = await api.POST('/v1/subscriptions/me/non-renewal');
+    if (error) throwProblem(error);
+    return data;
+  },
+  async withdrawNonRenewal() {
+    const { data, error } = await api.DELETE('/v1/subscriptions/me/non-renewal');
     if (error) throwProblem(error);
     return data;
   },

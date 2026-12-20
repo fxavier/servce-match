@@ -1,3 +1,4 @@
+import { MARKET_CURRENCY } from '../../lib/locale';
 import { api } from '../http';
 import type { ProviderDashboardService } from '../interfaces';
 import type { Proposal } from '../types';
@@ -45,7 +46,7 @@ export const providerDashboardServiceHttp: ProviderDashboardService = {
       newEligibleRequests,
       proposalsByStatus,
       acceptanceRate,
-      estimatedRevenue: { amountCents: 0, currency: 'EUR' },
+      estimatedRevenue: { amountCents: 0, currency: MARKET_CURRENCY },
       last30Days: [],
     };
   },

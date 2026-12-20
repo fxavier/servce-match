@@ -15,12 +15,12 @@ export const stepDetailsSchema = z.object({
 });
 
 export const stepAddressSchema = z.object({
-  line1: z.string().min(3, 'Indique a morada (rua e número).'),
-  postalCode: z
-    .string()
-    .regex(/^\d{4}-\d{3}$/, 'Formato esperado: 1000-001.'),
+  line1: z.string().min(3, 'Indique a rua/avenida e o bairro.'),
+  line2: z.string().optional(),
   city: z.string().min(1, 'Indique a localidade.'),
-  regionCode: z.string().min(1, 'Escolha o concelho.'),
+  // O servidor deriva a província do distrito quando omitida (contrato).
+  provinceCode: z.string().optional(),
+  regionCode: z.string().min(1, 'Escolha o distrito.'),
 });
 
 export const wizardDraftSchema = z.object({
@@ -30,11 +30,10 @@ export const wizardDraftSchema = z.object({
   urgency: z.enum(['LOW', 'NORMAL', 'HIGH', 'URGENT']).default('NORMAL'),
   availability: z.string().default(''),
   line1: z.string().default(''),
-  postalCode: z.string().default(''),
+  line2: z.string().default(''),
   city: z.string().default(''),
+  provinceCode: z.string().default(''),
   regionCode: z.string().default(''),
-  lat: z.number().default(38.7223),
-  lon: z.number().default(-9.1393),
   imageNames: z.array(z.string()).default([]),
   pendingPublish: z.boolean().default(false),
 });

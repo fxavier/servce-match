@@ -279,11 +279,29 @@ abstract class AppLocalizations {
   /// **'Cidade'**
   String get requestFormCityLabel;
 
-  /// No description provided for @requestFormPostalCodeLabel.
+  /// No description provided for @requestFormProvinceLabel.
   ///
   /// In pt, this message translates to:
-  /// **'Código postal'**
-  String get requestFormPostalCodeLabel;
+  /// **'Província'**
+  String get requestFormProvinceLabel;
+
+  /// No description provided for @requestFormDistrictLabel.
+  ///
+  /// In pt, this message translates to:
+  /// **'Distrito'**
+  String get requestFormDistrictLabel;
+
+  /// No description provided for @requestFormLine1Label.
+  ///
+  /// In pt, this message translates to:
+  /// **'Rua/avenida e bairro'**
+  String get requestFormLine1Label;
+
+  /// No description provided for @requestFormLine2Label.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ponto de referência'**
+  String get requestFormLine2Label;
 
   /// No description provided for @requestFormUrgencyLabel.
   ///

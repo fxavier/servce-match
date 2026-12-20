@@ -13,7 +13,12 @@ class _FakeCreateServiceRequest extends Fake implements CreateServiceRequest {}
 CreateServiceRequest _input() => const CreateServiceRequest(
       categoryId: 'cat-1',
       title: 'Fuga de água na cozinha',
-      address: Address(city: 'Lisboa', postalCode: '1000-001'),
+      address: Address(
+        city: 'Maputo',
+        regionCode: 'MOZ.011.001',
+        provinceCode: 'MZ-MPM',
+        country: 'MZ',
+      ),
     );
 
 ServiceRequest _draft() => ServiceRequest(

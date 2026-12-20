@@ -40,6 +40,7 @@ const ProviderProposalsPage = lazy(() => import('./pages/ProviderProposalsPage')
 const ProviderProfileEditPage = lazy(() => import('./pages/ProviderProfileEditPage').then((m) => ({ default: m.ProviderProfileEditPage })));
 const ProviderSubscriptionPage = lazy(() => import('./pages/ProviderSubscriptionPage').then((m) => ({ default: m.ProviderSubscriptionPage })));
 
+const AdminPlansPage = lazy(() => import('./pages/AdminPlansPage').then((m) => ({ default: m.AdminPlansPage })));
 const AdminProviderApprovalsPage = lazy(() =>
   import('./pages/AdminProviderApprovalsPage').then((m) => ({ default: m.AdminProviderApprovalsPage })),
 );
@@ -113,6 +114,7 @@ export function AppRouter() {
           }
         >
           <Route path="admin" element={<AdminProviderApprovalsPage />} />
+          <Route path="admin/planos" element={<AdminPlansPage />} />
         </Route>
       </Routes>
     </Suspense>

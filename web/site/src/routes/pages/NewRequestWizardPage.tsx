@@ -11,11 +11,23 @@ import { StepPhotos, type PendingPhoto } from '../../features/requests/wizard/St
 import { ReviewPanel } from '../../features/requests/wizard/ReviewPanel';
 import { clearDraft, loadDraft, saveDraft } from '../../features/requests/draftStorage';
 import { EMPTY_DRAFT, stepAddressSchema, stepCategorySchema, stepDetailsSchema, type WizardDraft } from '../../features/requests/wizardSchemas';
+import { knownRegionCode, useRegions } from '../../features/regions/useRegions';
 import { useAuth } from '../../features/auth/useAuth';
 import { cn } from '../../lib/cn';
 import { fieldErrorsFrom, toProblem } from '../../lib/problem';
 import { services } from '../../services';
-import type { ServiceRequest } from '../../services/types';
+import type { CreateServiceRequest, ServiceRequest } from '../../services/types';
+
+function toRequestAddress(draft: WizardDraft): CreateServiceRequest['address'] {
+  return {
+    line1: draft.line1,
+    line2: draft.line2 || undefined,
+    city: draft.city,
+    provinceCode: draft.provinceCode || undefined,
+    regionCode: draft.regionCode,
+    country: 'MZ',
+  };
+}
 
 const STEP_LABELS = ['Categoria', 'Descrição', 'Morada', 'Fotografias'];
 
@@ -23,6 +35,7 @@ export function NewRequestWizardPage() {
   const navigate = useNavigate();
   const { status } = useAuth();
   const [searchParams] = useSearchParams();
+  const { data: provinces } = useRegions();
 
   const [step, setStep] = useState(0);
   const [draft, setDraft] = useState<WizardDraft>(EMPTY_DRAFT);
@@ -47,11 +60,19 @@ export function NewRequestWizardPage() {
       const categoria = searchParams.get('categoria');
       const zona = searchParams.get('zona');
       if (categoria || zona) {
-        setDraft((prev) => ({ ...prev, categoryId: categoria ?? prev.categoryId, city: zona ?? prev.city }));
+        setDraft((prev) => ({ ...prev, categoryId: categoria ?? prev.categoryId, regionCode: zona ?? prev.regionCode }));
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- só corre uma vez, de propósito.
   }, []);
+
+  // `?zona=` ou um rascunho antigo podem trazer um código que a API não conhece:
+  // limpa-o para a validação obrigatória do distrito aparecer.
+  useEffect(() => {
+    if (!provinces || !draft.regionCode) return;
+    const known = knownRegionCode(provinces, draft.regionCode);
+    if (known !== draft.regionCode) setDraft((prev) => ({ ...prev, regionCode: known, provinceCode: '' }));
+  }, [provinces, draft.regionCode]);
 
   // Auto-save do rascunho a cada alteração (§7).
   useEffect(() => {
@@ -69,14 +90,7 @@ export function NewRequestWizardPage() {
           description: currentDraft.description || undefined,
           urgency: currentDraft.urgency,
           availability: currentDraft.availability || undefined,
-          address: {
-            line1: currentDraft.line1,
-            postalCode: currentDraft.postalCode,
-            city: currentDraft.city,
-            regionCode: currentDraft.regionCode,
-            country: 'PT',
-            location: { lat: currentDraft.lat, lon: currentDraft.lon },
-          },
+          address: toRequestAddress(currentDraft),
         });
         const published = await services.requests.publish(created.id);
         clearDraft();

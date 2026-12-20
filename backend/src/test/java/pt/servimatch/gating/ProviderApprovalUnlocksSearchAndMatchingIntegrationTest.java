@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import pt.servimatch.modules.billing.SubscriptionLifecycle;
+import pt.servimatch.testsupport.SubscriptionFixtures;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -15,7 +17,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import pt.servimatch.testsupport.SharedPostgis;
-import pt.servimatch.testsupport.TestDatabase;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -73,13 +74,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("requests-it")
 class ProviderApprovalUnlocksSearchAndMatchingIntegrationTest {
 
-    private static final String REGION_CODE = "PT-LIS";
+    private static final String REGION_CODE = "MOZ.011.001";
 
     @Autowired
     private MockMvc mockMvc;
 
     @Autowired
     private JdbcClient jdbcClient;
+
+    @Autowired
+    private SubscriptionLifecycle subscriptionLifecycle;
 
     @Autowired
     private ObjectMapper objectMapper;
@@ -192,29 +196,23 @@ class ProviderApprovalUnlocksSearchAndMatchingIntegrationTest {
     }
 
     /**
-     * Subscrição {@code ACTIVE} fabricada por {@code INSERT} direto — atalho
-     * tolerado (ADR-0011 D9): não é a transição que este teste prova (ver
-     * javadoc da classe para onde essa transição está coberta).
+     * {@code PENDING → ACTIVE} pelo caminho de produção do {@code billing}
+     * ({@code createPending} + {@code confirmPayment}, o mesmo método que o
+     * webhook iMaliWay assinado invoca) — sem {@code INSERT} em
+     * {@code subscription} (ADR-0011 D9).
      */
     private void activateSubscriptionByShortcut(UUID providerId) {
-        UUID planId = TestDatabase.createPlan(jdbcClient, 0);
-        jdbcClient.sql("""
-                        INSERT INTO subscription (provider_id, plan_id, status, gateway, current_period_start, current_period_end)
-                        VALUES (:p, :plan, 'ACTIVE', 'stripe', now(), now() + interval '30 days')
-                        """)
-                .param("p", providerId)
-                .param("plan", planId)
-                .update();
+        SubscriptionFixtures.activate(subscriptionLifecycle, jdbcClient, providerId);
     }
 
     /** Cliente pelo caminho de produção: cria e publica um pedido na categoria/região do prestador. */
     private UUID createAndPublishRequest(String customerSub, UUID categoryId) throws Exception {
         Map<String, Object> address = new LinkedHashMap<>();
         address.put("line1", "Rua Teste 123");
-        address.put("postalCode", "1000-001");
-        address.put("city", "Lisboa");
+        address.put("city", "Maputo");
         address.put("regionCode", REGION_CODE);
-        address.put("country", "PT");
+        address.put("provinceCode", "MZ-MPM");
+        address.put("country", "MZ");
 
         Map<String, Object> createBody = new LinkedHashMap<>();
         createBody.put("categoryId", categoryId.toString());

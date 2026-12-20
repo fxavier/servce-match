@@ -38,6 +38,10 @@ abstract class ServiMatchApi {
     @Query('parentId') String? parentId,
   });
 
+  /// `listRegions` — público, sem token.
+  @GET('/v1/regions')
+  Future<List<Province>> listRegions();
+
   /// `createRequest` — role `CUSTOMER`.
   @POST('/v1/requests')
   Future<ServiceRequest> createRequest(

@@ -28,6 +28,10 @@ const MOCK_BACKEND_ORIGIN = `http://localhost:${MOCK_BACKEND_PORT}`;
 export default defineConfig({
   testDir: './tests',
   fullyParallel: false,
+  // O BFF destrói a sessão anterior do mesmo utilizador ao fazer login
+  // (bff/src/session.ts): duas specs com a conta ADMIN semeada, em paralelo,
+  // expulsam-se uma à outra. Um worker mantém o fluxo determinístico.
+  workers: 1,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: [['list']],

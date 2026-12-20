@@ -13,7 +13,7 @@ import java.util.Set;
  * <p>O único endpoint desta onda ({@code completeBooking}) conclui a partir
  * de {@code CONFIRMED} <b>ou</b> {@code IN_PROGRESS} — não existe ainda um
  * endpoint que force a passagem por {@code IN_PROGRESS} (nenhum "iniciar
- * serviço" no contrato v1.0.0), por isso {@code CONFIRMED→COMPLETED} é
+ * serviço" no contrato v2.0.0), por isso {@code CONFIRMED→COMPLETED} é
  * permitido diretamente. {@code CANCELLED}/{@code NO_SHOW} estão modelados e
  * testados sem endpoint que os acione nesta onda.
  */

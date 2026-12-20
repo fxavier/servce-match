@@ -15,9 +15,10 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import pt.servimatch.modules.billing.SubscriptionLifecycle;
 import pt.servimatch.testsupport.OpenApiSpec;
+import pt.servimatch.testsupport.SubscriptionFixtures;
 import pt.servimatch.testsupport.SharedPostgis;
-import pt.servimatch.testsupport.TestDatabase;
 
 import java.util.Map;
 import java.util.Set;
@@ -26,6 +27,7 @@ import java.util.UUID;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -58,6 +60,9 @@ class OpenApiContractComplianceTest {
 
     @Autowired
     private JdbcClient jdbcClient;
+
+    @Autowired
+    private SubscriptionLifecycle subscriptionLifecycle;
 
     @Autowired
     private ObjectMapper objectMapper;
@@ -100,6 +105,87 @@ class OpenApiContractComplianceTest {
         SPEC.assertEachItemMatchesSchema(body, "Category");
     }
 
+    @Test
+    void listRegionsMatchesContractSchemaAndIsPublic() throws Exception {
+        JsonNode body = readJson(mockMvc.perform(get("/v1/regions"))
+                .andExpect(status().isOk()));
+        SPEC.assertEachItemMatchesSchema(body, "Province");
+        org.assertj.core.api.Assertions.assertThat(body).hasSize(11);
+        int districts = 0;
+        for (JsonNode province : body) {
+            districts += province.get("districts").size();
+        }
+        org.assertj.core.api.Assertions.assertThat(districts).isEqualTo(161);
+    }
+
+    @Test
+    void mySubscriptionWithPayerMatchesContractSchemaAndNeverExposesTheFullMsisdn() throws Exception {
+        String response = mockMvc.perform(get("/v1/subscriptions/me").with(providerJwt()))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        JsonNode body = objectMapper.readTree(response);
+        SPEC.assertMatchesSchema(body, "Subscription");
+        org.assertj.core.api.Assertions.assertThat(body.at("/payer/maskedMsisdn").asText()).isNotBlank();
+        // AC7: nenhuma sequência de 9 dígitos de um número moçambicano (8[2-7]xxxxxxx), nem o prefixo +258 completo;
+        // os limites de hex/dígito evitam falsos positivos dentro de UUIDs do corpo.
+        org.assertj.core.api.Assertions.assertThat(response)
+                .doesNotContainPattern("(?<![0-9a-fA-F])8[2-7]\\d{7}(?![0-9a-fA-F])")
+                .doesNotContain("+258840000099");
+    }
+
+    @Test
+    void adminSubscriptionPlanEndpointsMatchContractSchema() throws Exception {
+        JsonNode plans = readJson(mockMvc.perform(get("/v1/admin/subscription-plans").with(adminJwt()))
+                .andExpect(status().isOk()));
+        SPEC.assertEachItemMatchesSchema(plans, "SubscriptionPlan");
+
+        // PUT idempotente (substituição total): reenvia o plano 'starter' tal como está, sem alterar estado partilhado.
+        JsonNode starter = null;
+        for (JsonNode plan : plans) {
+            if ("starter".equals(plan.get("code").asText())) {
+                starter = plan;
+            }
+        }
+        org.assertj.core.api.Assertions.assertThat(starter).as("plano semeado 'starter'").isNotNull();
+        java.util.Map<String, Object> update = new java.util.LinkedHashMap<>();
+        update.put("name", starter.get("name").asText());
+        update.put("price", Map.of("amountCents", starter.at("/price/amountCents").asLong(), "currency", "MZN"));
+        update.put("maxCategories", starter.get("maxCategories").isNull() ? null : starter.get("maxCategories").asInt());
+        update.put("maxAreas", starter.get("maxAreas").isNull() ? null : starter.get("maxAreas").asInt());
+        update.put("rankingBoost", starter.get("rankingBoost").asInt());
+        update.put("hasBadge", starter.get("hasBadge").asBoolean());
+        update.put("active", starter.get("active").asBoolean());
+        JsonNode updated = readJson(mockMvc.perform(put("/v1/admin/subscription-plans/{code}", "starter")
+                        .with(adminJwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(update)))
+                .andExpect(status().isOk()));
+        SPEC.assertMatchesSchema(updated, "SubscriptionPlan");
+    }
+
+    @Test
+    void adminSubscriptionPlanErrorsMatchProblemDetailsContract() throws Exception {
+        JsonNode forbidden = readJson(mockMvc.perform(get("/v1/admin/subscription-plans").with(providerJwt()))
+                .andExpect(status().isForbidden()));
+        SPEC.assertMatchesSchema(forbidden, "ProblemDetails");
+
+        JsonNode notFound = readJson(mockMvc.perform(put("/v1/admin/subscription-plans/{code}", "no-such-plan")
+                        .with(adminJwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"X\",\"price\":{\"amountCents\":50000,\"currency\":\"MZN\"},"
+                                + "\"maxCategories\":null,\"maxAreas\":null,\"rankingBoost\":0,\"hasBadge\":false,\"active\":true}"))
+                .andExpect(status().isNotFound()));
+        SPEC.assertMatchesSchema(notFound, "ProblemDetails");
+
+        JsonNode badRequest = readJson(mockMvc.perform(put("/v1/admin/subscription-plans/{code}", "starter")
+                        .with(adminJwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"X\",\"price\":{\"amountCents\":999,\"currency\":\"MZN\"},"
+                                + "\"maxCategories\":null,\"maxAreas\":null,\"rankingBoost\":0,\"hasBadge\":false,\"active\":true}"))
+                .andExpect(status().isBadRequest()));
+        SPEC.assertMatchesSchema(badRequest, "ProblemDetails");
+    }
+
     // ---------------------------------------------------------------- Ciclo de vida requests/proposals/bookings/reviews
 
     @Test
@@ -127,7 +213,7 @@ class OpenApiContractComplianceTest {
                         .with(providerJwt())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
-                                "price", Map.of("amountCents", 12_000, "currency", "EUR"),
+                                "price", Map.of("amountCents", 12_000, "currency", "MZN"),
                                 "description", "Substituição da torneira e verificação de fugas.",
                                 "leadTimeDays", 2))))
                 .andExpect(status().isCreated()));
@@ -171,7 +257,7 @@ class OpenApiContractComplianceTest {
                 .content(objectMapper.writeValueAsString(Map.of(
                         "categoryId", categoryId.toString(),
                         "title", "Fuga de água na cozinha",
-                        "address", Map.of("line1", "Rua Teste 123", "postalCode", "1000-001", "city", "Lisboa"))))));
+                        "address", Map.of("line1", "Rua Teste 123", "city", "Maputo", "regionCode", "MOZ.011.001"))))));
         SPEC.assertMatchesSchema(draft, "ServiceRequest");
 
         UUID requestId = UUID.fromString(draft.get("id").asText());
@@ -180,7 +266,7 @@ class OpenApiContractComplianceTest {
                 .with(providerJwt())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(Map.of(
-                        "price", Map.of("amountCents", 5_000, "currency", "EUR"),
+                        "price", Map.of("amountCents", 5_000, "currency", "MZN"),
                         "description", "Sem leadTimeDays.")))));
         SPEC.assertMatchesSchema(proposal, "Proposal");
     }
@@ -245,7 +331,7 @@ class OpenApiContractComplianceTest {
                         .with(jwt().jwt(b -> b.subject(unsubscribedProviderSub)).authorities(new SimpleGrantedAuthority("ROLE_PROVIDER")))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
-                                "price", Map.of("amountCents", 5_000, "currency", "EUR"),
+                                "price", Map.of("amountCents", 5_000, "currency", "MZN"),
                                 "description", "Proposta de um prestador sem subscrição ativa."))))
                 .andExpect(status().isForbidden()));
         SPEC.assertMatchesSchema(body, "ProblemDetails");
@@ -267,11 +353,11 @@ class OpenApiContractComplianceTest {
                 "address", Map.of(
                         "line1", "Rua Teste 123",
                         "line2", "2º Esq.",
-                        "postalCode", "1000-001",
-                        "city", "Lisboa",
-                        "regionCode", "PT-11",
-                        "country", "PT",
-                        "location", Map.of("lat", 38.7169, "lon", -9.1399)),
+                        "city", "Maputo",
+                        "regionCode", "MOZ.011.001",
+                        "provinceCode", "MZ-MPM",
+                        "country", "MZ",
+                        "location", Map.of("lat", -25.97, "lon", 32.58)),
                 "urgency", "NORMAL",
                 "availability", "Dias úteis, depois das 18h."));
     }
@@ -291,7 +377,7 @@ class OpenApiContractComplianceTest {
                 .with(providerJwt())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(Map.of(
-                        "price", Map.of("amountCents", 12_000, "currency", "EUR"),
+                        "price", Map.of("amountCents", 12_000, "currency", "MZN"),
                         "description", "Substituição da torneira.")))));
         return UUID.fromString(proposal.get("id").asText());
     }
@@ -309,6 +395,10 @@ class OpenApiContractComplianceTest {
 
     private RequestPostProcessor customerJwt() {
         return jwt().jwt(b -> b.subject(customerSub)).authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"));
+    }
+
+    private RequestPostProcessor adminJwt() {
+        return jwt().jwt(b -> b.subject("kc-contract-admin")).authorities(new SimpleGrantedAuthority("ROLE_ADMIN"));
     }
 
     private RequestPostProcessor providerJwt() {
@@ -366,14 +456,8 @@ class OpenApiContractComplianceTest {
                 .param("p", providerId)
                 .param("c", categoryId)
                 .update();
-        UUID planId = TestDatabase.createPlan(jdbcClient, 0);
-        jdbcClient.sql("""
-                        INSERT INTO subscription (provider_id, plan_id, status, gateway, current_period_start, current_period_end)
-                        VALUES (:p, :plan, 'ACTIVE', 'stripe', now(), now() + interval '30 days')
-                        """)
-                .param("p", providerId)
-                .param("plan", planId)
-                .update();
+        // PENDING -> ACTIVE pelo caminho de produção do billing (ADR-0011 D9); sem INSERT em subscription.
+        SubscriptionFixtures.activate(subscriptionLifecycle, jdbcClient, providerId);
         return providerId;
     }
 

@@ -62,17 +62,17 @@ describe('publicEndpoints — derivado do contrato (docs/api/openapi.yaml)', () 
     expect(securityless.length).toBeGreaterThan(0);
   });
 
-  it('tem exatamente 7 operações com `security: []` — 6 GET públicos + 1 POST (webhook, ver abaixo)', () => {
+  it('tem exatamente 8 operações com `security: []` — 7 GET públicos + 1 POST (webhook, ver abaixo)', () => {
     // Se este número mudar, alguém alterou o contrato: confirma
     // conscientemente se o novo endpoint deve ou não atravessar o proxy do
     // BFF como público, e atualiza esta lista junto com
     // src/publicEndpoints.ts.
-    expect(securityless).toHaveLength(7);
+    expect(securityless).toHaveLength(8);
   });
 
   it('todas as operações GET com `security: []` no contrato são públicas segundo isPublicApiEndpoint', () => {
     const publicGetOperations = securityless.filter((op) => op.method === 'GET');
-    expect(publicGetOperations).toHaveLength(6);
+    expect(publicGetOperations).toHaveLength(7);
 
     for (const op of publicGetOperations) {
       const concretePath = toConcretePath(op.path);

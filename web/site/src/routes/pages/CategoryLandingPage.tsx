@@ -13,16 +13,16 @@ import { NotFoundPage } from './NotFoundPage';
 
 /** Copy de referência editorial (não é dado ao vivo) — âmbito documentado no README. */
 const REFERENCE_PRICE_HINTS: Record<string, string> = {
-  canalizacao: 'entre 60 € e 250 €, consoante o âmbito da intervenção',
-  eletricidade: 'entre 50 € e 200 €, para intervenções pontuais',
-  climatizacao: 'entre 150 € e 600 €, incluindo instalação',
-  jardinagem: 'entre 40 € e 150 €, por visita',
-  limpezas: 'entre 30 € e 120 €, consoante a área',
-  mudancas: 'entre 150 € e 450 €, consoante o volume',
-  'obras-remodelacoes': 'a partir de 2 000 €, consoante a divisão',
-  pinturas: 'entre 400 € e 1 500 €, consoante a área',
-  serralharia: 'entre 80 € e 300 €',
-  carpintaria: 'entre 300 € e 1 200 €, para peças à medida',
+  canalizacao: 'entre 1 500 MT e 6 000 MT, consoante o âmbito da intervenção',
+  eletricidade: 'entre 1 500 MT e 5 000 MT, para intervenções pontuais',
+  climatizacao: 'entre 3 500 MT e 15 000 MT, incluindo instalação',
+  jardinagem: 'entre 1 500 MT e 4 000 MT, por visita',
+  limpezas: 'entre 1 500 MT e 5 000 MT, consoante a área',
+  mudancas: 'entre 3 500 MT e 12 000 MT, consoante o volume',
+  'obras-remodelacoes': 'a partir de 25 000 MT, consoante a divisão',
+  pinturas: 'entre 8 000 MT e 15 000 MT, consoante a área',
+  serralharia: 'entre 2 000 MT e 7 500 MT',
+  carpintaria: 'entre 4 000 MT e 15 000 MT, para peças à medida',
 };
 
 const FAQ = [

@@ -4,229 +4,175 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import pt.servimatch.modules.billing.Subscription;
-import pt.servimatch.modules.billing.SubscriptionLifecycle;
-import pt.servimatch.modules.payments.GatewayEvent;
+import pt.servimatch.modules.payments.ChargeRef;
+import pt.servimatch.modules.payments.ChargeStatus;
+import pt.servimatch.modules.payments.Inbound;
 import pt.servimatch.modules.payments.PaymentGateway;
 import pt.servimatch.platform.observability.CorrelationIdSupport;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Orquestra a receção de um webhook de pagamento, na ordem exigida pela
- * skill {@code payment-webhook-hardening}:
+ * Receção de um webhook de pagamento, na ordem exigida pela skill
+ * {@code payment-webhook-hardening}:
  *
  * <ol>
- *   <li>identificar o evento (sem confiar nele) — {@link PaymentGateway#peekEventId};</li>
- *   <li>verificar a assinatura sobre os bytes exatos — {@link PaymentGateway#verifySignature};</li>
- *   <li>assinatura inválida → gravar em quarentena, sob uma chave
- *       sintética própria (nunca o {@code raw_event_id} real — ver
- *       {@link JdbcPaymentGatewayEventRepository#insertQuarantined}), e
- *       parar aqui;</li>
- *   <li>assinatura válida → persistir de forma idempotente
- *       ({@code UNIQUE(gateway, raw_event_id)},
- *       {@link JdbcPaymentGatewayEventRepository#insertVerified}); linha
- *       existente → duplicado, no-op;</li>
- *   <li>só com linha nova <b>e</b> verificada, aplicar ao domínio.</li>
+ *   <li>{@link PaymentGateway#receive}: assinatura, <i>timestamp</i> e <i>parsing</i>
+ *       fundidos — sem {@link Inbound.Verified} nada chega ao domínio;</li>
+ *   <li>rejeitado → quarentena sob chave sintética (nunca sob o {@code raw_event_id}
+ *       alegado: um evento forjado não pode ocupar a linha do genuíno) e fim;</li>
+ *   <li>verificado → persistido em bruto, de forma idempotente, <b>antes</b> de
+ *       processar ({@code UNIQUE(gateway, raw_event_id)}); linha existente = duplicado;</li>
+ *   <li>só com linha nova aplica-se o desfecho, pelo {@link ChargeOutcomeApplier}
+ *       (o mesmo código da reconciliação e da resposta síncrona).</li>
  * </ol>
  *
- * <p>Nenhuma subscrição é ativada sem passar por este caminho a partir de
- * um evento com {@code signature_verified = true}. E nenhum evento com
- * assinatura inválida ocupa a chave {@code (gateway, raw_event_id)} de um
- * evento genuíno que ainda não chegou — ver a nota de
- * {@link JdbcPaymentGatewayEventRepository}.
+ * <p>Deliberadamente sem {@code @Transactional}: o evento fica gravado (e
+ * confirmado) antes de o domínio ser tocado; uma falha a aplicar marca-o
+ * {@code FAILED} para a reconciliação o retomar, em vez de se perder dentro de uma
+ * transação revertida.
  */
 @Service
 public class WebhookIngestService {
 
     private static final Logger log = LoggerFactory.getLogger(WebhookIngestService.class);
 
-    private final GatewayRegistry gatewayRegistry;
+    private final Map<String, PaymentGateway> gateways;
     private final JdbcPaymentGatewayEventRepository eventRepository;
     private final JdbcPaymentRepository paymentRepository;
-    private final SubscriptionLifecycle subscriptionLifecycle;
+    private final ChargeOutcomeApplier applier;
     private final ObjectMapper objectMapper;
 
-    public WebhookIngestService(GatewayRegistry gatewayRegistry,
-                                 JdbcPaymentGatewayEventRepository eventRepository,
-                                 JdbcPaymentRepository paymentRepository,
-                                 SubscriptionLifecycle subscriptionLifecycle,
-                                 ObjectMapper objectMapper) {
-        this.gatewayRegistry = gatewayRegistry;
+    public WebhookIngestService(Map<String, PaymentGateway> gateways,
+                                JdbcPaymentGatewayEventRepository eventRepository,
+                                JdbcPaymentRepository paymentRepository,
+                                ChargeOutcomeApplier applier,
+                                ObjectMapper objectMapper) {
+        this.gateways = gateways;
         this.eventRepository = eventRepository;
         this.paymentRepository = paymentRepository;
-        this.subscriptionLifecycle = subscriptionLifecycle;
+        this.applier = applier;
         this.objectMapper = objectMapper;
     }
 
-    @Transactional
-    public IngestOutcome ingest(String gatewayPathVariable, byte[] rawBody, Map<String, String> headers) {
-        Optional<PaymentGateway> maybeGateway = gatewayRegistry.find(gatewayPathVariable);
-        if (maybeGateway.isEmpty()) {
+    public IngestOutcome ingest(String gatewayName, byte[] rawBody, Map<String, String> headers) {
+        PaymentGateway gateway = gatewayName == null ? null : gateways.get(gatewayName);
+        if (gateway == null) {
             return IngestOutcome.of(IngestOutcome.Result.UNKNOWN_GATEWAY);
         }
-        PaymentGateway gateway = maybeGateway.get();
-
-        String rawEventId = gateway.peekEventId(rawBody);
-        boolean signatureValid = gateway.verifySignature(rawBody, headers);
-        String payloadJson = safeJson(rawBody);
-
-        if (!signatureValid) {
-            // Nunca gravar sob a chave (gateway, raw_event_id) real: um
-            // evento forjado com um raw_event_id conhecido/adivinhado não
-            // pode ocupar a linha do evento genuíno que ainda não chegou
-            // (ver JdbcPaymentGatewayEventRepository). Fica em quarentena,
-            // sob chave sintética, só para investigação.
-            eventRepository.insertQuarantined(gateway.code().value(), rawEventId, null, payloadJson);
-            log.warn("Payment webhook rejected: invalid signature (correlation_id={}, gateway={})",
-                    CorrelationIdSupport.currentOrNull(), gateway.code().value());
-            return IngestOutcome.of(IngestOutcome.Result.UNAUTHORIZED);
-        }
-
-        Optional<UUID> insertedRowId = eventRepository.insertVerified(
-                gateway.code().value(), rawEventId, null, payloadJson);
-
-        if (insertedRowId.isEmpty()) {
-            log.info("Duplicate payment gateway event ignored (correlation_id={}, gateway={})",
-                    CorrelationIdSupport.currentOrNull(), gateway.code().value());
-            return IngestOutcome.of(IngestOutcome.Result.DUPLICATE);
-        }
-
-        UUID eventRowId = insertedRowId.get();
-        try {
-            GatewayEvent event = gateway.parseEvent(rawBody, headers);
-            applyToDomain(gateway, eventRowId, event);
-            return IngestOutcome.of(IngestOutcome.Result.PROCESSED);
-        } catch (IllegalArgumentException malformed) {
-            eventRepository.markFailed(eventRowId, "malformed payload");
-            return IngestOutcome.of(IngestOutcome.Result.BAD_REQUEST);
-        } catch (RuntimeException unexpected) {
-            // Nunca deixa uma falha de processamento (ex.: indisponibilidade
-            // temporária da BD/rede) transformar-se em 500 sem rasto: fica
-            // FAILED para o job de reconciliação retentar (ver ReconciliationJob).
-            log.error("Payment webhook processing failed, will be retried by reconciliation (correlation_id={}, gateway={})",
-                    CorrelationIdSupport.currentOrNull(), gateway.code().value(), unexpected);
-            eventRepository.markFailed(eventRowId, "processing error");
-            return IngestOutcome.of(IngestOutcome.Result.PROCESSED);
-        }
+        return switch (gateway.receive(rawBody, headers)) {
+            case Inbound.Rejected rejected -> reject(gatewayName, rejected, rawBody);
+            case Inbound.Verified verified -> accept(gatewayName, verified, rawBody);
+        };
     }
 
-    /** Reaplica um evento já persistido e verificado, mas ainda não concluído (RECEIVED/FAILED) — usado pela reconciliação. */
-    @Transactional
+    private IngestOutcome reject(String gatewayName, Inbound.Rejected rejected, byte[] rawBody) {
+        // Nunca sob a chave (gateway, raw_event_id) real: ver JdbcPaymentGatewayEventRepository.
+        eventRepository.insertQuarantined(gatewayName, rejected.eventIdHint(), null, quarantineSummary(rawBody));
+        log.warn("Payment webhook rejected (correlation_id={}, gateway={}, reason={})",
+                CorrelationIdSupport.currentOrNull(), gatewayName, rejected.reason());
+        return IngestOutcome.of(rejected.malformed() ? IngestOutcome.Result.BAD_REQUEST : IngestOutcome.Result.UNAUTHORIZED);
+    }
+
+    private IngestOutcome accept(String gatewayName, Inbound.Verified verified, byte[] rawBody) {
+        Optional<UUID> inserted = eventRepository.insertVerified(gatewayName, verified.eventId(), verified.eventType(),
+                safeJson(rawBody), verified.ref().map(ChargeRef::value).orElse(null));
+        if (inserted.isEmpty()) {
+            log.info("Duplicate payment gateway event ignored (correlation_id={}, gateway={})",
+                    CorrelationIdSupport.currentOrNull(), gatewayName);
+            return IngestOutcome.of(IngestOutcome.Result.DUPLICATE);
+        }
+        UUID eventRowId = inserted.get();
+        try {
+            applyVerified(eventRowId, verified);
+        } catch (RuntimeException unexpected) {
+            // Nunca um 500 sem rasto: fica FAILED e a reconciliação retenta. 2xx para o gateway não repetir em cascata.
+            log.error("Payment webhook processing failed, will be retried by reconciliation (correlation_id={}, gateway={}, error={})",
+                    CorrelationIdSupport.currentOrNull(), gatewayName, unexpected.getClass().getSimpleName());
+            eventRepository.markFailed(eventRowId, "processing error");
+        }
+        return IngestOutcome.of(IngestOutcome.Result.PROCESSED);
+    }
+
+    private void applyVerified(UUID eventRowId, Inbound.Verified verified) {
+        if (verified.status() instanceof ChargeStatus.Unreachable) {
+            eventRepository.markIgnored(eventRowId, "unrecognized event type");
+            return;
+        }
+        if (verified.ref().isEmpty()) {
+            // Sem a nossa referência no evento (TODO-PAYTEK): fica RECEIVED; a reconciliação consulta os pushes vivos.
+            log.info("Payment event without a charge reference left for reconciliation (correlation_id={}, eventRowId={})",
+                    CorrelationIdSupport.currentOrNull(), eventRowId);
+            return;
+        }
+        ChargeRef ref = verified.ref().get();
+        if (paymentRepository.findByRef(ref).isEmpty()) {
+            eventRepository.markIgnored(eventRowId, "unknown transaction");
+            return;
+        }
+        applier.apply(ref, verified.status());
+        eventRepository.markProcessed(eventRowId);
+    }
+
+    /**
+     * Reaplica um evento já persistido e verificado, mas não concluído
+     * ({@code RECEIVED}/{@code FAILED}) — usado pela reconciliação. Não volta a
+     * verificar a assinatura (precisaria dos cabeçalhos originais): só reaplica o
+     * que já foi verificado à chegada, reconstruindo o desfecho do tipo guardado.
+     */
     public void reprocess(JdbcPaymentGatewayEventRepository.StoredEvent stored) {
-        Optional<PaymentGateway> maybeGateway = gatewayRegistry.find(stored.gateway());
-        if (maybeGateway.isEmpty() || !stored.signatureVerified()) {
+        if (!stored.signatureVerified() || stored.transactionId() == null) {
+            return;
+        }
+        Optional<ChargeStatus> status = statusOfStoredType(stored.eventType(), stored.receivedAt());
+        if (status.isEmpty()) {
             return;
         }
         try {
-            byte[] rawBody = stored.payloadJson().getBytes(StandardCharsets.UTF_8);
-            GatewayEvent event = maybeGateway.get().parseEvent(rawBody, Map.of());
-            applyToDomain(maybeGateway.get(), stored.id(), event);
+            ChargeRef ref = new ChargeRef(stored.transactionId());
+            if (paymentRepository.findByRef(ref).isEmpty()) {
+                eventRepository.markIgnored(stored.id(), "unknown transaction");
+                return;
+            }
+            applier.apply(ref, status.get());
+            eventRepository.markProcessed(stored.id());
         } catch (RuntimeException e) {
-            log.error("Reconciliation reprocessing failed (correlation_id={}, eventId={})",
-                    CorrelationIdSupport.currentOrNull(), stored.id(), e);
+            log.error("Reconciliation reprocessing failed (correlation_id={}, eventId={}, error={})",
+                    CorrelationIdSupport.currentOrNull(), stored.id(), e.getClass().getSimpleName());
             eventRepository.markFailed(stored.id(), "processing error");
         }
     }
 
-    private void applyToDomain(PaymentGateway gateway, UUID eventRowId, GatewayEvent event) {
-        switch (event) {
-            case GatewayEvent.PaymentSucceeded succeeded -> handleSucceeded(gateway, eventRowId, succeeded);
-            case GatewayEvent.PaymentFailed failed -> handleFailed(gateway, eventRowId, failed);
-            case GatewayEvent.SubscriptionCanceledUpstream cancelled -> handleCancelled(gateway, eventRowId, cancelled);
-            case GatewayEvent.Unrecognized unrecognized ->
-                    eventRepository.markIgnored(eventRowId, "unrecognized event type: " + unrecognized.eventType());
+    private static Optional<ChargeStatus> statusOfStoredType(String eventType, Instant receivedAt) {
+        if (eventType == null) {
+            return Optional.empty();
         }
+        return switch (eventType.toLowerCase(Locale.ROOT)) {
+            case "payment.success" -> Optional.of(new ChargeStatus.Succeeded(receivedAt));
+            case "payment.failed" -> Optional.of(new ChargeStatus.Failed("REJECTED"));
+            case "payment.expired" -> Optional.of(new ChargeStatus.Expired());
+            case "payment.pending" -> Optional.of(new ChargeStatus.Pending());
+            default -> Optional.empty();
+        };
     }
 
-    private void handleSucceeded(PaymentGateway gateway, UUID eventRowId, GatewayEvent.PaymentSucceeded event) {
-        UUID subscriptionId = resolveSubscriptionId(gateway, event.subscriptionId(), event.gatewaySubscriptionId(), event.gatewayPaymentId());
-        if (subscriptionId == null) {
-            eventRepository.markIgnored(eventRowId, "no matching subscription");
-            return;
+    /**
+     * O corpo de um webhook não autenticado nunca é gravado (M2): só a impressão SHA-256 e o tamanho,
+     * suficientes para correlacionar tentativas sem guardar o que um atacante enviou.
+     */
+    private String quarantineSummary(byte[] rawBody) {
+        byte[] body = rawBody == null ? new byte[0] : rawBody;
+        try {
+            String hash = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(body));
+            return objectMapper.writeValueAsString(java.util.Map.of("sha256", hash, "size", body.length));
+        } catch (Exception e) {
+            return "{\"unavailable\":true}";
         }
-        Subscription subscription = subscriptionLifecycle.findById(subscriptionId).orElse(null);
-        if (subscription == null) {
-            eventRepository.markIgnored(eventRowId, "subscription not found");
-            return;
-        }
-        boolean stale = isStale(subscriptionId, event.occurredAt());
-        paymentRepository.upsertResult(subscriptionId, subscription.providerId(), eventRowId, gateway.code().value(),
-                event.gatewayPaymentId(), event.amountCents(), event.currency(), "SUCCEEDED", event.occurredAt());
-        if (event.gatewaySubscriptionId().isPresent()) {
-            subscriptionLifecycle.attachGatewayIds(subscriptionId, null, event.gatewaySubscriptionId().get());
-        }
-        if (!stale) {
-            subscriptionLifecycle.activate(subscriptionId, event.periodStart(), event.periodEnd(), event.occurredAt());
-        } else {
-            log.info("Ignoring out-of-order PaymentSucceeded (older than already-applied event) (correlation_id={}, subscriptionId={})",
-                    CorrelationIdSupport.currentOrNull(), subscriptionId);
-        }
-        eventRepository.markProcessed(eventRowId);
-    }
-
-    private void handleFailed(PaymentGateway gateway, UUID eventRowId, GatewayEvent.PaymentFailed event) {
-        UUID subscriptionId = resolveSubscriptionId(gateway, event.subscriptionId(), event.gatewaySubscriptionId(), event.gatewayPaymentId());
-        if (subscriptionId == null) {
-            eventRepository.markIgnored(eventRowId, "no matching subscription");
-            return;
-        }
-        Subscription subscription = subscriptionLifecycle.findById(subscriptionId).orElse(null);
-        if (subscription == null) {
-            eventRepository.markIgnored(eventRowId, "subscription not found");
-            return;
-        }
-        boolean stale = isStale(subscriptionId, event.occurredAt());
-        paymentRepository.upsertResult(subscriptionId, subscription.providerId(), eventRowId, gateway.code().value(),
-                event.gatewayPaymentId(), 0L, "EUR", "FAILED", event.occurredAt());
-        if (!stale) {
-            subscriptionLifecycle.markPastDue(subscriptionId, event.occurredAt());
-        } else {
-            log.info("Ignoring out-of-order PaymentFailed (older than already-applied event) (correlation_id={}, subscriptionId={})",
-                    CorrelationIdSupport.currentOrNull(), subscriptionId);
-        }
-        eventRepository.markProcessed(eventRowId);
-    }
-
-    private void handleCancelled(PaymentGateway gateway, UUID eventRowId, GatewayEvent.SubscriptionCanceledUpstream event) {
-        UUID subscriptionId = event.subscriptionId().orElseGet(() ->
-                event.gatewaySubscriptionId()
-                        .flatMap(gsi -> subscriptionLifecycle.findByGatewaySubscriptionId(gateway.code().value(), gsi))
-                        .map(Subscription::id)
-                        .orElse(null));
-        if (subscriptionId == null) {
-            eventRepository.markIgnored(eventRowId, "no matching subscription");
-            return;
-        }
-        subscriptionLifecycle.cancel(subscriptionId, event.occurredAt());
-        eventRepository.markProcessed(eventRowId);
-    }
-
-    private boolean isStale(UUID subscriptionId, Instant eventOccurredAt) {
-        return paymentRepository.maxAppliedEventTime(subscriptionId)
-                .map(maxApplied -> !eventOccurredAt.isAfter(maxApplied))
-                .orElse(false);
-    }
-
-    private UUID resolveSubscriptionId(PaymentGateway gateway, Optional<UUID> direct,
-                                        Optional<String> gatewaySubscriptionId, String gatewayPaymentId) {
-        if (direct.isPresent()) {
-            return direct.get();
-        }
-        if (gatewaySubscriptionId.isPresent()) {
-            Optional<UUID> byGatewaySub = subscriptionLifecycle
-                    .findByGatewaySubscriptionId(gateway.code().value(), gatewaySubscriptionId.get())
-                    .map(Subscription::id);
-            if (byGatewaySub.isPresent()) {
-                return byGatewaySub.get();
-            }
-        }
-        return paymentRepository.findSubscriptionIdByGatewayPaymentId(gateway.code().value(), gatewayPaymentId).orElse(null);
     }
 
     private String safeJson(byte[] rawBody) {

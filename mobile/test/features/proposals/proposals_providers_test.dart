@@ -13,7 +13,7 @@ Proposal _proposal(String id) => Proposal(
       id: id,
       requestId: 'req-1',
       providerId: 'prov-1',
-      price: const Money(amountCents: 4500, currency: 'EUR'),
+      price: const Money(amountCents: 4500, currency: 'MZN'),
       status: ProposalStatus.sent,
       createdAt: DateTime.utc(2026, 1, 2),
     );

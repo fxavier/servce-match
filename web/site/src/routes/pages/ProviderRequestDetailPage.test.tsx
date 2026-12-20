@@ -16,8 +16,8 @@ const PROVIDER_PROFILE = {
   premiumBadge: false,
   bio: 'Pinturas de interior e exterior.',
   categoryNames: ['Pinturas'],
-  zones: [{ regionCode: 'PT-LIS', label: 'Lisboa' }],
-  location: { lat: 38.7223, lon: -9.1393 },
+  zones: [{ regionCode: 'MOZ.011.001', label: 'KaMpfumo' }],
+  location: { lat: -25.9692, lon: 32.5732 },
   ratingDistribution: { 5: 6, 4: 4, 3: 2, 2: 0, 1: 0 },
   portfolioImageUrls: [],
   memberSince: '2025-01-01T00:00:00Z',
@@ -29,7 +29,7 @@ const REQUEST = {
   category: { id: 'cat-1', parentId: null, slug: 'pinturas', name: 'Pinturas', active: true },
   title: 'Pintar sala e corredor',
   description: 'Pintura completa, dois dias de trabalho previstos.',
-  address: { city: 'Lisboa', postalCode: '1000-001' },
+  address: { city: 'Maputo', regionCode: 'MOZ.011.001', provinceCode: 'MZ-MPM' },
   urgency: 'NORMAL',
   status: 'PUBLISHED',
   images: [],
@@ -57,7 +57,7 @@ function installFetchMock(proposalOutcome: 'blocked' | 'success') {
               id: 'prop-1',
               requestId: 'r-0002',
               providerId: 'p-0001',
-              price: { amountCents: 9000, currency: 'EUR' },
+              price: { amountCents: 900000, currency: 'MZN' },
               description: 'Pintura completa, dois dias de trabalho.',
               status: 'SENT',
               createdAt: '2026-07-25T10:00:00Z',
@@ -104,9 +104,9 @@ describe('ProviderRequestDetailPage — formulário de orçamento', () => {
 
     renderPage('r-0002');
 
-    await waitFor(() => expect(screen.getByLabelText(/preço \(eur\)/i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByLabelText(/preço \(mzn\)/i)).toBeInTheDocument());
 
-    await user.type(screen.getByLabelText(/preço \(eur\)/i), '75,00');
+    await user.type(screen.getByLabelText(/preço \(mzn\)/i), '9000,00');
     await user.type(screen.getByLabelText(/descrição do orçamento/i), 'Pintura completa, dois dias de trabalho.');
     await user.click(screen.getByRole('button', { name: /enviar orçamento/i }));
 
@@ -122,8 +122,8 @@ describe('ProviderRequestDetailPage — formulário de orçamento', () => {
 
     renderPage('r-0002');
 
-    await waitFor(() => expect(screen.getByLabelText(/preço \(eur\)/i)).toBeInTheDocument());
-    await user.type(screen.getByLabelText(/preço \(eur\)/i), '90,00');
+    await waitFor(() => expect(screen.getByLabelText(/preço \(mzn\)/i)).toBeInTheDocument());
+    await user.type(screen.getByLabelText(/preço \(mzn\)/i), '90,00');
     await user.type(screen.getByLabelText(/descrição do orçamento/i), 'Pintura completa, dois dias de trabalho.');
     await user.click(screen.getByRole('button', { name: /enviar orçamento/i }));
 

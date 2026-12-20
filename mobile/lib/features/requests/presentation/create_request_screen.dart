@@ -9,6 +9,7 @@ import '../../../core/network/generated/models/models.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../shared/widgets/async_value_view.dart';
 import '../../../shared/widgets/offline_banner.dart';
+import '../../regions/data/regions_repository.dart';
 import '../data/request_repository.dart';
 import 'create_request_controller.dart';
 
@@ -28,9 +29,12 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
   final _titleController = TextEditingController();
   final _descriptionController = TextEditingController();
   final _cityController = TextEditingController();
-  final _postalCodeController = TextEditingController();
+  final _line1Controller = TextEditingController();
+  final _line2Controller = TextEditingController();
 
   String? _categoryId;
+  Province? _province;
+  District? _district;
   UrgencyLevel _urgency = UrgencyLevel.normal;
 
   @override
@@ -38,13 +42,22 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
     _titleController.dispose();
     _descriptionController.dispose();
     _cityController.dispose();
-    _postalCodeController.dispose();
+    _line1Controller.dispose();
+    _line2Controller.dispose();
     super.dispose();
+  }
+
+  String? _optional(TextEditingController controller) {
+    final text = controller.text.trim();
+    return text.isEmpty ? null : text;
   }
 
   void _submit() {
     final l10n = AppLocalizations.of(context);
     if (_categoryId == null || !_formKey.currentState!.validate()) return;
+    final province = _province;
+    final district = _district;
+    if (province == null || district == null) return;
 
     final input = CreateServiceRequest(
       categoryId: _categoryId!,
@@ -53,9 +66,12 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
           ? null
           : _descriptionController.text.trim(),
       address: Address(
+        line1: _optional(_line1Controller),
+        line2: _optional(_line2Controller),
         city: _cityController.text.trim(),
-        postalCode: _postalCodeController.text.trim(),
-        country: 'PT',
+        regionCode: district.code,
+        provinceCode: province.code,
+        country: 'MZ',
       ),
       urgency: _urgency,
     );
@@ -72,6 +88,7 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final categories = ref.watch(categoriesProvider);
+    final regions = ref.watch(regionsProvider);
     final submission = ref.watch(createRequestControllerProvider);
 
     ref.listen(createRequestControllerProvider, (previous, next) {
@@ -166,15 +183,73 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
                             : null,
                       ),
                       const SizedBox(height: 12),
-                      TextFormField(
-                        key: const Key('postalCodeField'),
-                        controller: _postalCodeController,
-                        decoration: InputDecoration(
-                          labelText: l10n.requestFormPostalCodeLabel,
+                      AsyncValueView<List<Province>>(
+                        value: regions,
+                        onRetry: () => ref.invalidate(regionsProvider),
+                        dataBuilder: (context, provinces) => Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            DropdownButtonFormField<Province>(
+                              key: const Key('provinceField'),
+                              value: _province,
+                              decoration: InputDecoration(
+                                labelText: l10n.requestFormProvinceLabel,
+                              ),
+                              items: [
+                                for (final province in provinces)
+                                  DropdownMenuItem(
+                                    value: province,
+                                    child: Text(province.name),
+                                  ),
+                              ],
+                              onChanged: (value) => setState(() {
+                                _province = value;
+                                _district = null;
+                              }),
+                              validator: (value) => value == null
+                                  ? l10n.requestFormValidationRequired
+                                  : null,
+                            ),
+                            const SizedBox(height: 12),
+                            DropdownButtonFormField<District>(
+                              key: const Key('districtField'),
+                              value: _district,
+                              decoration: InputDecoration(
+                                labelText: l10n.requestFormDistrictLabel,
+                              ),
+                              items: [
+                                for (final district
+                                    in _province?.districts ??
+                                        const <District>[])
+                                  DropdownMenuItem(
+                                    value: district,
+                                    child: Text(district.name),
+                                  ),
+                              ],
+                              onChanged: (value) =>
+                                  setState(() => _district = value),
+                              validator: (value) => value == null
+                                  ? l10n.requestFormValidationRequired
+                                  : null,
+                            ),
+                          ],
                         ),
-                        validator: (value) => (value == null || value.trim().isEmpty)
-                            ? l10n.requestFormValidationRequired
-                            : null,
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        key: const Key('line1Field'),
+                        controller: _line1Controller,
+                        decoration: InputDecoration(
+                          labelText: l10n.requestFormLine1Label,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        key: const Key('line2Field'),
+                        controller: _line2Controller,
+                        decoration: InputDecoration(
+                          labelText: l10n.requestFormLine2Label,
+                        ),
                       ),
                       const SizedBox(height: 12),
                       DropdownButtonFormField<UrgencyLevel>(

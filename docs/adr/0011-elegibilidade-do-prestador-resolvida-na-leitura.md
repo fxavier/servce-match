@@ -1,6 +1,6 @@
 # ADR-0011: Elegibilidade do prestador resolvida na leitura, sem projeção desnormalizada
 
-- **Estado:** Aceite
+- **Estado:** Aceite — D4 emendado por ADR-0018 (D13: o literal único de visibilidade passa a incluir `PAST_DUE` dentro do período de graça; continua publicado só por `billing`)
 - **Data:** 2026-07-29
 - **Decisores:** `arquiteto`
 - **Relacionado:** ADR-0001 (Modular Monolith), ADR-0004 (PostGIS/matching §10.3),

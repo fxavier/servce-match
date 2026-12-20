@@ -42,8 +42,9 @@ Implementas o cliente web — o MVP do produto. A app Flutter chega depois
   decide: esconder um botão não é controlo de acesso, e mostrar um botão que o
   servidor recusa é um bug de UX, não de segurança.
 - Dinheiro: formata a partir de `amountCents` + `currency` com `Intl.NumberFormat`
-  em `pt-PT`. Nunca aritmética de vírgula flutuante sobre valores monetários.
-- Datas e fusos: guarda em UTC, apresenta em local.
+  em `pt-MZ` (`MZN` → `MTn`), a partir de uma constante única de locale (ADR-0017
+  D10). Nunca aritmética de vírgula flutuante sobre valores monetários.
+- Datas e fusos: guarda em UTC, apresenta em `Africa/Maputo` (mesma constante).
 
 ## Qualidade
 

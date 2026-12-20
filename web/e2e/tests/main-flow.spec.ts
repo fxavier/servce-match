@@ -57,9 +57,10 @@ test('registar, publicar pedido, ver proposta e aceitar — nunca vendo o Keyclo
   await page.getByLabel(/título do pedido/i).fill('Fuga na cozinha');
   await page.getByRole('button', { name: /^seguinte$/i }).click();
 
-  await page.getByLabel(/morada/i).fill('Rua de Teste, 10');
-  await page.getByLabel(/código postal/i).fill('1000-001');
-  await page.getByLabel(/concelho/i).selectOption({ label: 'Lisboa' });
+  await page.getByLabel(/^província/i).selectOption({ label: 'Cidade de Maputo' });
+  await page.getByLabel(/^distrito/i).selectOption({ label: 'KaMpfumo' });
+  await page.getByLabel(/rua\/avenida e bairro/i).fill('Av. Julius Nyerere, 120');
+  await page.getByLabel(/localidade/i).fill('Maputo');
   await page.getByRole('button', { name: /^seguinte$/i }).click();
 
   // Passo 4 (fotografias, opcional) — publicar diretamente.
@@ -73,7 +74,7 @@ test('registar, publicar pedido, ver proposta e aceitar — nunca vendo o Keyclo
 
   // Ver propostas — o backend "recebeu" uma proposta assincronamente (mock).
   await expect(page.getByText('Canalizações Silva')).toBeVisible();
-  await expect(page.getByText(/75,00\s*€/)).toBeVisible();
+  await expect(page.getByText(/3500,00\s*MTn/)).toBeVisible();
 
   // Aceitar proposta — abre diálogo de confirmação (§7: explica SUPERSEDED).
   await page.getByRole('button', { name: /^aceitar$/i }).click();

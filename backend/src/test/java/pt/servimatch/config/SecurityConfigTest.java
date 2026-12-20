@@ -12,10 +12,15 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import org.springframework.web.bind.annotation.RestController;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -52,7 +57,7 @@ class SecurityConfigTest {
     // teste (pt.servimatch.ModularityTests), que usa ServiMatchApplication
     // a sério.
     @EnableAutoConfiguration(excludeName = "org.springframework.modulith.runtime.autoconfigure.SpringModulithRuntimeAutoConfiguration")
-    @Import({SecurityConfig.class, RateLimitConfig.class, IdempotencyConfig.class})
+    @Import({SecurityConfig.class, RateLimitConfig.class, IdempotencyConfig.class, JacksonConfig.class})
     static class TestConfig {
 
         @RestController
@@ -62,6 +67,19 @@ class SecurityConfigTest {
             @PreAuthorize("hasRole('CUSTOMER')")
             public String probe() {
                 return "ok";
+            }
+
+            record Body(@NotNull Integer amountCents) {
+            }
+
+            @PutMapping("/v1/admin/_probe")
+            public String adminProbe(@Valid @RequestBody Body body) {
+                return "ok";
+            }
+
+            @PutMapping("/v1/_probe/int-body")
+            public String intProbe(@RequestBody Body body) {
+                return "ok:" + body.amountCents();
             }
         }
     }
@@ -96,5 +114,57 @@ class SecurityConfigTest {
         mockMvc.perform(get("/v1/_probe/customer-only")
                         .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"))))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void adminUrlRejectsNonAdminBeforeBodyValidation() throws Exception {
+        mockMvc.perform(put("/v1/admin/_probe").contentType(MediaType.APPLICATION_JSON).content("{}")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"))))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void adminUrlWithoutTokenReturns401() throws Exception {
+        mockMvc.perform(put("/v1/admin/_probe").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void adminUrlReachesValidationForAdmin() throws Exception {
+        mockMvc.perform(put("/v1/admin/_probe").contentType(MediaType.APPLICATION_JSON).content("{}")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void fractionalNumberForIntegerFieldIsRejectedNotTruncated() throws Exception {
+        mockMvc.perform(put("/v1/_probe/int-body").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"amountCents\":1000.9}")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"))))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void zeroFractionNumberForIntegerFieldIsAlsoRejected() throws Exception {
+        mockMvc.perform(put("/v1/_probe/int-body").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"amountCents\":1000.0}")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"))))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void integerNumberForIntegerFieldIsAccepted() throws Exception {
+        mockMvc.perform(put("/v1/_probe/int-body").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"amountCents\":1000}")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"))))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void stringForIntegerFieldIsRejectedNotCoerced() throws Exception {
+        mockMvc.perform(put("/v1/_probe/int-body").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"amountCents\":\"1000\"}")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"))))
+                .andExpect(status().isBadRequest());
     }
 }

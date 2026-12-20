@@ -11,6 +11,12 @@ colar o prompt seguinte.
 
 ## Prompt 0 — pré-voo (uma vez, antes de tudo)
 
+> **Histórico.** As contagens abaixo (ADR 0001..0009, 12 agentes, 9 skills,
+> 18/20/35 no contrato) são as do arranque inicial. O repositório já as
+> ultrapassou (ADR até 0019; mercado Moçambique pelo ADR-0017, pagamentos
+> iMaliWay pelo ADR-0018); não as uses como critério de falha num repositório
+> já arrancado.
+
 ```
 Estás na raiz do monorepo ServiMatch. Antes de qualquer trabalho, executa esta
 verificação de pré-voo e reporta o resultado em tabela, sem corrigir nada por
@@ -104,11 +110,17 @@ diretas entre módulos.
   geography com índice GiST, geocodificação assíncrona e fora do caminho
   crítico, FTS PostgreSQL. Inclui EXPLAIN a provar uso de índice.
 
-- `backend-payments`: módulos billing e payments. Porta PaymentGateway com
-  implementações Stripe e Eupago/IfthenPay; Multibanco modelado como referência
-  de uso único e renovação por fatura, nunca como cartão; receção de webhooks
-  assinada, idempotente por (gateway, raw_event_id) e processada de forma
-  assíncrona; job de reconciliação.
+- `backend-payments`: módulos billing e payments, conforme o ADR-0018 e as
+  suas adendas (o ADR-0007, Stripe/Eupago/Multibanco, está substituído).
+  Porta PaymentGateway com um único adaptador iMaliWay (M-Pesa, e-Mola e mKesh por push
+  USSD); MZN em amountCents; renovação por push ao número pagador, nunca débito
+  automático, com graça de 3 dias e fim em CANCELLED; cobra sempre o preço
+  acordado (agreed_*, NOT NULL), com CAS sobre o montante pago; 409 ao mudar
+  plano ou pagador com push vivo; limite de pushes por subscrição com
+  Retry-After; payerMsisdn nunca em log nem por mascarar na API. Webhooks
+  verificados, idempotentes por (gateway, raw_event_id), em quarentena só com
+  sha256+tamanho; job de reconciliação. O adaptador não é ativado em produção
+  sem capturas do sandbox (ADR-0016).
 
 - `web-frontend`: SPA React + Vite + TypeScript com BFF. Fluxo publicar pedido →
   ver propostas → aceitar, sobre o cliente gerado a partir do contrato. Tokens

@@ -21,7 +21,7 @@ lib/
 │   ├── data/             # repositórios sobre o cliente gerado
 │   ├── domain/           # modelos e regras da feature (freezed)
 │   └── presentation/     # ecrãs, widgets, controladores Riverpod
-└── l10n/                 # pt-PT
+└── l10n/                 # textos pt (ortografia europeia); formatação pt-MZ
 ```
 
 Uma feature não importa de `presentation` de outra feature. Partilha faz-se por

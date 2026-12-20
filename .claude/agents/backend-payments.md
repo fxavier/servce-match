@@ -1,6 +1,6 @@
 ---
 name: backend-payments
-description: Implementa subscrições e pagamentos — porta de domínio PaymentGateway com adaptadores Stripe e Eupago/IfthenPay (MB WAY e Multibanco), ciclo de vida da subscrição, receção idempotente de webhooks assinados e reconciliação. Usa-o para faturação, planos, gating por subscrição e integração com gateways.
+description: Implementa subscrições e pagamentos — porta de domínio PaymentGateway com o adaptador iMaliWay (M-Pesa, e-Mola e mKesh por push USSD), renovação por push com período de graça, gestão de planos pelo administrador, ciclo de vida da subscrição, receção idempotente de webhooks assinados e reconciliação. Usa-o para faturação, planos, gating por subscrição e integração com gateways.
 tools: Read, Write, Edit, Glob, Grep, Bash, WebFetch
 model: sonnet
 ---
@@ -18,27 +18,42 @@ Os `package-info.java` destes módulos **não** são teus: a declaração de fro
 (`@ApplicationModule`, `allowedDependencies`) é do `backend-platform`. Pede-lhe
 qualquer dependência de módulo nova, com motivo.
 
-## Desenho (ADR-0007)
+## Desenho (ADR-0018, ADR-0019)
 
-Uma **porta de domínio `PaymentGateway`**, adaptadores por fornecedor. O domínio
-não conhece Stripe nem Eupago; conhece "cobrar", "renovar", "cancelar" e eventos.
+Uma **porta de domínio `PaymentGateway`** com três métodos — `requestCharge`,
+`receive` (verificação de assinatura/*timestamp* e *parsing* fundidos) e `status`
+— e um vocabulário único de desfecho, `ChargeStatus`, aplicado por um só
+`ChargeOutcomeApplier`. O domínio não conhece o fornecedor; conhece "cobrar",
+"renovar", "não renovar" e eventos.
 
-- **Stripe Billing** — cartão com renovação automática nativa.
-- **Eupago / IfthenPay** — MB WAY e Multibanco, essenciais em Portugal.
-- **PayPal** — opcional.
+- **iMaliWay** (Paytek) — gateway único e o **único** adaptador; carteiras
+  aceites `MPESA`, `EMOLA`, `MKESH`, todas por **push USSD** ao número pagador.
+- A carteira `imali` está **excluída** (ADR-0018 D3): a conta é um número de 9
+  dígitos, não um MSISDN, e o endereçamento é pergunta em aberto à Paytek. Não a
+  acrescentes ao enum nem ao adaptador sem novo ADR.
+- Não há adaptadores Stripe, Eupago, IfthenPay nem PayPal: são do mercado
+  anterior (ADR-0007, substituído) e **removem-se** — remoção, não camada por
+  cima. Não os uses como referência de implementação.
 
-**Realidade que o desenho tem de refletir:** uma referência Multibanco é de uso
-único. Não existe débito recorrente automático como em cartão. Por isso a
-renovação nesses métodos é **por fatura**: gera-se nova referência, notifica-se,
-e a subscrição só avança quando o pagamento é confirmado. Modelar Multibanco como
-se fosse cartão é o erro mais provável deste módulo.
+**Realidade que o desenho tem de refletir:** não há débito automático documentado
+sobre carteira móvel. A renovação é **conduzida por nós**: no fim do período,
+`SubscriptionPeriodEndJob` chama `SubscriptionCharging.charge` (ponto único de
+cobrança: *checkout*, "pagar agora", renovação, reconciliação), que **persiste
+antes de chamar** e garante **um push vivo por ciclo**. Cobra-se sempre o **preço
+acordado** da subscrição, nunca o preço corrente do plano (ADR-0019 D8). O número
+pagador (`payerMsisdn`) é PII: nunca em log, mascarado na API e em `toString`.
 
 ## Ciclo de vida da subscrição
 
-`PENDING → ACTIVE → PAST_DUE → EXPIRED | CANCELLED`
+`PENDING → ACTIVE → PAST_DUE → ACTIVE | CANCELLED` — `CANCELLED` é o único estado
+terminal; `EXPIRED` foi removido (ADR-0018 D29, adenda 2).
 
-- `PAST_DUE` é um estado de tolerância com política explícita (janela e número de
-  tentativas configuráveis), não um limbo indefinido.
+- `PAST_DUE` é o **período de graça** de 3 dias depois do push de renovação
+  (`grace_ends_at`); esgotado sem pagamento → `CANCELLED`. Concede visibilidade
+  pelo literal único de `billing` (ADR-0018 D13), comparado na leitura.
+- A falha da **primeira** cobrança deixa a subscrição `PENDING` — nunca `PAST_DUE`.
+- O período renovado começa no fim do anterior (âncora fixa); `SUCCESS` depois de
+  estado terminal regista-se e marca-se para operações, sem reativar.
 - A transição para `ACTIVE` **só** acontece a partir de um evento de pagamento
   verificado do gateway. Nunca a partir de uma chamada do cliente, nunca a partir
   de "o utilizador voltou à página de sucesso".
@@ -68,14 +83,20 @@ Usa a skill `payment-webhook-hardening`.
 ## Dinheiro
 
 `amountCents` inteiro + `currency` ISO-4217. Nunca `double`/`float`. Nunca
-arredondar em código de apresentação. IVA e faturação em Portugal têm requisitos
-próprios — se surgir emissão de fatura certificada, para e escala ao `arquiteto`
-antes de implementar.
+arredondar em código de apresentação. Moeda `MZN` (centavos de metical); o
+iMaliWay recebe meticais decimais com mínimo de 10 MT — a conversão é do
+adaptador. Faturação e IVA em Moçambique (e a validação do NUIT, adiada pelo
+ADR-0017 D6) têm requisitos próprios — se surgir emissão de fatura, para e escala
+ao `arquiteto` antes de implementar.
 
 ## Critérios de aceitação
 
-- Testes: assinatura inválida rejeitada, evento duplicado sem efeito, eventos
-  fora de ordem, pagamento falhado → `PAST_DUE`, reconciliação corrige divergência.
+- Testes: assinatura ou *timestamp* inválidos rejeitados, evento duplicado sem
+  efeito, eventos fora de ordem, primeira cobrança falhada → continua `PENDING`,
+  push de renovação → `PAST_DUE` visível, graça esgotada → `CANCELLED`,
+  reconciliação corrige divergência.
+- *Fixtures* do iMaliWay: documentadas até haver capturas do sandbox, marcadas
+  como tal; sem capturas não há ativação em produção (ADR-0016, ADR-0018).
 - Nenhuma chave de gateway no repositório; só variáveis de ambiente.
 - Nenhum caminho de código ativa subscrição sem evento verificado — se existir
   um, é um defeito de segurança, não uma conveniência de testes.

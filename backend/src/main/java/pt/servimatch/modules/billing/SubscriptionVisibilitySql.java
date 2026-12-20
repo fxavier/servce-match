@@ -54,6 +54,14 @@ import java.util.stream.Collectors;
  * apenas desvio de relógio na fronteira exata do período, não uma segunda
  * política de <em>grace</em>.
  *
+ * <h2>Graça de renovação (ADR-0018 D13, altera ADR-0011 D4)</h2>
+ * <p>O predicado é
+ * {@code (status ∈ {ACTIVE,PAST_DUE} ∧ current_period_end ≥ now − tol) ∨ (status = PAST_DUE ∧ grace_ends_at > now())}.
+ * Falha fechada: {@code grace_ends_at} NULL nega, e {@code PENDING} nunca tem graça.
+ * O fim da graça compara-se na leitura — um {@code GraceExpiryJob} atrasado não
+ * prolonga a visibilidade. O fragmento vem entre parênteses exteriores porque é
+ * embutido ao lado de outros termos {@code AND}.
+ *
  * <h2>Uso</h2>
  * <p>Este predicado só resolve <b>P1 — elegibilidade de operação</b>
  * (ADR-0011 D2): não inclui {@code approval_status} (facto de
@@ -102,8 +110,9 @@ public final class SubscriptionVisibilitySql {
         String prefix = (subscriptionTableAlias == null || subscriptionTableAlias.isBlank())
                 ? ""
                 : subscriptionTableAlias.trim() + ".";
-        return prefix + "status IN (" + GRANTING_STATUSES_SQL_LIST + ")"
-                + " AND " + prefix + "current_period_end >= (now() - (:visibilityToleranceSeconds::int || ' seconds')::interval)";
+        return "((" + prefix + "status IN (" + GRANTING_STATUSES_SQL_LIST + ")"
+                + " AND " + prefix + "current_period_end >= (now() - (:visibilityToleranceSeconds::int || ' seconds')::interval))"
+                + " OR (" + prefix + "status = 'PAST_DUE' AND " + prefix + "grace_ends_at > now()))";
     }
 
     private SubscriptionVisibilitySql() {

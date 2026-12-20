@@ -13,13 +13,14 @@ import { getNextCursorParam } from '../../lib/cursor';
 import { toProblem } from '../../lib/problem';
 import { services } from '../../services';
 import { useCategories } from '../../features/categories/useCategories';
-import { REGIONS } from '../../constants/regions';
+import { useRegions } from '../../features/regions/useRegions';
 
 type SortOption = 'relevance' | 'rating';
 
 export function ProviderSearchPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { data: categories } = useCategories();
+  const { data: provinces } = useRegions();
   const topLevelCategories = categories?.filter((category) => category.parentId === null) ?? [];
 
   const categoryId = searchParams.get('categoria') ?? '';
@@ -78,7 +79,7 @@ export function ProviderSearchPage() {
     <div className="mx-auto max-w-[1280px] px-5 py-[clamp(3rem,6vw,5rem)] sm:px-8 lg:px-10">
       <Seo
         title="Encontrar prestadores"
-        description="Pesquise prestadores de serviços verificados por categoria, concelho e avaliação."
+        description="Pesquise prestadores de serviços verificados por categoria, distrito e avaliação."
         canonicalPath="/prestadores"
       />
       <Reveal>
@@ -101,16 +102,20 @@ export function ProviderSearchPage() {
           ))}
         </Select>
         <Select
-          aria-label="Concelho"
+          aria-label="Distrito"
           value={regionCode}
           onChange={(event) => updateParam('zona', event.target.value || undefined)}
           className="max-w-[180px]"
         >
-          <option value="">Todos os concelhos</option>
-          {REGIONS.map((region) => (
-            <option key={region.code} value={region.code}>
-              {region.label}
-            </option>
+          <option value="">Todos os distritos</option>
+          {(provinces ?? []).map((province) => (
+            <optgroup key={province.code} label={province.name}>
+              {province.districts.map((district) => (
+                <option key={district.code} value={district.code}>
+                  {district.name}
+                </option>
+              ))}
+            </optgroup>
           ))}
         </Select>
         <Select

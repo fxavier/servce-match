@@ -1,0 +1,1 @@
+{"id":"evt_123456","type":"payment.success","data":{"payment_id":"pay_123","amount":5000,"status":"SUCCESS"}}

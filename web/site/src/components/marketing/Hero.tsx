@@ -1,13 +1,18 @@
 import { type FormEvent, useState } from 'react';
-import { ArrowRight, MapPin } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import { useNavigate } from 'react-router-dom';
 import { Select } from '../../components/ui/Select';
-import { Input } from '../../components/ui/Input';
 import { RatingStars } from '../../components/ui/RatingStars';
 import { Reveal } from '../motion/Reveal';
 import { SectionBackground } from './SectionBackground';
 import { useCategories } from '../../features/categories/useCategories';
+import { useRegions } from '../../features/regions/useRegions';
+import { formatMoney } from '../../lib/money';
+import type { Money } from '../../services/types';
+
+/** Exemplo ilustrativo da proposta no cartão do hero. */
+const EXAMPLE_PROPOSAL_PRICE: Money = { amountCents: 350000, currency: 'MZN' };
 
 export function Hero() {
   const navigate = useNavigate();
@@ -15,6 +20,7 @@ export function Hero() {
   const [location, setLocation] = useState('');
   const reduceMotion = useReducedMotion();
   const { data: categories } = useCategories();
+  const { data: provinces } = useRegions();
   const topLevelCategories = categories?.filter((category) => category.parentId === null) ?? [];
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -39,7 +45,7 @@ export function Hero() {
       <div className="mx-auto grid max-w-[1280px] gap-12 px-5 sm:px-8 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:px-10">
         <div>
           <Reveal>
-            <p className="eyebrow text-signal-500">SERVIÇOS LOCAIS · PORTUGAL</p>
+            <p className="eyebrow text-signal-500">SERVIÇOS LOCAIS · MOÇAMBIQUE</p>
           </Reveal>
           {/* `@container` (container-type: inline-size): o passo fluido de
               --text-hero é em cqw e resolve contra este wrapper — a largura
@@ -82,17 +88,21 @@ export function Hero() {
                 ))}
               </Select>
               <label className="sr-only" htmlFor="hero-location">
-                Concelho ou código postal
+                Distrito
               </label>
               <div className="relative min-w-0 flex-1 md:min-w-[110px]">
-                <MapPin aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted" strokeWidth={1.5} />
-                <Input
-                  id="hero-location"
-                  value={location}
-                  onChange={(event) => setLocation(event.target.value)}
-                  placeholder="Concelho ou código postal"
-                  className="w-full pl-10"
-                />
+                <Select id="hero-location" value={location} onChange={(event) => setLocation(event.target.value)}>
+                  <option value="">Distrito</option>
+                  {(provinces ?? []).map((province) => (
+                    <optgroup key={province.code} label={province.name}>
+                      {province.districts.map((district) => (
+                        <option key={district.code} value={district.code}>
+                          {district.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </Select>
               </div>
               <button
                 type="submit"
@@ -131,7 +141,7 @@ export function Hero() {
           >
             <p className="eyebrow text-muted">PEDIDO · SM-2026-0481</p>
             <p className="mt-2 font-display text-card-title font-semibold">Fuga de água na cozinha</p>
-            <p className="mt-1 text-caption text-muted">Alvalade, Lisboa · Urgente</p>
+            <p className="mt-1 text-caption text-muted">Polana, Maputo · Urgente</p>
             <div className="mt-3 flex items-center gap-2">
               <span className="inline-flex items-center rounded-full bg-signal-500/12 px-2.5 py-1 text-xs font-medium text-signal-500">
                 A procurar prestadores…
@@ -148,7 +158,7 @@ export function Hero() {
             <p className="eyebrow text-orange-500">NOVA PROPOSTA</p>
             <p className="mt-2 font-display text-card-title font-semibold">Canalizações Silva &amp; Filhos</p>
             <RatingStars value={4.9} count={214} className="mt-1" />
-            <p className="mt-3 font-display text-xl font-bold tabular-nums">75,00 €</p>
+            <p className="mt-3 font-display text-xl font-bold tabular-nums">{formatMoney(EXAMPLE_PROPOSAL_PRICE)}</p>
             <p className="text-caption text-muted">Prazo estimado: 1 dia</p>
           </motion.div>
 

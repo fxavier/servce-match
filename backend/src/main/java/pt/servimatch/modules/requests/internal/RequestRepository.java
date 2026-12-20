@@ -22,8 +22,8 @@ class RequestRepository {
 
     private static final String SELECT_COLUMNS = """
             SELECT id, customer_id, category_id, title, description,
-                   address_line1, address_line2, address_postal_code, address_city,
-                   address_region_code, address_country,
+                   address_line1, address_line2, address_city,
+                   address_region_code, address_province_code, address_country,
                    ST_Y(location::geometry) AS lat, ST_X(location::geometry) AS lon,
                    urgency, availability, status, published_at, created_at
             FROM service_request
@@ -42,9 +42,9 @@ class RequestRepository {
             String description,
             String line1,
             String line2,
-            String postalCode,
             String city,
             String regionCode,
+            String provinceCode,
             String country,
             Double lat,
             Double lon,
@@ -56,11 +56,11 @@ class RequestRepository {
         return jdbcClient.sql("""
                         INSERT INTO service_request (
                             customer_id, category_id, title, description,
-                            address_line1, address_line2, address_postal_code, address_city,
-                            address_region_code, address_country, location, urgency, availability
+                            address_line1, address_line2, address_city,
+                            address_region_code, address_province_code, address_country, location, urgency, availability
                         ) VALUES (
                             :customerId, :categoryId, :title, :description,
-                            :line1, :line2, :postalCode, :city, :regionCode, :country,
+                            :line1, :line2, :city, :regionCode, :provinceCode, :country,
                             CASE WHEN :lat IS NULL OR :lon IS NULL THEN NULL
                                  ELSE ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography END,
                             :urgency, :availability
@@ -73,9 +73,9 @@ class RequestRepository {
                 .param("description", r.description(), Types.VARCHAR)
                 .param("line1", r.line1(), Types.VARCHAR)
                 .param("line2", r.line2(), Types.VARCHAR)
-                .param("postalCode", r.postalCode(), Types.VARCHAR)
                 .param("city", r.city(), Types.VARCHAR)
                 .param("regionCode", r.regionCode(), Types.VARCHAR)
+                .param("provinceCode", r.provinceCode(), Types.VARCHAR)
                 .param("country", r.country())
                 .param("lat", r.lat(), Types.DOUBLE)
                 .param("lon", r.lon(), Types.DOUBLE)
@@ -204,9 +204,9 @@ class RequestRepository {
                 rs.getString("description"),
                 rs.getString("address_line1"),
                 rs.getString("address_line2"),
-                rs.getString("address_postal_code"),
                 rs.getString("address_city"),
                 rs.getString("address_region_code"),
+                rs.getString("address_province_code"),
                 rs.getString("address_country"),
                 lat,
                 lon,

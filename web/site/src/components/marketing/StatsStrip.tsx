@@ -3,7 +3,7 @@ import { Reveal } from '../motion/Reveal';
 
 const STATS = [
   { value: 2437, label: 'Profissionais ativos', suffix: '' },
-  { value: 18, label: 'Concelhos cobertos', suffix: '' },
+  { value: 18, label: 'Distritos cobertos', suffix: '' },
   { value: 4, label: 'Horas até à 1ª proposta (média)', suffix: 'h' },
   { value: 96, label: 'Pedidos resolvidos com sucesso', suffix: '%' },
 ];

@@ -5,6 +5,8 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pt.servimatch.modules.categories.CategoriesApi;
+import pt.servimatch.modules.geo.AdminDivisions;
+import pt.servimatch.modules.geo.District;
 import pt.servimatch.modules.geo.GeoPoint;
 import pt.servimatch.modules.matching.EligibilityQuery;
 import pt.servimatch.modules.matching.MatchingApi;
@@ -49,10 +51,12 @@ class RequestsService implements RequestsApi {
     private final ProvidersApi providersApi;
     private final MatchingApi matchingApi;
     private final UploadsApi uploadsApi;
+    private final AdminDivisions adminDivisions;
 
     RequestsService(RequestRepository repository, CategoriesApi categoriesApi,
                      UploadAssetLinker uploadAssetLinker, ApplicationEventPublisher events,
-                     ProvidersApi providersApi, MatchingApi matchingApi, UploadsApi uploadsApi) {
+                     ProvidersApi providersApi, MatchingApi matchingApi, UploadsApi uploadsApi,
+                     AdminDivisions adminDivisions) {
         this.repository = repository;
         this.categoriesApi = categoriesApi;
         this.uploadAssetLinker = uploadAssetLinker;
@@ -60,6 +64,7 @@ class RequestsService implements RequestsApi {
         this.providersApi = providersApi;
         this.matchingApi = matchingApi;
         this.uploadsApi = uploadsApi;
+        this.adminDivisions = adminDivisions;
     }
 
     // ---------------------------------------------------------------- RequestsApi (público, síncrono)
@@ -103,6 +108,28 @@ class RequestsService implements RequestsApi {
 
     // ---------------------------------------------------------------- Uso pelo controller deste módulo
 
+    /** Único país aceite (ADR-0017 D1). */
+    private static final String COUNTRY = "MZ";
+
+    /** Valida distrito/província/país (ADR-0017 D2) e devolve a província derivada do distrito. */
+    private String resolveProvinceCode(AddressDto address) {
+        String regionCode = address.regionCode();
+        if (regionCode == null || regionCode.isBlank()) {
+            throw Problems.badRequest("O distrito (regionCode) é obrigatório.");
+        }
+        District district = adminDivisions.district(regionCode)
+                .orElseThrow(() -> Problems.badRequest("Distrito desconhecido."));
+        String province = address.provinceCode();
+        if (province != null && !province.isBlank() && !province.equals(district.provinceCode())) {
+            throw Problems.badRequest("A província não corresponde ao distrito.");
+        }
+        String country = address.country();
+        if (country != null && !country.isBlank() && !COUNTRY.equals(country)) {
+            throw Problems.badRequest("Só é aceite o país MZ.");
+        }
+        return district.provinceCode();
+    }
+
     @Transactional
     public ServiceRequestDto createDraft(UUID customerId, CreateServiceRequestRequest request) {
         CategoriesApi.CategoryView category = categoriesApi.findActiveById(request.categoryId())
@@ -110,6 +137,7 @@ class RequestsService implements RequestsApi {
 
         AddressDto address = request.address();
         GeoPointDto location = address.location();
+        String provinceCode = resolveProvinceCode(address);
 
         RequestRepository.NewRequest newRequest = new RequestRepository.NewRequest(
                 customerId,
@@ -118,10 +146,10 @@ class RequestsService implements RequestsApi {
                 request.description(),
                 address.line1(),
                 address.line2(),
-                address.postalCode(),
                 address.city(),
                 address.regionCode(),
-                address.country() == null || address.country().isBlank() ? "PT" : address.country(),
+                provinceCode,
+                COUNTRY,
                 location == null ? null : location.lat(),
                 location == null ? null : location.lon(),
                 (request.urgency() == null ? UrgencyLevel.NORMAL : request.urgency()).name(),
@@ -299,7 +327,7 @@ class RequestsService implements RequestsApi {
      * {@link #INBOX_ALLOWED_STATUSES} ({@code {PUBLISHED, IN_NEGOTIATION}}).
      * Antes desta correção o parâmetro chegava cru à consulta — {@code
      * ?status=DRAFT} devolvia pedidos ainda não publicados de qualquer
-     * cliente, incluindo morada completa e código postal (defeito C4, IDOR;
+     * cliente, incluindo morada completa (defeito C4, IDOR;
      * ver relatório de entrega). Fora da allowlist é sempre {@code 400}
      * ({@link Problems#badRequest}), nunca {@code 403}: o estado pedido é
      * inválido para este endpoint, não é uma questão de permissão sobre um

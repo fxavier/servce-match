@@ -1,12 +1,62 @@
 # ServiMatch — Guia do Monorepo (contexto para agentes)
 
-Marketplace B2C que liga clientes a prestadores de serviços locais em Portugal.
+Marketplace B2C que liga clientes a prestadores de serviços locais em Moçambique
+(mercado único desde o ADR-0017; pagamentos pelo ADR-0018).
 Fonte de verdade da arquitetura: **`docs/ARQUITETURA.md`** e os **ADR** em `docs/adr/`.
 Contrato de API: **`docs/api/openapi.yaml`** (OpenAPI 3.1).
 
 Antes de escrever qualquer código, lê o ADR relevante. Se a tua alteração
 contradiz um ADR, **não a implementes**: escreve um novo ADR (skill `adr-madr`)
 e escala ao agente `arquiteto`.
+
+---
+
+## 0. Comandos
+
+Não há wrapper Maven — usa `mvn` do sistema. Web usa **npm workspaces**
+(`site` + `bff`) a partir de `web/`. CI canónico em `.github/workflows/ci.yml`.
+
+**Ambiente local** (a partir da raiz — o `--env-file` apanha o `.env`):
+```bash
+cp .env.example .env
+docker compose -f infra/docker-compose.yml --env-file .env up -d      # postgres, keycloak, minio
+docker compose -f infra/docker-compose.yml --env-file .env --profile redis up -d   # + redis (ADR-0006)
+docker compose -f infra/docker-compose.yml --env-file .env down -v     # reset total (apaga volumes)
+```
+Utilizadores fixture do realm (dev-only) e portas: ver `infra/README.md`.
+
+**Backend** (`cd backend`):
+```bash
+mvn -B -ntp verify                    # build + todos os testes (o que a CI corre)
+mvn test -Dtest=NomeDoTeste           # um teste
+mvn test -Dtest=NomeDoTeste#metodo    # um método
+mvn test -Dtest='*ModularityTests,*ApplicationModules*' -DfailIfNoTests=false   # fronteiras Spring Modulith
+```
+A verificação de fronteiras (`ApplicationModules.verify()`) é **obrigatória** e
+falha a CI se não existir teste que a exerça.
+
+**Web** (`cd web`):
+```bash
+npm ci
+npm run dev:site        # SPA (Vite)
+npm run dev:bff         # BFF (Express, tsx watch)
+npm run lint            # eslint --max-warnings 0 (site + bff)
+npm run typecheck
+npm test                # vitest (site + bff); um ficheiro: npm test --workspace site -- src/x.test.ts
+npm run test:e2e        # Playwright (web/e2e)
+npm run build
+npm run generate:api    # regenera tipos TS do openapi.yaml — nunca editar à mão
+```
+
+**Mobile** (`cd mobile`):
+```bash
+flutter pub get
+flutter analyze --fatal-infos         # a CI usa --fatal-infos
+flutter test                          # um ficheiro: flutter test test/x_test.dart
+dart run build_runner build --delete-conflicting-outputs   # regenera cliente/código gerado
+```
+
+**Contrato**: `npx @redocly/cli lint docs/api/openapi.yaml` (a CI valida o OpenAPI).
 
 ---
 
@@ -58,11 +108,12 @@ Um caminho tem **um único agente com direito de escrita**. Os restantes podem l
 | `backend/**/modules/{billing,payments}/**` — exceto `package-info.java` | `backend-payments` |
 | `backend/src/main/resources/db/migration/**` | `db-migrations` |
 | `backend/src/main/resources/db/seed/**` (dados de demonstração dev-only, ADR-0013) | `db-migrations` |
-| `backend/src/test/**` (testes de integração transversais) | `qa-e2e` |
+| `backend/src/test/resources/{stripe,imaliway}/**` (*fixtures* dos adaptadores de pagamento) | `backend-payments` |
+| `backend/src/test/**` (testes de integração transversais) — exceto `test/resources/{stripe,imaliway}/**` | `qa-e2e` |
 | `web/**` | `web-frontend` |
 | `mobile/**` | `mobile-flutter` |
 | `infra/**`, `.github/workflows/**` | `platform-infra` |
-| `.claude/**`, `CLAUDE.md` | `arquiteto` |
+| `.claude/**`, `CLAUDE.md`, `CONTEXT.md` (glossário), `usage.md` (guia operacional) | `arquiteto` |
 
 **Ficheiros de build partilhados** (`backend/pom.xml`, `web/package.json`,
 `mobile/pubspec.yaml`) são pontos de conflito garantidos. Regra: quem precisa de
@@ -81,6 +132,9 @@ Mapa das capacidades que não estavam atribuídas:
 | `GET`/`POST /v1/conversations/{id}/messages` | `modules/chat` | `backend-domain` |
 | `POST /v1/uploads` | `modules/uploads` | `backend-platform` |
 | `POST`/`DELETE /v1/device-tokens` | `modules/notifications` | `backend-platform` |
+| `GET /v1/regions` | `modules/geo` | `backend-matching` |
+| `GET /v1/admin/subscription-plans`, `PUT /v1/admin/subscription-plans/{code}` | `modules/billing` (escrita) + controlador em `modules/payments/web` | `backend-payments` |
+| `POST /v1/subscriptions/me/payments`, `PUT /v1/subscriptions/me/payer`, `POST`/`DELETE /v1/subscriptions/me/non-renewal` | `modules/payments` | `backend-payments` |
 | `GET /v1/app/version-status` | `platform/appversion` | `backend-platform` |
 
 **`package-info.java` é declaração de fronteira, não implementação.** O
@@ -92,7 +146,7 @@ dependência de módulo nova, pedes, com motivo. É o que impede que
 
 ## 4. Invariantes de segurança (não negociáveis)
 
-Derivam dos ADR 0002, 0009, 0011, 0012 e 0013. Qualquer PR que os viole é
+Derivam dos ADR 0002, 0009, 0011, 0012, 0013 e 0018. Qualquer PR que os viole é
 rejeitado, sem exceção.
 
 - O backend é **apenas OAuth2 Resource Server**. Não emite tokens, não faz hash
@@ -131,12 +185,14 @@ rejeitado, sem exceção.
 - **A elegibilidade resolve-se na leitura, nunca a partir de estado projetado**
   (ADR-0011). O facto "subscrição" só é respondido por `billing`
   (`SubscriptionLifecycle`); o facto "aprovação" só por `providers`. Não se copia
-  o estado da subscrição para outra tabela, e o conjunto de estados que concede
-  visibilidade (`ACTIVE`/`PAST_DUE` + período válido) tem **um único literal** no
-  código, publicado por `billing`. Quem duplica a regra reabre o defeito.
-- Webhooks de pagamento: verificar assinatura, ser idempotentes (`raw_event_id`
-  único) e ter job de reconciliação. Nunca ativar subscrição a partir de um
-  evento não verificado.
+  o estado da subscrição para outra tabela, e a regra que concede visibilidade
+  (`ACTIVE`/`PAST_DUE` + período válido, ou `PAST_DUE` dentro do período de graça
+  — ADR-0018 D13) tem **um único literal** no código, publicado por `billing`, e
+  compara o fim do período e o fim da graça **na leitura** (falha fechada). Quem
+  duplica a regra reabre o defeito.
+- Webhooks de pagamento: verificar assinatura (e o *timestamp*, quando o gateway
+  o assina), ser idempotentes (`raw_event_id` único) e ter job de reconciliação.
+  Nunca ativar subscrição a partir de um evento não verificado.
 - Uploads: validar por *magic bytes*, nunca por extensão; servir por URL assinado
   com expiração.
 - **Dados de demonstração nunca chegam a produção** (ADR-0013). Vivem em
@@ -145,7 +201,8 @@ rejeitado, sem exceção.
   Configuração sozinha não é barreira: `SPRING_FLYWAY_LOCATIONS` no ambiente
   sobrepõe-se a qualquer `application*.yml`. Nenhum teste pode ler `db/seed`.
 - Segredos não entram no repositório. `.env.example` sim, `.env` não.
-- PII em logs: proibida. Correlacionar por `correlation_id`, não por email.
+- PII em logs: proibida — incluindo o número pagador (`payerMsisdn`, ADR-0018 D5),
+  que sai sempre mascarado na API. Correlacionar por `correlation_id`, não por email.
 
 ## 5. Convenções
 
@@ -153,6 +210,9 @@ rejeitado, sem exceção.
   pelo ADR-0003; a migração para Boot 4.x tem critérios definidos e exige ADR novo.
 - **Erros HTTP**: RFC 9457 Problem Details, `type` sob `https://errors.servimatch.pt/`.
 - **Dinheiro**: sempre `amountCents` (inteiro) + `currency` ISO-4217. Nunca `double`.
+  Mercado monomoeda `MZN` (centavos de metical); nenhum `EUR` em código novo.
+- **Locale e fuso** (ADR-0017 D10): formatação `pt-MZ` numa constante única por
+  cliente; apresentação e *jobs* de período em `Africa/Maputo`; armazenamento em UTC.
 - **Paginação**: cursor, envelope `{ items, page: { nextCursor } }`.
 - **Escritas não idempotentes**: aceitar cabeçalho `Idempotency-Key`.
 - **Idioma**: código, identificadores e mensagens de commit em inglês;
@@ -191,3 +251,17 @@ Regras de coordenação:
 3. Cada agente deixa o ramo verde: compila, lint limpo, testes a passar.
 4. Isolamento recomendado: um *git worktree* por agente quando corram em
    simultâneo sobre a mesma máquina.
+
+## Agent skills
+
+### Issue tracker
+
+Issues em GitHub Issues (`fxavier/servce-match`, via `gh`); PRs externos não entram na triagem. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Vocabulário canónico: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Contexto único: `CONTEXT.md` e `docs/adr/` na raiz. See `docs/agents/domain.md`.

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
+import '../../../core/locale/market_locale.dart';
 import '../../../core/network/generated/models/models.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../shared/widgets/async_value_view.dart';
@@ -96,8 +96,7 @@ class _ProposalCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final price = NumberFormat.simpleCurrency(name: proposal.price.currency)
-        .format(proposal.price.amountCents / 100);
+    final price = formatMoney(proposal.price.amountCents, proposal.price.currency);
     final providerName =
         proposal.providerSummary?.displayName ?? l10n.commonUnknown;
 

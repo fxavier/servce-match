@@ -25,6 +25,10 @@ final class Problems {
         return of(HttpStatus.FORBIDDEN, ProblemType.FORBIDDEN, "Acesso negado", detail);
     }
 
+    static ErrorResponseException badRequest(String detail) {
+        return of(HttpStatus.BAD_REQUEST, ProblemType.VALIDATION, "Parâmetros inválidos", detail);
+    }
+
     static ErrorResponseException unprocessable(String detail) {
         return of(HttpStatus.UNPROCESSABLE_ENTITY, ProblemType.VALIDATION, "Dados inválidos", detail);
     }

@@ -7,6 +7,8 @@ import pt.servimatch.modules.billing.SubscriptionLifecycle;
 import pt.servimatch.modules.billing.SubscriptionPlan;
 import pt.servimatch.modules.billing.SubscriptionStatus;
 import pt.servimatch.modules.categories.CategoriesApi;
+import pt.servimatch.modules.geo.AdminDivisions;
+import pt.servimatch.modules.geo.District;
 import pt.servimatch.modules.providers.ProviderApprovalDecision;
 import pt.servimatch.modules.providers.ProviderApprovalStatus;
 import pt.servimatch.modules.providers.ProvidersApi;
@@ -44,15 +46,18 @@ class ProvidersService implements ProvidersApi {
     private final UploadsApi uploadsApi;
     private final SubscriptionLifecycle subscriptionLifecycle;
     private final AuditLogWriter auditLogWriter;
+    private final AdminDivisions adminDivisions;
 
     ProvidersService(ProviderRepository repository, UsersApi usersApi, CategoriesApi categoriesApi,
-                      UploadsApi uploadsApi, SubscriptionLifecycle subscriptionLifecycle, AuditLogWriter auditLogWriter) {
+                      UploadsApi uploadsApi, SubscriptionLifecycle subscriptionLifecycle, AuditLogWriter auditLogWriter,
+                      AdminDivisions adminDivisions) {
         this.repository = repository;
         this.usersApi = usersApi;
         this.categoriesApi = categoriesApi;
         this.uploadsApi = uploadsApi;
         this.subscriptionLifecycle = subscriptionLifecycle;
         this.auditLogWriter = auditLogWriter;
+        this.adminDivisions = adminDivisions;
     }
 
     // ---------------------------------------------------------------- ProvidersApi (público, síncrono)
@@ -198,8 +203,9 @@ class ProvidersService implements ProvidersApi {
 
         Set<String> regionCodes = request.regionCodes() == null ? Set.of() : new LinkedHashSet<>(request.regionCodes());
         for (String regionCode : regionCodes) {
-            if (!RegionCatalog.isKnown(regionCode)) {
-                throw Problems.unprocessable("Região desconhecida: " + regionCode);
+            if (adminDivisions.district(regionCode).isEmpty()) {
+                // ADR-0017 D2: distrito desconhecido é 400; não ecoa entrada arbitrária.
+                throw Problems.badRequest("Distrito desconhecido.");
             }
         }
 
@@ -214,6 +220,8 @@ class ProvidersService implements ProvidersApi {
             uploadsApi.confirmOwnedUpload(imageId, current.userId(), UploadPurpose.PROVIDER_PORTFOLIO);
         }
 
+        enforcePlanLimitsOnAdditions(providerId, categoryIds, regionCodes);
+
         // Só agora a primeira escrita — toda a validação (categorias, regiões,
         // posse das imagens) já passou.
         repository.updateEditableFields(providerId, request.headline(), request.bio());
@@ -223,6 +231,70 @@ class ProvidersService implements ProvidersApi {
 
         ProviderProfileRow updated = repository.findById(providerId).orElseThrow();
         return toProfileDto(updated);
+    }
+
+    /**
+     * ADR-0019 D9 / ledger D20: os limites do plano ({@code max_categories},
+     * {@code max_areas}) aplicam-se a todos os subscritores, de imediato, mas
+     * só a <b>novas adições</b>. Um prestador acima do limite (porque o admin
+     * o baixou) mantém o excedente: pode manter ou reduzir, não acrescentar.
+     * {@code null} no plano = ilimitado.
+     *
+     * <p>Decisão D32: só uma subscrição {@code ACTIVE}/{@code PAST_DUE} define
+     * os limites com o seu plano. Sem ela (nenhuma, ou {@code PENDING} ainda não
+     * paga) aplicam-se os limites mais restritivos entre os planos ativos (por
+     * dimensão; {@code null} só se todos forem {@code null}); sem planos
+     * ativos, nenhuma adição é permitida (falha fechada). Caso contrário
+     * bastaria pedir o plano ilimitado, acrescentar tudo, trocar para o mais
+     * barato e conservar o excedente.
+     */
+    private void enforcePlanLimitsOnAdditions(UUID providerId, Set<UUID> categoryIds, Set<String> regionCodes) {
+        Limits limits = limitsFor(providerId);
+        if (exceedsOnAddition(categoryIds, repository.findWorkedCategoryIds(providerId), limits.maxCategories())) {
+            throw Problems.unprocessable(limits.noActivePlans()
+                    ? "Não há planos ativos; não é possível acrescentar categorias."
+                    : "O plano permite no máximo " + limits.maxCategories() + " categorias.");
+        }
+        if (exceedsOnAddition(regionCodes, Set.copyOf(repository.findAdminRegionCodes(providerId)), limits.maxAreas())) {
+            throw Problems.unprocessable(limits.noActivePlans()
+                    ? "Não há planos ativos; não é possível acrescentar zonas."
+                    : "O plano permite no máximo " + limits.maxAreas() + " zonas.");
+        }
+    }
+
+    private record Limits(Integer maxCategories, Integer maxAreas, boolean noActivePlans) {
+        Limits(Integer maxCategories, Integer maxAreas) {
+            this(maxCategories, maxAreas, false);
+        }
+    }
+
+    private Limits limitsFor(UUID providerId) {
+        Optional<SubscriptionPlan> plan = subscriptionLifecycle.findByProvider(providerId)
+                .filter(subscription -> subscription.status() == SubscriptionStatus.ACTIVE
+                        || subscription.status() == SubscriptionStatus.PAST_DUE)
+                .flatMap(subscription -> subscriptionLifecycle.findPlan(subscription.planId()));
+        if (plan.isPresent()) {
+            return new Limits(plan.get().maxCategories(), plan.get().maxAreas());
+        }
+        List<SubscriptionPlan> active = subscriptionLifecycle.listActivePlans();
+        if (active.isEmpty()) {
+            return new Limits(0, 0, true);
+        }
+        return new Limits(
+                mostRestrictive(active.stream().map(SubscriptionPlan::maxCategories).toList()),
+                mostRestrictive(active.stream().map(SubscriptionPlan::maxAreas).toList()));
+    }
+
+    /** Menor limite não-nulo; {@code null} (ilimitado) só se todos forem {@code null}. */
+    private static Integer mostRestrictive(List<Integer> limits) {
+        return limits.stream().filter(Objects::nonNull).min(Integer::compare).orElse(null);
+    }
+
+    private static <T> boolean exceedsOnAddition(Set<T> requested, Set<T> current, Integer limit) {
+        if (limit == null || requested.size() <= limit) {
+            return false;
+        }
+        return requested.stream().anyMatch(item -> !current.contains(item));
     }
 
     /**
@@ -330,7 +402,7 @@ class ProvidersService implements ProvidersApi {
                 .toList();
 
         List<ProviderZoneDto> zones = repository.findAdminRegionCodes(row.id()).stream()
-                .map(code -> new ProviderZoneDto(code, RegionCatalog.labelFor(code).orElse(code)))
+                .map(code -> new ProviderZoneDto(code, adminDivisions.district(code).map(District::name).orElse(code)))
                 .toList();
 
         GeoPointDto location = row.locationLat() != null && row.locationLon() != null

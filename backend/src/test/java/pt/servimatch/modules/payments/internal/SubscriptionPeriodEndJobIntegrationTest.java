@@ -1,80 +1,103 @@
 package pt.servimatch.modules.payments.internal;
 
+import pt.servimatch.testsupport.SubscriptionFixtures;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.jdbc.core.simple.JdbcClient;
+import pt.servimatch.modules.billing.BillingCalendar;
 import pt.servimatch.modules.billing.Subscription;
 import pt.servimatch.modules.billing.SubscriptionStatus;
-import pt.servimatch.modules.billing.internal.DefaultSubscriptionLifecycle;
-import pt.servimatch.modules.billing.internal.JdbcSubscriptionPlanRepository;
-import pt.servimatch.modules.billing.internal.JdbcSubscriptionRepository;
-import pt.servimatch.testsupport.TestDatabase;
+import pt.servimatch.modules.payments.ChargeOutcome;
 
-import java.time.Instant;
+import java.time.Duration;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * ADR-0007 §"Recorrência por método de pagamento": ao fim do período sem
- * renovação confirmada, cartão (Stripe, auto-renew/dunning nativo) e
- * Multibanco/MB WAY (Eupago/IfthenPay, *invoice-based*, sem débito
- * automático) <b>não podem</b> ser tratados da mesma forma — é o erro
- * estrutural mais provável deste módulo. Prova contra Postgres real que
- * o job de expiração aplica a política certa a cada um.
- */
+/** O job de renovação conduz o push (ADR-0018 D4): nunca marca {@code PAST_DUE} por si, nunca sem graça. */
 class SubscriptionPeriodEndJobIntegrationTest {
 
-    private final JdbcClient jdbcClient = TestDatabase.jdbcClient();
-    private final DefaultSubscriptionLifecycle lifecycle = new DefaultSubscriptionLifecycle(
-            new JdbcSubscriptionPlanRepository(jdbcClient),
-            new JdbcSubscriptionRepository(jdbcClient),
-            event -> { });
+    private final PaymentsHarness h = new PaymentsHarness();
+    private final SubscriptionPeriodEndJob job = new SubscriptionPeriodEndJob(h.lifecycle, h.charging, h.clock);
 
-    private Subscription activeSubscriptionPastPeriodEnd(String gateway) {
-        UUID providerId = TestDatabase.createProvider(jdbcClient);
-        UUID planId = TestDatabase.createPlan(jdbcClient, 4500);
-        Subscription subscription = lifecycle.createPending(providerId, planId, gateway);
-        Instant pastPeriodEnd = Instant.now().minusSeconds(3600);
-        lifecycle.activate(subscription.id(), pastPeriodEnd.minusSeconds(2592000), pastPeriodEnd, Instant.now());
-        return subscription;
+    @BeforeEach
+    void isolate() {
+        h.parkOtherSubscriptionsDueForRenewal();
+    }
+
+    @AfterEach
+    void close() {
+        h.close();
     }
 
     @Test
-    void cardSubscriptionPastPeriodEndEntersPastDueNotExpired() {
-        Subscription subscription = activeSubscriptionPastPeriodEnd("stripe");
+    void dueSubscriptionsGetOnePushAndPastDueWithGraceAnchoredAtThePreviousEnd() {
+        Subscription due = h.activeEndedAgo(Duration.ofHours(1));
+        Subscription inPeriod = h.pending(4500);
+        SubscriptionFixtures.confirm(h.lifecycle, inPeriod.id(), null, h.clock.instant());
 
-        new SubscriptionPeriodEndJob(lifecycle).sweepPeriodEnds();
+        Map<ChargeOutcome, Integer> counts = job.sweepPeriodEnds();
 
-        assertThat(lifecycle.findById(subscription.id()).orElseThrow().status()).isEqualTo(SubscriptionStatus.PAST_DUE);
+        assertThat(counts).containsEntry(ChargeOutcome.PUSH_SENT, 1);
+        Subscription renewing = h.reload(due.id());
+        assertThat(renewing.status()).isEqualTo(SubscriptionStatus.PAST_DUE);
+        assertThat(renewing.graceEndsAt()).isEqualTo(due.currentPeriodEnd().plus(BillingCalendar.GRACE));
+        assertThat(h.gateway.charges).hasSize(1);
+        assertThat(h.reload(inPeriod.id()).status()).isEqualTo(SubscriptionStatus.ACTIVE);
+        assertThat(h.gateway.charges.getFirst().amountCents()).isEqualTo(4500);
     }
 
     @Test
-    void multibancoSubscriptionPastPeriodEndExpiresDirectlyWithoutPastDue() {
-        Subscription subscription = activeSubscriptionPastPeriodEnd("eupago");
+    void aDeclaredNonRenewalGetsNoPush() {
+        Subscription declared = h.activeEndedAgo(Duration.ofHours(1));
+        h.lifecycle.declareNonRenewal(declared.id());
 
-        new SubscriptionPeriodEndJob(lifecycle).sweepPeriodEnds();
+        job.sweepPeriodEnds();
 
-        assertThat(lifecycle.findById(subscription.id()).orElseThrow().status()).isEqualTo(SubscriptionStatus.EXPIRED);
+        assertThat(h.gateway.charges).isEmpty();
+        assertThat(h.reload(declared.id()).status()).isEqualTo(SubscriptionStatus.ACTIVE);
     }
 
     @Test
-    void ifthenpaySubscriptionPastPeriodEndAlsoExpiresDirectly() {
-        Subscription subscription = activeSubscriptionPastPeriodEnd("ifthenpay");
+    void runningTwiceNeverSendsASecondPushForTheSameCycle() {
+        Subscription due = h.activeEndedAgo(Duration.ofHours(1));
 
-        new SubscriptionPeriodEndJob(lifecycle).sweepPeriodEnds();
+        job.sweepPeriodEnds();
+        job.sweepPeriodEnds();
 
-        assertThat(lifecycle.findById(subscription.id()).orElseThrow().status()).isEqualTo(SubscriptionStatus.EXPIRED);
+        assertThat(h.gateway.charges).hasSize(1);
+        assertThat(h.paymentStatuses(due.id())).hasSize(1);
     }
 
     @Test
-    void subscriptionStillWithinPeriodIsUntouched() {
-        UUID providerId = TestDatabase.createProvider(jdbcClient);
-        UUID planId = TestDatabase.createPlan(jdbcClient, 4500);
-        Subscription subscription = lifecycle.createPending(providerId, planId, "stripe");
-        lifecycle.activate(subscription.id(), Instant.now(), Instant.now().plusSeconds(2592000), Instant.now());
+    void aFailureOnOneSubscriptionDoesNotStopTheOthers() {
+        Subscription first = h.activeEndedAgo(Duration.ofHours(2));
+        Subscription second = h.activeEndedAgo(Duration.ofHours(1));
+        UUID poisoned = first.id();
+        SubscriptionPeriodEndJob guarded = new SubscriptionPeriodEndJob(h.lifecycle, new pt.servimatch.modules.payments.SubscriptionCharging() {
+            @Override
+            public pt.servimatch.modules.payments.ChargeOutcome charge(java.util.UUID id) {
+                if (id.equals(poisoned)) {
+                    throw new IllegalStateException("boom");
+                }
+                return h.charging.charge(id);
+            }
 
-        new SubscriptionPeriodEndJob(lifecycle).sweepPeriodEnds();
+            @Override
+            public java.util.Optional<java.time.Duration> retryAfter(java.util.UUID id) {
+                return h.charging.retryAfter(id);
+            }
 
-        assertThat(lifecycle.findById(subscription.id()).orElseThrow().status()).isEqualTo(SubscriptionStatus.ACTIVE);
+            @Override
+            public boolean hasLivePush(java.util.UUID id) {
+                return h.charging.hasLivePush(id);
+            }
+        }, h.clock);
+
+        guarded.sweepPeriodEnds();
+
+        assertThat(h.reload(second.id()).status()).isEqualTo(SubscriptionStatus.PAST_DUE);
+        assertThat(h.reload(first.id()).status()).isEqualTo(SubscriptionStatus.ACTIVE);
     }
 }

@@ -49,18 +49,19 @@ class MatchingEligibilityTest {
     private static final MatchingApi MATCHING_API = new MatchingService(new EligibilityRepository(JDBC));
 
     private static final UUID CATEGORY_ID = UUID.randomUUID();
+    private static final long PLAN_PRICE_CENTS = 50_000L; // 500 MZN
 
-    // Lisboa (Rossio) como ponto de referência do pedido.
-    private static final GeoPoint LISBON = new GeoPoint(38.7139, -9.1394);
+    // Maputo (Baixa) como ponto de referência do pedido.
+    private static final GeoPoint MAPUTO = new GeoPoint(-25.9692, 32.5732);
 
     // Centro de cobertura usado pelos prestadores de raio deste teste.
-    // ST_Distance(centro, LISBON) sobre geography = 335.857...m — confirmado
+    // ST_Distance(centro, MAPUTO) sobre geography = 336.113...m — confirmado
     // manualmente com ST_Distance antes de escrever este teste (ver
     // relatório da tarefa), para poder escolher um radius_m de fronteira
     // exata sem adivinhar.
-    private static final double AREA_CENTER_LAT = 38.7169;
-    private static final double AREA_CENTER_LON = -9.1399;
-    private static final int EXACT_DISTANCE_TO_LISBON_M = 336; // arredondado para cima de 335.857...
+    private static final double AREA_CENTER_LAT = -25.9662;
+    private static final double AREA_CENTER_LON = 32.5727;
+    private static final int EXACT_DISTANCE_TO_MAPUTO_M = 337; // arredondado para cima de 336.113...
 
     private static UUID providerInsideRadius;
     private static UUID providerOutsideRadius;
@@ -78,7 +79,7 @@ class MatchingEligibilityTest {
                 .param("id", CATEGORY_ID)
                 .param("slug", "canalizacao-it-" + CATEGORY_ID)
                 .update();
-        UUID planId = TestDatabase.createPlan(JDBC, 0);
+        UUID planId = TestDatabase.createPlan(JDBC, PLAN_PRICE_CENTS);
 
         // Volume representativo (ADR/skill: "com poucas linhas o planeador
         // prefere seq scan e o teste não prova nada"): confirmado
@@ -90,7 +91,7 @@ class MatchingEligibilityTest {
         providerOutsideRadius = seedProvider(planId, "Fora do raio", "APPROVED", "ACTIVE");
         providerExactBoundary = seedProvider(planId, "Fronteira exata", "APPROVED", "ACTIVE");
         // Estado terminal (não PAST_DUE): sob ADR-0011 §D4, PAST_DUE concede
-        // grace period, pelo que só um estado terminal (CANCELLED/EXPIRED)
+        // grace period, pelo que só um estado terminal (CANCELLED)
         // prova genuinamente "sem subscrição que conceda visibilidade" — ver
         // providerInPastDueGracePeriod/providerPastDueGraceExpired abaixo
         // para os dois casos que PAST_DUE de facto cobre.
@@ -115,14 +116,14 @@ class MatchingEligibilityTest {
         insertRadiusArea(providerOutsideRadius, 100); // mesmo centro, raio pequeno demais
         // ST_DWithin é <=, não <; um raio que termina exatamente na
         // distância ao ponto tem de incluir, não excluir (fronteira fechada).
-        insertRadiusArea(providerExactBoundary, EXACT_DISTANCE_TO_LISBON_M);
+        insertRadiusArea(providerExactBoundary, EXACT_DISTANCE_TO_MAPUTO_M);
         insertRadiusArea(providerNoActiveSubscription, 5_000);
         insertRadiusArea(providerInPastDueGracePeriod, 5_000);
         insertRadiusArea(providerPastDueGraceExpired, 5_000);
         insertRadiusArea(providerNotApproved, 5_000);
 
-        insertRegionArea(providerMatchingRegion, "PT-11-LSB");
-        insertRegionArea(providerNonMatchingRegion, "PT-13-PRT");
+        insertRegionArea(providerMatchingRegion, "MOZ.011.001");
+        insertRegionArea(providerNonMatchingRegion, "MOZ.011.002");
 
         JDBC.sql("ANALYZE provider_service_area").update();
         JDBC.sql("ANALYZE provider_profile").update();
@@ -132,63 +133,63 @@ class MatchingEligibilityTest {
 
     @Test
     void findsProviderInsideRadius() {
-        var eligible = MATCHING_API.findEligibleProviderIds(CATEGORY_ID, LISBON, null);
+        var eligible = MATCHING_API.findEligibleProviderIds(CATEGORY_ID, MAPUTO, null);
 
         assertThat(eligible).contains(providerInsideRadius);
     }
 
     @Test
     void excludesProviderOutsideRadius() {
-        var eligible = MATCHING_API.findEligibleProviderIds(CATEGORY_ID, LISBON, null);
+        var eligible = MATCHING_API.findEligibleProviderIds(CATEGORY_ID, MAPUTO, null);
 
         assertThat(eligible).doesNotContain(providerOutsideRadius);
     }
 
     @Test
     void includesProviderAtOrNearTheExactRadiusBoundary() {
-        var eligible = MATCHING_API.findEligibleProviderIds(CATEGORY_ID, LISBON, null);
+        var eligible = MATCHING_API.findEligibleProviderIds(CATEGORY_ID, MAPUTO, null);
 
         assertThat(eligible).contains(providerExactBoundary);
     }
 
     @Test
     void excludesProviderWithoutActiveSubscription() {
-        var eligible = MATCHING_API.findEligibleProviderIds(CATEGORY_ID, LISBON, null);
+        var eligible = MATCHING_API.findEligibleProviderIds(CATEGORY_ID, MAPUTO, null);
 
         assertThat(eligible).doesNotContain(providerNoActiveSubscription);
     }
 
     @Test
     void includesProviderInPastDueGracePeriod() {
-        var eligible = MATCHING_API.findEligibleProviderIds(CATEGORY_ID, LISBON, null);
+        var eligible = MATCHING_API.findEligibleProviderIds(CATEGORY_ID, MAPUTO, null);
 
         assertThat(eligible).contains(providerInPastDueGracePeriod);
     }
 
     @Test
     void excludesProviderWhosePastDueGracePeriodHasExpired() {
-        var eligible = MATCHING_API.findEligibleProviderIds(CATEGORY_ID, LISBON, null);
+        var eligible = MATCHING_API.findEligibleProviderIds(CATEGORY_ID, MAPUTO, null);
 
         assertThat(eligible).doesNotContain(providerPastDueGraceExpired);
     }
 
     @Test
     void excludesProviderNotApproved() {
-        var eligible = MATCHING_API.findEligibleProviderIds(CATEGORY_ID, LISBON, null);
+        var eligible = MATCHING_API.findEligibleProviderIds(CATEGORY_ID, MAPUTO, null);
 
         assertThat(eligible).doesNotContain(providerNotApproved);
     }
 
     @Test
     void findsProviderByMatchingAdminRegionAndExcludesNonMatching() {
-        var eligible = MATCHING_API.findEligibleProviderIds(CATEGORY_ID, null, "PT-11-LSB");
+        var eligible = MATCHING_API.findEligibleProviderIds(CATEGORY_ID, null, "MOZ.011.001");
 
         assertThat(eligible).contains(providerMatchingRegion).doesNotContain(providerNonMatchingRegion);
     }
 
     @Test
     void excludesEverythingWhenRegionDoesNotMatchAnyProvider() {
-        var eligible = MATCHING_API.findEligibleProviderIds(CATEGORY_ID, null, "PT-08-FAR");
+        var eligible = MATCHING_API.findEligibleProviderIds(CATEGORY_ID, null, "MOZ.011.003");
 
         assertThat(eligible).doesNotContain(providerMatchingRegion, providerNonMatchingRegion);
     }
@@ -196,7 +197,7 @@ class MatchingEligibilityTest {
     @Test
     void isEligibleAgreesWithFindEligibleProviderIdsForASingleProvider() {
         boolean eligible = MATCHING_API.isEligible(
-                new EligibilityQuery(providerInsideRadius, CATEGORY_ID, LISBON, null));
+                new EligibilityQuery(providerInsideRadius, CATEGORY_ID, MAPUTO, null));
 
         assertThat(eligible).isTrue();
     }
@@ -204,7 +205,7 @@ class MatchingEligibilityTest {
     @Test
     void isEligibleIsFalseForAProviderExcludedByApproval() {
         boolean eligible = MATCHING_API.isEligible(
-                new EligibilityQuery(providerNotApproved, CATEGORY_ID, LISBON, null));
+                new EligibilityQuery(providerNotApproved, CATEGORY_ID, MAPUTO, null));
 
         assertThat(eligible).isFalse();
     }
@@ -247,8 +248,8 @@ class MatchingEligibilityTest {
     private static String explain(String sql) {
         return String.join("\n", JDBC.sql("EXPLAIN (ANALYZE, BUFFERS, FORMAT TEXT) " + sql)
                 .param("categoryId", CATEGORY_ID)
-                .param("lat", LISBON.lat(), java.sql.Types.DOUBLE)
-                .param("lon", LISBON.lon(), java.sql.Types.DOUBLE)
+                .param("lat", MAPUTO.lat(), java.sql.Types.DOUBLE)
+                .param("lon", MAPUTO.lon(), java.sql.Types.DOUBLE)
                 .param("regionCode", (String) null, java.sql.Types.VARCHAR)
                 .param("maxRadiusM", pt.servimatch.modules.geo.CoverageSql.MAX_RADIUS_METERS)
                 .param("visibilityToleranceSeconds",
@@ -318,10 +319,11 @@ class MatchingEligibilityTest {
         JDBC.sql("INSERT INTO provider_category (provider_id, category_id) VALUES (:p, :c)")
                 .param("p", providerId).param("c", CATEGORY_ID).update();
         JDBC.sql(("""
-                INSERT INTO subscription (provider_id, plan_id, status, gateway, current_period_start, current_period_end)
-                VALUES (:p, :plan, :status, 'stripe', now(), %s)
+                INSERT INTO subscription (provider_id, plan_id, status, agreed_amount_cents, agreed_currency, current_period_start, current_period_end)
+                VALUES (:p, :plan, :status, :cents, 'MZN', now(), %s)
                 """).formatted(currentPeriodEndExpression))
-                .param("p", providerId).param("plan", planId).param("status", subscriptionStatus).update();
+                .param("p", providerId).param("plan", planId).param("status", subscriptionStatus)
+                .param("cents", PLAN_PRICE_CENTS).update();
         return providerId;
     }
 
@@ -378,17 +380,18 @@ class MatchingEligibilityTest {
                 """).param("categoryId", CATEGORY_ID).update();
 
         JDBC.sql("""
-                INSERT INTO subscription (provider_id, plan_id, status, gateway, current_period_start, current_period_end)
+                INSERT INTO subscription (provider_id, plan_id, status, agreed_amount_cents, agreed_currency, current_period_start, current_period_end)
                 SELECT p.id, :plan, CASE WHEN random() < 0.85 THEN 'ACTIVE' ELSE 'PENDING' END,
-                       'stripe', now(), now() + interval '30 days'
+                       :cents, 'MZN', now(), now() + interval '30 days'
                 FROM provider_profile p JOIN users u ON u.id = p.user_id
                 WHERE u.keycloak_sub LIKE 'it-bulk-' || :categoryId || '-%'
-                """).param("categoryId", CATEGORY_ID).param("plan", planId).update();
+                """).param("categoryId", CATEGORY_ID).param("plan", planId)
+                .param("cents", PLAN_PRICE_CENTS).update();
 
         JDBC.sql("""
                 INSERT INTO provider_service_area (provider_id, mode, center, radius_m)
                 SELECT p.id, 'RADIUS',
-                       ST_SetSRID(ST_MakePoint(-9.5 + random() * 2.0, 38.5 + random() * 3.0), 4326)::geography,
+                       ST_SetSRID(ST_MakePoint(31.5 + random() * 2.0, -27.5 + random() * 3.0), 4326)::geography,
                        (1000 + random() * 29000)::int
                 FROM provider_profile p JOIN users u ON u.id = p.user_id
                 WHERE u.keycloak_sub LIKE 'it-bulk-' || :categoryId || '-%' AND random() < 0.5
@@ -397,7 +400,7 @@ class MatchingEligibilityTest {
         JDBC.sql("""
                 INSERT INTO provider_service_area (provider_id, mode, region_code)
                 SELECT p.id, 'ADMIN_REGION',
-                       (ARRAY['PT-11-LSB','PT-13-PRT','PT-08-FAR','PT-01-AVR'])[1 + floor(random() * 4)::int]
+                       (ARRAY['MOZ.011.001','MOZ.011.002','MOZ.011.003','MOZ.011.004'])[1 + floor(random() * 4)::int]
                 FROM provider_profile p
                 JOIN users u ON u.id = p.user_id
                 WHERE u.keycloak_sub LIKE 'it-bulk-' || :categoryId || '-%'

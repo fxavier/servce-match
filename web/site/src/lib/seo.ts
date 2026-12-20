@@ -1,3 +1,5 @@
+import { MARKET_CURRENCY } from './locale';
+
 /** Helpers de JSON-LD (§10 — SEO). Devolvem objetos prontos a serializar num `<script type="application/ld+json">`. */
 
 export function localBusinessJsonLd(input: {
@@ -32,7 +34,7 @@ export function serviceJsonLd(input: {
     offers: input.priceRangeFrom
       ? {
           '@type': 'Offer',
-          priceCurrency: input.currency ?? 'EUR',
+          priceCurrency: input.currency ?? MARKET_CURRENCY,
           price: (input.priceRangeFrom / 100).toFixed(2),
         }
       : undefined,

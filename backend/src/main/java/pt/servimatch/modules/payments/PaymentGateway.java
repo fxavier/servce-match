@@ -3,55 +3,34 @@ package pt.servimatch.modules.payments;
 import java.util.Map;
 
 /**
- * Porta de domínio (ADR-0007): o domínio conhece "cobrar", "renovar",
- * "cancelar" e eventos — nunca Stripe ou Eupago diretamente. Duas
- * implementações reais: {@code internal.stripe.StripePaymentGateway}
- * (cartão, auto-renew nativo) e
- * {@code internal.eupago.EupagoIfthenPayPaymentGateway} (MB WAY/Multibanco,
- * *invoice-based* — ver ADR-0007 §"Recorrência por método").
+ * Porta de domínio (ADR-0018 D3, D12): o domínio conhece "cobrar", "consultar"
+ * e "receber um evento" — nunca o fornecedor. A identidade do gateway é o nome do
+ * bean (por exemplo {@code @Component("imaliway")}); o controlador de webhooks
+ * resolve o adaptador pelo segmento do caminho.
  *
- * <p><b>Ordem obrigatória ao receber um webhook</b> (skill
- * {@code payment-webhook-hardening}): 1) ler o corpo em bruto; 2)
- * {@link #verifySignature} sobre esses bytes exatos, em tempo constante —
- * falha aqui e nada mais deste tipo é chamado; 3) só depois
- * {@link #parseEvent}. Nunca inverter esta ordem.
+ * <p>Três métodos, um só vocabulário de desfecho ({@link ChargeStatus}),
+ * aplicado por um só {@code ChargeOutcomeApplier}: a resposta síncrona, o
+ * webhook e a reconciliação não têm ramos divergentes.
  */
 public interface PaymentGateway {
 
-    GatewayCode code();
-
-    /** Inicia o pagamento de um plano: sessão de checkout (Stripe) ou referência (Eupago/IfthenPay). */
-    CheckoutResult startCheckout(CheckoutRequest request);
+    /**
+     * Pede o pagamento por push ao pagador. A referência ({@link Charge#ref()}) é
+     * nossa e já está gravada antes desta chamada; a chamada é feita fora de
+     * qualquer transação. Nunca lança por falha do gateway: devolve
+     * {@link ChargeStatus.Unreachable}.
+     */
+    ChargeStatus requestCharge(Charge charge);
 
     /**
-     * Verifica a assinatura do gateway sobre o corpo em bruto (bytes
-     * exatos recebidos, antes de qualquer parse/desserialização). Tem de
-     * ser feita em comparação de tempo constante.
+     * Verificação de assinatura, de <i>timestamp</i> e <i>parsing</i>
+     * <b>fundidos</b> (ADR-0018 D12): é impossível, por tipo, obter um estado de
+     * um corpo não verificado — só {@link Inbound.Verified} transporta um
+     * {@link ChargeStatus}. Corpo e cabeçalhos tal como chegaram (bytes
+     * exatos); nomes de cabeçalho em qualquer capitalização.
      */
-    boolean verifySignature(byte[] rawBody, Map<String, String> headers);
+    Inbound receive(byte[] rawBody, Map<String, String> headers);
 
-    /**
-     * Extrai um identificador de evento estável para idempotência, sem
-     * validar nada — chamado antes da verificação de assinatura, mas
-     * <b>só é usado como chave de deduplicação real</b>
-     * ({@code payment_gateway_event.raw_event_id}, {@code UNIQUE(gateway,
-     * raw_event_id)}) quando a assinatura se confirma válida. Se a
-     * assinatura falhar, o evento é gravado para auditoria sob uma chave
-     * sintética própria (quarentena), nunca sob este id — de outro modo um
-     * evento forjado com um {@code raw_event_id} previsível (ex.:
-     * Eupago/IfthenPay, cujo id deriva de dados que o próprio remetente
-     * conhece) poderia ocupar a linha do evento genuíno e bloqueá-lo para
-     * sempre. Nunca aciona efeito de domínio.
-     */
-    String peekEventId(byte[] rawBody);
-
-    /**
-     * Interpreta o corpo já verificado como um evento de domínio
-     * normalizado. Só deve ser chamado depois de {@link #verifySignature}
-     * devolver {@code true}.
-     */
-    GatewayEvent parseEvent(byte[] rawBody, Map<String, String> headers);
-
-    /** Consulta o estado atual de um pagamento/subscrição junto do gateway — fonte de verdade para a reconciliação. */
-    ReconciledPaymentState reconcile(String correlationReference);
+    /** Consulta o estado atual junto do gateway — fonte de verdade da reconciliação. */
+    ChargeStatus status(ChargeRef ref);
 }

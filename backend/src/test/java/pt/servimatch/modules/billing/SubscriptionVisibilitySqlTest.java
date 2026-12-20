@@ -34,10 +34,21 @@ class SubscriptionVisibilitySqlTest {
     }
 
     @Test
+    void predicateIsWrappedInOuterParenthesesAndCarriesTheGraceBranch() {
+        String predicate = SubscriptionVisibilitySql.grantsVisibilityPredicate("s");
+
+        assertThat(predicate).startsWith("((").endsWith("))")
+                .contains("OR (s.status = 'PAST_DUE' AND s.grace_ends_at > now())");
+        long open = predicate.chars().filter(c -> c == '(').count();
+        long close = predicate.chars().filter(c -> c == ')').count();
+        assertThat(open).isEqualTo(close);
+    }
+
+    @Test
     void predicateWithoutAliasUsesBareColumnNames() {
         String predicate = SubscriptionVisibilitySql.grantsVisibilityPredicate(null);
 
-        assertThat(predicate).startsWith("status IN (");
-        assertThat(predicate).doesNotContain(".status").doesNotContain(".current_period_end");
+        assertThat(predicate).startsWith("((status IN (");
+        assertThat(predicate).doesNotContain(".status").doesNotContain(".current_period_end").doesNotContain(".grace_ends_at");
     }
 }

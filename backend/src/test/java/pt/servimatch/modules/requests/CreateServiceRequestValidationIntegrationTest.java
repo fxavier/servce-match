@@ -32,10 +32,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * {@code 409} é o comportamento observado antes desta correção; estes testes
  * provam que já não acontece.
  *
- * <p>Não cobre {@code address.regionCode} contra o catálogo de regiões
- * (bloqueado — ver relatório de entrega: {@code RegionCatalog} é {@code
- * internal} de {@code providers}, sem API pública equivalente à validação já
- * aplicada em {@code PUT /v1/providers/me}).
+ * <p>A pertença de {@code address.regionCode} ao catálogo de distritos
+ * é coberta por {@code CreateRequestAddressIntegrationTest}.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
 @AutoConfigureMockMvc
@@ -74,7 +72,7 @@ class CreateServiceRequestValidationIntegrationTest {
                 {
                   "categoryId": "%s",
                   "title": "Fuga de água na cozinha",
-                  "address": { "line1": "Rua Teste", "postalCode": "1000-001", "city": "Lisboa", "country": "PT" },
+                  "address": { "line1": "Rua Teste", "city": "Maputo", "regionCode": "MOZ.011.001", "country": "MZ" },
                   "urgency": "FLEXIBLE"
                 }
                 """.formatted(categoryId);
@@ -88,7 +86,7 @@ class CreateServiceRequestValidationIntegrationTest {
     }
 
     /**
-     * {@code address.postalCode VARCHAR(20)} (V7): um valor acima do limite
+     * {@code address.line1 VARCHAR(200)} (V7): um valor acima do limite
      * tinha o mesmo destino que {@code urgency} — {@code 409} em vez de
      * {@code 400}. Agora rejeitado pelo {@code @Size} de {@code AddressDto},
      * antes de qualquer escrita.
@@ -97,15 +95,15 @@ class CreateServiceRequestValidationIntegrationTest {
     void addressFieldAboveTheColumnLimitIsBadRequestNotAConflict() throws Exception {
         UUID categoryId = insertCategory();
         String customerSub = "kc-create-req-address-" + UUID.randomUUID();
-        String postalCodeTooLong = "1".repeat(21);
+        String line1TooLong = "R".repeat(201);
 
         String body = """
                 {
                   "categoryId": "%s",
                   "title": "Fuga de água na cozinha",
-                  "address": { "line1": "Rua Teste", "postalCode": "%s", "city": "Lisboa", "country": "PT" }
+                  "address": { "line1": "%s", "city": "Maputo", "regionCode": "MOZ.011.001", "country": "MZ" }
                 }
-                """.formatted(categoryId, postalCodeTooLong);
+                """.formatted(categoryId, line1TooLong);
 
         mockMvc.perform(post("/v1/requests")
                         .with(customerJwt(customerSub))
@@ -125,7 +123,7 @@ class CreateServiceRequestValidationIntegrationTest {
                 {
                   "categoryId": "%s",
                   "title": "Fuga de água na cozinha",
-                  "address": { "line1": "Rua Teste", "postalCode": "1000-001", "city": "Lisboa", "country": "PT" },
+                  "address": { "line1": "Rua Teste", "city": "Maputo", "regionCode": "MOZ.011.001", "country": "MZ" },
                   "urgency": "HIGH"
                 }
                 """.formatted(categoryId);
