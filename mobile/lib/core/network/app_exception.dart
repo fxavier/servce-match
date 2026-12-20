@@ -1,3 +1,5 @@
+import 'package:dio/dio.dart' show DioException;
+
 import 'generated/models/models.dart';
 
 /// Tipo de domínio para erros de rede/API — a UI ramifica por aqui, nunca
@@ -18,7 +20,11 @@ class OfflineException extends AppException {
 /// `subscription-required` como estado de produto, não como alerta de
 /// erro genérico.
 class ServerProblemException extends AppException {
-  const ServerProblemException(this.problem, {this.correlationId});
+  const ServerProblemException(
+    this.problem, {
+    this.correlationId,
+    this.retryAfter,
+  });
 
   final ProblemDetails problem;
 
@@ -26,6 +32,10 @@ class ServerProblemException extends AppException {
   /// cliente se o servidor não o devolver) — nunca do email/PII do
   /// utilizador (CLAUDE.md §4).
   final String? correlationId;
+
+  /// Espera pedida pelo servidor (`Retry-After` em segundos, RFC 9110), se
+  /// presente — ex. o limite de pushes de pagamento (`409`).
+  final Duration? retryAfter;
 
   String get type => problem.type ?? 'https://errors.servimatch.pt/unknown';
 
@@ -40,4 +50,13 @@ class UnexpectedApiException extends AppException {
 
   final String message;
   final int? statusCode;
+}
+
+/// Extrai o [AppException] que o `ErrorInterceptor` anexou a um
+/// [DioException]; os repositórios usam-no para a UI nunca ver `DioException`.
+Object unwrapAppException(Object error) {
+  if (error is DioException && error.error is AppException) {
+    return error.error!;
+  }
+  return error;
 }

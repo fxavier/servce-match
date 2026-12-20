@@ -64,4 +64,18 @@ abstract class ServiMatchApi {
     @Query('limit') int? limit,
     @Query('cursor') String? cursor,
   });
+
+  /// `getMySubscription` — role `PROVIDER`. `404` = nunca subscreveu.
+  @GET('/v1/subscriptions/me')
+  Future<Subscription> getMySubscription();
+
+  /// `changeMyPayer` — role `PROVIDER`. Não reenvia nenhum push.
+  @PUT('/v1/subscriptions/me/payer')
+  Future<Subscription> changeMyPayer(@Body() PayerAccount body);
+
+  /// `payMySubscriptionNow` — role `PROVIDER`. Resposta `202`.
+  @POST('/v1/subscriptions/me/payments')
+  Future<ChargeAttempt> payMySubscriptionNow({
+    @Header('Idempotency-Key') String? idempotencyKey,
+  });
 }

@@ -185,4 +185,167 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get subscriptionRequiredMessage =>
       'Precisas de uma subscrição ativa para usar esta funcionalidade.';
+
+  @override
+  String get homeProviderSubscriptionCta => 'A minha subscrição';
+
+  @override
+  String get subscriptionTitle => 'A minha subscrição';
+
+  @override
+  String get subscriptionNoneTitle => 'Sem subscrição';
+
+  @override
+  String get subscriptionNoneMessage =>
+      'Ainda não tens uma subscrição. Escolhe um plano no site do ServiMatch.';
+
+  @override
+  String get subscriptionStatusLabel => 'Estado';
+
+  @override
+  String get subscriptionStatusPending => 'Pendente de pagamento';
+
+  @override
+  String get subscriptionStatusActive => 'Ativa';
+
+  @override
+  String get subscriptionStatusPastDue => 'Pagamento em atraso';
+
+  @override
+  String get subscriptionStatusCancelled => 'Cancelada';
+
+  @override
+  String get subscriptionStatusUnknown => 'Estado desconhecido';
+
+  @override
+  String get subscriptionPriceLabel => 'Preço mensal';
+
+  @override
+  String get subscriptionPeriodEndLabel => 'Período até';
+
+  @override
+  String get subscriptionPayerLabel => 'Pagador';
+
+  @override
+  String get subscriptionPayerNone => 'Sem pagador definido';
+
+  @override
+  String subscriptionGraceActive(String date) {
+    return 'Em período de graça até $date.';
+  }
+
+  @override
+  String get subscriptionGraceEnded =>
+      'O período de graça terminou. A subscrição vai ser cancelada se não pagares.';
+
+  @override
+  String get subscriptionManageOnWeb =>
+      'A mudança de plano e a não renovação fazem-se no site.';
+
+  @override
+  String get walletMpesa => 'M-Pesa';
+
+  @override
+  String get walletEmola => 'e-Mola';
+
+  @override
+  String get walletMkesh => 'mKesh';
+
+  @override
+  String get walletUnknown => 'Carteira móvel';
+
+  @override
+  String get payerSetCta => 'Definir pagador';
+
+  @override
+  String get payerChangeCta => 'Alterar pagador';
+
+  @override
+  String get payerFormTitle => 'Número pagador';
+
+  @override
+  String get payerFormMsisdnLabel => 'Número de telemóvel';
+
+  @override
+  String get payerFormMsisdnHint => '84 000 0012';
+
+  @override
+  String get payerFormMsisdnInvalid =>
+      'Indica um número móvel válido de Moçambique (82 a 87).';
+
+  @override
+  String get payerFormWalletLabel => 'Carteira móvel';
+
+  @override
+  String get payerFormSave => 'Guardar pagador';
+
+  @override
+  String get payerSaved => 'Pagador atualizado.';
+
+  @override
+  String get payerConflictMessage =>
+      'Há um pedido de pagamento em curso. Aguarda que seja concluído ou expire antes de mudar o pagador.';
+
+  @override
+  String get checkoutPayNowCta => 'Pagar agora';
+
+  @override
+  String get checkoutNeedsPayer => 'Define um pagador para poderes pagar.';
+
+  @override
+  String get checkoutSending => 'A enviar o pedido de pagamento...';
+
+  @override
+  String get checkoutWaitingTitle => 'Confirma no telemóvel';
+
+  @override
+  String checkoutWaitingMessage(String phone, String wallet) {
+    return 'Enviámos um pedido de pagamento para $phone ($wallet). Confirma-o no teu telemóvel.';
+  }
+
+  @override
+  String checkoutWaitingUntil(String time) {
+    return 'Aguardamos a confirmação até $time.';
+  }
+
+  @override
+  String get checkoutPaidMessage =>
+      'Pagamento confirmado. A tua subscrição está ativa.';
+
+  @override
+  String get checkoutExpiredTitle => 'O pedido de pagamento expirou';
+
+  @override
+  String get checkoutExpiredMessage =>
+      'Não recebemos a confirmação a tempo. Podes pedir um novo pagamento.';
+
+  @override
+  String get checkoutRetryCta => 'Pedir novo pagamento';
+
+  @override
+  String get checkoutRejectedMessage =>
+      'O pagamento foi recusado (saldo, conta ou limite). Verifica a tua carteira ou muda o pagador.';
+
+  @override
+  String get checkoutUnknownMessage =>
+      'Ainda não há uma resposta conclusiva. O estado atualiza-se sozinho; consulta esta página daqui a pouco.';
+
+  @override
+  String checkoutRateLimitedMessage(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: '$minutes minutos',
+      one: '1 minuto',
+    );
+    return 'Atingiste o limite de pedidos de pagamento. Tenta novamente daqui a $_temp0.';
+  }
+
+  @override
+  String get checkoutRateLimitedNoWait =>
+      'Atingiste o limite de pedidos de pagamento. Tenta novamente mais tarde.';
+
+  @override
+  String get checkoutNothingToPayMessage =>
+      'Não há nada para pagar neste momento.';
 }

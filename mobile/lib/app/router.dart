@@ -8,6 +8,7 @@ import '../features/authentication/presentation/login_screen.dart';
 import '../features/home/presentation/home_screen.dart';
 import '../features/proposals/presentation/proposals_screen.dart';
 import '../features/requests/presentation/create_request_screen.dart';
+import '../features/subscription/presentation/subscription_screen.dart';
 
 /// Deep link para o ecrã de propostas de um pedido — reutilizável por um
 /// push de "nova proposta" quando o `core/push` estiver ligado ao FCM
@@ -47,6 +48,10 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/requests/new',
         builder: (context, state) => const CreateRequestScreen(),
+      ),
+      GoRoute(
+        path: '/subscription',
+        builder: (context, state) => const SubscriptionScreen(),
       ),
       GoRoute(
         path: '/requests/:requestId/proposals',

@@ -75,6 +75,13 @@ class HomeScreen extends ConsumerWidget {
                             l10n.homeProviderComingSoonMessage,
                             textAlign: TextAlign.center,
                           ),
+                          const SizedBox(height: 16),
+                          FilledButton.icon(
+                            key: const Key('subscriptionButton'),
+                            icon: const Icon(Icons.receipt_long_outlined),
+                            label: Text(l10n.homeProviderSubscriptionCta),
+                            onPressed: () => context.push('/subscription'),
+                          ),
                         ],
                       ),
                   ],

@@ -1,0 +1,57 @@
+import 'package:dio/dio.dart' show DioException;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/network/app_exception.dart';
+import '../../../core/network/dio_provider.dart';
+import '../../../core/network/generated/models/models.dart';
+
+/// Sobre o cliente gerado: estado da subscrição, pagador e "pagar agora"
+/// (ADR-0018). Converte `DioException` em `AppException` para a UI.
+class SubscriptionRepository {
+  SubscriptionRepository(this._ref);
+
+  final Ref _ref;
+
+  /// `null` quando o prestador nunca subscreveu (`404` no contrato — não
+  /// existe um valor `NONE` no enum).
+  Future<Subscription?> getMine() async {
+    try {
+      return await _ref.read(serviMatchApiProvider).getMySubscription();
+    } on DioException catch (e) {
+      final error = unwrapAppException(e);
+      if (_isNotFound(error)) return null;
+      throw error;
+    }
+  }
+
+  /// `PUT /v1/subscriptions/me/payer`. A resposta traz o número mascarado.
+  Future<Subscription> changePayer(PayerAccount payer) async {
+    try {
+      return await _ref.read(serviMatchApiProvider).changeMyPayer(payer);
+    } on DioException catch (e) {
+      throw unwrapAppException(e);
+    }
+  }
+
+  /// `POST /v1/subscriptions/me/payments`. A mesma [idempotencyKey] tem de
+  /// ser reutilizada nas repetições da mesma tentativa.
+  Future<ChargeAttempt> payNow({required String idempotencyKey}) async {
+    try {
+      return await _ref
+          .read(serviMatchApiProvider)
+          .payMySubscriptionNow(idempotencyKey: idempotencyKey);
+    } on DioException catch (e) {
+      throw unwrapAppException(e);
+    }
+  }
+
+  bool _isNotFound(Object error) => switch (error) {
+    ServerProblemException(:final problem) => problem.status == 404,
+    UnexpectedApiException(:final statusCode) => statusCode == 404,
+    _ => false,
+  };
+}
+
+final subscriptionRepositoryProvider = Provider<SubscriptionRepository>(
+  SubscriptionRepository.new,
+);

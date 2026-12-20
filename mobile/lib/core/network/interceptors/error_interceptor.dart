@@ -11,9 +11,7 @@ import 'correlation_interceptor.dart';
 class ErrorInterceptor extends Interceptor {
   @override
   void onError(DioException err, ErrorInterceptorHandler handler) {
-    handler.next(
-      err.copyWith(error: _mapToAppException(err)),
-    );
+    handler.next(err.copyWith(error: _mapToAppException(err)));
   }
 
   AppException _mapToAppException(DioException err) {
@@ -29,10 +27,13 @@ class ErrorInterceptor extends Interceptor {
 
     final response = err.response;
     if (response == null) {
-      return UnexpectedApiException(err.message ?? 'Erro de rede desconhecido.');
+      return UnexpectedApiException(
+        err.message ?? 'Erro de rede desconhecido.',
+      );
     }
 
-    final correlationId = response.headers.value(correlationHeader) ??
+    final correlationId =
+        response.headers.value(correlationHeader) ??
         response.requestOptions.headers[correlationHeader] as String?;
 
     final contentType = response.headers.value(Headers.contentTypeHeader) ?? '';
@@ -42,6 +43,7 @@ class ErrorInterceptor extends Interceptor {
         return ServerProblemException(
           ProblemDetails.fromJson(data),
           correlationId: correlationId,
+          retryAfter: _parseRetryAfter(response.headers.value('retry-after')),
         );
       } catch (_) {
         // Corpo malformado: cai para o caso genérico abaixo em vez de
@@ -54,5 +56,11 @@ class ErrorInterceptor extends Interceptor {
       err.message ?? 'Erro inesperado do servidor.',
       statusCode: response.statusCode,
     );
+  }
+
+  /// Só `delay-seconds` (o contrato define `Retry-After` como inteiro >= 0).
+  Duration? _parseRetryAfter(String? raw) {
+    final seconds = int.tryParse(raw?.trim() ?? '');
+    return seconds == null || seconds < 0 ? null : Duration(seconds: seconds);
   }
 }
