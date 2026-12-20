@@ -498,7 +498,10 @@ localizado, acrescentar um segundo exige ADR.
   CAS sobre `agreed_amount_cents` igual ao montante pago. Divergência não aplica
   nada, devolve `AMOUNT_MISMATCH` e marca o pagamento para reembolso manual (D16).
 - **M1 — Limite de pushes por subscrição:** 3 por hora, 6 por dia e pausa de 10
-  minutos depois de um push falhado, contados na tabela `payment`; excedido,
+  minutos depois de um push falhado, contada desde a criação do push falhado (a
+  recusa do pagador é síncrona e a tabela `payment` não tem coluna de hora de
+  falha, por isso `created_at` é, na prática, a hora da falha). Tudo contado na
+  tabela `payment`; excedido,
   responde `409` com `Retry-After` (o contrato não tem `429` nestes *endpoints*).
   Aplica-se também aos pushes de renovação.
 - **M2 — Webhooks em quarentena guardam só o SHA-256 e o tamanho do corpo**, nunca o
