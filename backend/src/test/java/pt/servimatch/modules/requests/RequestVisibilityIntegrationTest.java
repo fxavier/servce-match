@@ -242,10 +242,10 @@ class RequestVisibilityIntegrationTest {
         UUID id = UUID.randomUUID();
         jdbcClient.sql("""
                         INSERT INTO service_request (
-                            id, customer_id, category_id, title, address_line1, address_city,
+                            id, customer_id, category_id, title, address_line1, address_line2, address_city,
                             address_region_code, address_province_code, location, status, published_at
                         ) VALUES (
-                            :id, :customerId, :categoryId, 'Fuga de água na cozinha', 'Rua Teste', 'Maputo',
+                            :id, :customerId, :categoryId, 'Fuga de água na cozinha', 'Rua Teste', 'Bairro Central', 'Maputo',
                             :regionCode, 'MZ-MPM', ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography, 'PUBLISHED', now()
                         )
                         """)
@@ -296,10 +296,10 @@ class RequestVisibilityIntegrationTest {
                 .param("p", providerId)
                 .param("c", categoryId)
                 .update();
-        UUID planId = TestDatabase.createPlan(jdbcClient, 0);
+        UUID planId = TestDatabase.createPlan(jdbcClient, 1000);
         jdbcClient.sql("""
                         INSERT INTO subscription (provider_id, plan_id, status, agreed_amount_cents, agreed_currency, current_period_start, current_period_end)
-                        VALUES (:p, :plan, 'ACTIVE', 0, 'MZN', now(), now() + interval '30 days')
+                        VALUES (:p, :plan, 'ACTIVE', 1000, 'MZN', now(), now() + interval '30 days')
                         """)
                 .param("p", providerId)
                 .param("plan", planId)

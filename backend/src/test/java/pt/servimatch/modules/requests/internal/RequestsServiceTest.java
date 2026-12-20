@@ -426,14 +426,14 @@ class RequestsServiceTest {
     private ServiceRequestRow row(String status, Instant publishedAt) {
         return new ServiceRequestRow(
                 requestId, ownerId, categoryId, "Fuga de água na cozinha", "desc",
-                "Rua Teste", null, "Maputo", "MOZ.011.001", "MZ-MPM", "MZ",
+                "Rua Teste", "Bairro Central", "Maputo", "MOZ.011.001", "MZ-MPM", "MZ",
                 null, null, "NORMAL", null, status, publishedAt, Instant.now());
     }
 
     private ServiceRequestRow rowWithLocation(String status, double lat, double lon) {
         return new ServiceRequestRow(
                 requestId, ownerId, categoryId, "Fuga de água na cozinha", "desc",
-                "Rua Teste", null, "Maputo", "MOZ.011.001", "MZ-MPM", "MZ",
+                "Rua Teste", "Bairro Central", "Maputo", "MOZ.011.001", "MZ-MPM", "MZ",
                 lat, lon, "NORMAL", null, status, Instant.now(), Instant.now());
     }
 }

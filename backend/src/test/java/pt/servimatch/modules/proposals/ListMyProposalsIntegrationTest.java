@@ -176,10 +176,10 @@ class ListMyProposalsIntegrationTest {
                 .param("p", providerId)
                 .param("c", categoryId)
                 .update();
-        UUID planId = TestDatabase.createPlan(jdbcClient, 0);
+        UUID planId = TestDatabase.createPlan(jdbcClient, 1000);
         jdbcClient.sql("""
                         INSERT INTO subscription (provider_id, plan_id, status, agreed_amount_cents, agreed_currency, current_period_start, current_period_end)
-                        VALUES (:p, :plan, 'ACTIVE', 0, 'MZN', now(), now() + interval '30 days')
+                        VALUES (:p, :plan, 'ACTIVE', 1000, 'MZN', now(), now() + interval '30 days')
                         """)
                 .param("p", providerId)
                 .param("plan", planId)
