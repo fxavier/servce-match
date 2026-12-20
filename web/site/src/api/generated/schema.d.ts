@@ -678,6 +678,58 @@ export interface paths {
         patch: operations["decideProviderApproval"];
         trace?: never;
     };
+    "/v1/admin/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar pagamentos (revisão manual)
+         * @description Lista pagamentos, do mais recente para o mais antigo, para a fila de revisão manual de
+         *     operações (ADR-0018 D16). Com `requiresManualReview=true` devolve só os pagamentos que o
+         *     domínio marcou para revisão (resolvidos ou não; `resolution` distingue). O número pagador
+         *     sai **sempre mascarado**. Paginação por cursor. **Role:** `ADMIN`.
+         */
+        get: operations["listAdminPayments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/payments/{paymentId}/review-resolution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resolver a revisão manual de um pagamento
+         * @description Regista que operações tratou um pagamento marcado para revisão manual (ADR-0018 D16):
+         *     o resultado (`outcome`), uma nota obrigatória e, no servidor, o administrador (`sub`) e a data.
+         *     **Resolver não altera a subscrição**: não reativa, não estende o período nem reembolsa por API;
+         *     o reembolso, quando devido, é feito fora do sistema (`REFUNDED_EXTERNALLY`). A resolução é
+         *     única: não se edita nem se repete. **Role:** `ADMIN`.
+         *
+         *     Erros `409` (`type`): `https://errors.servimatch.pt/payment-review-already-resolved` quando já
+         *     foi resolvido; `https://errors.servimatch.pt/payment-not-flagged-for-review` quando o pagamento
+         *     não está marcado para revisão. Repetir o pedido com a mesma `Idempotency-Key` devolve o resultado
+         *     original.
+         */
+        post: operations["resolvePaymentReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/subscription-plans": {
         parameters: {
             query?: never;
@@ -1322,6 +1374,79 @@ export interface components {
             /** Format: date-time */
             decidedAt: string;
         };
+        /**
+         * @description Estado do pagamento (cobrança por *push*, ADR-0018).
+         * @enum {string}
+         */
+        PaymentStatus: "SUBMITTING" | "PENDING" | "SUCCEEDED" | "FAILED" | "EXPIRED" | "REFUNDED";
+        /**
+         * @description Motivo que levou o domínio a marcar o pagamento para revisão manual. Pode ser `null` em
+         *     pagamentos marcados antes de o motivo ser persistido. Valores novos podem ser acrescentados;
+         *     os clientes devem tolerar valores desconhecidos.
+         *     - `AMOUNT_MISMATCH`: montante pago difere do preço acordado; nada foi aplicado (D16).
+         *     - `DUPLICATE_PAYMENT`: o mesmo ciclo foi pago por mais de uma cobrança; todas ficam marcadas.
+         *     - `PAID_AFTER_TERMINAL`: pago depois de a subscrição terminar (ex. D27); não reativa.
+         *     - `CYCLE_MISMATCH`: pago, mas não corresponde ao ciclo da subscrição; não aplicável.
+         *     - `SUBSCRIPTION_DELETED`: pago para uma subscrição entretanto apagada.
+         *     - `STUCK_LIVE_PUSH`: *push* vivo sem estado conclusivo muito depois de expirar.
+         * @enum {string}
+         */
+        PaymentReviewReason: "AMOUNT_MISMATCH" | "DUPLICATE_PAYMENT" | "PAID_AFTER_TERMINAL" | "CYCLE_MISMATCH" | "SUBSCRIPTION_DELETED" | "STUCK_LIVE_PUSH";
+        /**
+         * @description Resultado da revisão manual. Nenhum valor altera a subscrição.
+         *     - `REFUNDED_EXTERNALLY`: reembolsado fora do sistema (o reembolso por API não existe, D16).
+         *     - `NO_ACTION_NEEDED`: revisto, sem ação necessária.
+         * @enum {string}
+         */
+        PaymentReviewOutcome: "REFUNDED_EXTERNALLY" | "NO_ACTION_NEEDED";
+        ResolvePaymentReview: {
+            outcome: components["schemas"]["PaymentReviewOutcome"];
+            /** @description Justificação da resolução, auditada. Sem PII do pagador. */
+            note: string;
+        };
+        /** @description Resolução registada pelo administrador. */
+        PaymentReviewResolution: {
+            outcome: components["schemas"]["PaymentReviewOutcome"];
+            note: string;
+            /** Format: date-time */
+            reviewedAt: string;
+            /**
+             * Format: uuid
+             * @description Identificador (`sub`) do administrador que resolveu.
+             */
+            reviewedBy: string;
+        };
+        /** @description Pagamento na vista administrativa. O número pagador nunca é devolvido por extenso. */
+        AdminPayment: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description null se a subscrição foi apagada.
+             */
+            subscriptionId?: string | null;
+            /** Format: uuid */
+            providerId: string;
+            /**
+             * Format: date-time
+             * @description Início do ciclo pago; null no primeiro ciclo (o período começa na confirmação).
+             */
+            cycleStart?: string | null;
+            amount: components["schemas"]["Money"];
+            status: components["schemas"]["PaymentStatus"];
+            requiresManualReview: boolean;
+            reviewReason?: components["schemas"]["PaymentReviewReason"] | null;
+            /** @description Pagador com o número mascarado; null se desconhecido. */
+            payer?: components["schemas"]["MaskedPayer"] | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description Preenchido só depois de resolvido. */
+            resolution?: components["schemas"]["PaymentReviewResolution"] | null;
+        };
+        AdminPaymentPage: {
+            items: components["schemas"]["AdminPayment"][];
+            page: components["schemas"]["PageMeta"];
+        };
         PageMeta: {
             /** @description null quando não há mais páginas. */
             nextCursor: string | null;
@@ -1398,6 +1523,7 @@ export interface components {
         RequestId: string;
         ConversationId: string;
         ProviderId: string;
+        PaymentId: string;
         /** @description Número máximo de itens por página. */
         Limit: number;
         /** @description Cursor opaco devolvido em `nextCursor`. */
@@ -2545,6 +2671,78 @@ export interface operations {
                 };
             };
             422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    listAdminPayments: {
+        parameters: {
+            query?: {
+                /** @description Quando presente, filtra pelo sinalizador de revisão manual. Omitido, devolve todos os pagamentos. */
+                requiresManualReview?: boolean;
+                /** @description Número máximo de itens por página. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Cursor opaco devolvido em `nextCursor`. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Página de pagamentos. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminPaymentPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    resolvePaymentReview: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Chave para tornar o `POST` idempotente (repetições devolvem o mesmo resultado). */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                paymentId: components["parameters"]["PaymentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolvePaymentReview"];
+            };
+        };
+        responses: {
+            /** @description Revisão resolvida; o pagamento atualizado. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminPayment"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Já resolvido, ou o pagamento não está marcado para revisão manual. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
         };
     };
     listAllSubscriptionPlans: {
