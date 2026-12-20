@@ -46,6 +46,9 @@ public class ChargeOutcomeApplier {
     /** Idade mínima para concluir que um pedido {@code NotFound} no gateway nunca lá chegou. */
     static final Duration NOT_FOUND_AFTER = Duration.ofMinutes(10);
 
+    /** Depois de {@code expires_at} + isto, um push vivo sem resposta do gateway é sinalizado. */
+    static final Duration STUCK_AFTER_EXPIRY = Duration.ofHours(1);
+
     private final JdbcPaymentRepository payments;
     private final SubscriptionLifecycle billing;
     private final Clock clock;
@@ -80,8 +83,7 @@ public class ChargeOutcomeApplier {
             }
             case ChargeStatus.Expired ignored -> payments.transition(ref, JdbcPaymentRepository.LIVE, JdbcPaymentRepository.EXPIRED);
             case ChargeStatus.NotFound ignored -> failIfNeverReachedTheGateway(row);
-            case ChargeStatus.Unreachable unreachable -> log.debug("Charge status unavailable, nothing applied (ref={}, reason={})",
-                    ref, unreachable.reason());
+            case ChargeStatus.Unreachable unreachable -> flagStuckLivePush(row, unreachable);
         }
     }
 
@@ -100,7 +102,19 @@ public class ChargeOutcomeApplier {
         }
     }
 
-    private void succeed(JdbcPaymentRepository.PaymentRow row, Instant paidAt) {
+    /** Um push vivo que o gateway não deixa resolver, uma hora depois do nosso TTL, é para operações (sem PII). */
+    private void flagStuckLivePush(JdbcPaymentRepository.PaymentRow row, ChargeStatus.Unreachable unreachable) {
+        boolean live = JdbcPaymentRepository.LIVE.contains(row.status());
+        if (live && row.expiresAt() != null && row.expiresAt().plus(STUCK_AFTER_EXPIRY).isBefore(clock.instant())) {
+            payments.flagForManualReview(row.ref());
+            log.warn("STUCK_LIVE_PUSH: status unavailable long after expiry, flagged for operations (correlation_id={}, ref={}, reason={})",
+                    CorrelationIdSupport.currentOrNull(), row.ref(), unreachable.reason());
+        } else {
+            log.debug("Charge status unavailable, nothing applied (ref={}, reason={})", row.ref(), unreachable.reason());
+        }
+    }
+
+    private void succeed(JdbcPaymentRepository.PaymentRow row, Instant observedAt) {
         if (JdbcPaymentRepository.SUCCEEDED.equals(row.status())) {
             return;
         }
@@ -111,10 +125,16 @@ public class ChargeOutcomeApplier {
                     CorrelationIdSupport.currentOrNull(), row.ref());
             return;
         }
+        // O gateway impõe o expiration_datetime que enviámos: o pagamento ocorreu até expires_at, mesmo que só
+        // o observemos mais tarde (webhook tardio, reconciliação). Senão um push válido dentro da graça seria TERMINAL.
+        Instant paidAt = row.expiresAt() != null && row.expiresAt().isBefore(observedAt) ? row.expiresAt() : observedAt;
         boolean review;
         try {
             PaymentApplication result = billing.confirmPayment(subscriptionId, row.cycleStart(), paidAt);
-            review = result != PaymentApplication.APPLIED;
+            // ALREADY_APPLIED da mesma referência é recuperação/corrida webhook-reconciliação: não é duplicado.
+            review = result == PaymentApplication.TERMINAL
+                    || (result == PaymentApplication.ALREADY_APPLIED
+                            && payments.otherSucceededForCycle(subscriptionId, row.cycleStart(), row.ref()));
             if (result == PaymentApplication.TERMINAL) {
                 log.warn("PAID_AFTER_TERMINAL: payment succeeded after the subscription ended, flagged for operations "
                         + "(correlation_id={}, subscriptionId={}, ref={})",

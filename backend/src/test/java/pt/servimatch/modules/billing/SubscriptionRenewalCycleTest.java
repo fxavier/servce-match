@@ -407,6 +407,20 @@ class SubscriptionRenewalCycleTest {
     }
 
     @Test
+    void paymentAtExactlyGracePlusToleranceIsRefusedAndTheJobDoesNotCancelAtThatInstant() {
+        // Semântica atual: aceita-se paidAt < grace+tolerância (estrito); cancela-se só com grace+tolerância < agora (estrito).
+        LateScenario s = pastDueWithElapsedGrace();
+        Instant boundary = s.graceEnd().plus(BillingCalendar.LATE_PAYMENT_TOLERANCE);
+
+        runGraceJobAt(boundary);
+        assertThat(lifecycle.findById(s.subscription().id()).orElseThrow().status()).isEqualTo(SubscriptionStatus.PAST_DUE);
+
+        assertThat(lifecycle.confirmPayment(s.subscription().id(), s.cycleStart(), boundary)).isEqualTo(PaymentApplication.TERMINAL);
+        assertThat(lifecycle.confirmPayment(s.subscription().id(), s.cycleStart(), boundary.minusMillis(1)))
+                .isEqualTo(PaymentApplication.APPLIED);
+    }
+
+    @Test
     void graceJobDoesNotCancelInsideTheToleranceWindowAndCancelsJustAfterIt() {
         LateScenario s = pastDueWithElapsedGrace();
 

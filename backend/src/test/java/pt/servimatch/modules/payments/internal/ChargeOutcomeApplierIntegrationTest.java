@@ -127,17 +127,52 @@ class ChargeOutcomeApplierIntegrationTest {
         assertThat(h.eventsOf(SubscriptionActivated.class)).isEmpty();
     }
 
-    @Test
-    void renewalSuccessBeyondGracePlusToleranceIsFlaggedForOperations() {
-        Subscription active = h.activeEndedAgo(Duration.ofHours(1));
-        ChargeRef ref = pushFor(active);
-        Instant tooLate = h.reload(active.id()).graceEndsAt().plus(BillingCalendar.LATE_PAYMENT_TOLERANCE).plusSeconds(60);
+    // Um push enviado depois de grace+tolerância não existe: beginCharge recusa-o (NOT_CHARGEABLE). O TERMINAL
+    // por D28 é exercido em SubscriptionRenewalCycleTest; aqui, o terminal por cancelamento acima.
 
-        h.applier.apply(ref, new ChargeStatus.Succeeded(tooLate));
+    @Test
+    void aPushSentInsideGraceIsAppliedEvenWhenObservedAfterGracePlusTolerance() {
+        Subscription active = h.activeEndedAgo(Duration.ofHours(1));
+        Instant graceEnd = active.currentPeriodEnd().plus(BillingCalendar.GRACE);
+        h.clock.advance(Duration.between(h.clock.instant(), graceEnd.minus(Duration.ofMinutes(1))));
+        ChargeRef ref = pushFor(active);
+        Instant observed = graceEnd.plus(BillingCalendar.LATE_PAYMENT_TOLERANCE).plus(Duration.ofMinutes(5));
+
+        h.applier.apply(ref, new ChargeStatus.Succeeded(observed));
+
+        assertThat(h.reload(active.id()).status()).isEqualTo(SubscriptionStatus.ACTIVE);
+        assertThat(flagged(ref)).isFalse();
+        assertThat(h.payment(ref).status()).isEqualTo("SUCCEEDED");
+    }
+
+    @Test
+    void reapplyingSuccessAfterBillingAlreadyConfirmedTheSameRefIsNotADuplicate() {
+        Subscription subscription = h.pending(4500);
+        ChargeRef ref = pushFor(subscription);
+        // Recuperação: confirmPayment confirmou mas markSucceeded falhou; a reconciliação volta a aplicar.
+        h.lifecycle.confirmPayment(subscription.id(), null, h.clock.instant());
+        assertThat(h.payment(ref).status()).isEqualTo("PENDING");
+
+        h.applier.apply(ref, new ChargeStatus.Succeeded(h.clock.instant()));
+
+        assertThat(h.payment(ref).status()).isEqualTo("SUCCEEDED");
+        assertThat(flagged(ref)).isFalse();
+    }
+
+    @Test
+    void aLivePushStuckUnreachableLongAfterExpiryIsFlaggedButNotBefore() {
+        Subscription subscription = h.pending(4500);
+        ChargeRef ref = pushFor(subscription);
+
+        h.clock.advance(Duration.ofMinutes(15).plus(ChargeOutcomeApplier.STUCK_AFTER_EXPIRY).minusSeconds(60));
+        h.applier.apply(ref, new ChargeStatus.Unreachable("transport"));
+        assertThat(flagged(ref)).isFalse();
+
+        h.clock.advance(Duration.ofMinutes(2));
+        h.applier.apply(ref, new ChargeStatus.Unreachable("transport"));
 
         assertThat(flagged(ref)).isTrue();
-        assertThat(h.reload(active.id()).status()).isEqualTo(SubscriptionStatus.PAST_DUE);
-        assertThat(h.eventsOf(SubscriptionActivated.class)).isEmpty();
+        assertThat(h.payment(ref).status()).isEqualTo("PENDING");
     }
 
     @Test

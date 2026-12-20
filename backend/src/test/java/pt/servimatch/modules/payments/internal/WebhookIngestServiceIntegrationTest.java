@@ -44,7 +44,7 @@ class WebhookIngestServiceIntegrationTest {
     }
 
     private String body(String type, ChargeRef ref) {
-        return "{\"id\":\"ignored\",\"type\":\"" + type + "\",\"data\":{\"partner_transaction_id\":\"" + ref + "\"}}";
+        return "{\"type\":\"" + type + "\",\"data\":{\"partner_transaction_id\":\"" + ref + "\"}}";
     }
 
     private IngestOutcome.Result deliver(String eventId, String body) {
@@ -71,6 +71,18 @@ class WebhookIngestServiceIntegrationTest {
         assertThat(h.payment(ref).status()).isEqualTo("SUCCEEDED");
         assertThat(h.jdbc.sql("SELECT processing_status FROM payment_gateway_event WHERE raw_event_id = :id")
                 .param("id", eventId).query(String.class).single()).isEqualTo("PROCESSED");
+    }
+
+    @Test
+    void aStatusOnlyInDataStatusIsStoredWithANormalisedTypeSoReprocessingCanMapIt() {
+        Subscription subscription = h.pending(4500);
+        ChargeRef ref = push(subscription);
+        String eventId = "evt-" + UUID.randomUUID();
+
+        deliver(eventId, "{\"data\":{\"status\":\"SUCCESS\",\"partner_transaction_id\":\"" + ref + "\"}}");
+
+        assertThat(h.jdbc.sql("SELECT event_type FROM payment_gateway_event WHERE raw_event_id = :id")
+                .param("id", eventId).query(String.class).single()).isEqualTo("payment.success");
     }
 
     @Test
@@ -165,7 +177,7 @@ class WebhookIngestServiceIntegrationTest {
         String uncorrelated = "evt-" + UUID.randomUUID();
         String unknown = "evt-" + UUID.randomUUID();
 
-        assertThat(deliver(uncorrelated, ImaliwayFixtures.read("webhook-payment-success.json")))
+        assertThat(deliver(uncorrelated, "{\"type\":\"payment.success\",\"data\":{\"payment_id\":\"p-1\"}}"))
                 .isEqualTo(IngestOutcome.Result.PROCESSED);
         assertThat(deliver(unknown, body("payment.success", new ChargeRef("ZZZZZZZZZZZZ")))).isEqualTo(IngestOutcome.Result.PROCESSED);
 

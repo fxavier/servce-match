@@ -131,6 +131,22 @@ public class JdbcPaymentRepository {
                 .update();
     }
 
+    /** {@code true} se outra referência do mesmo (subscrição, ciclo) já está {@code SUCCEEDED}. */
+    public boolean otherSucceededForCycle(UUID subscriptionId, Instant cycleStart, ChargeRef ref) {
+        return jdbcClient.sql("""
+                        SELECT EXISTS (SELECT 1 FROM payment
+                        WHERE subscription_id = :subscriptionId AND transaction_id IS NOT NULL AND transaction_id <> :ref
+                          AND status = 'SUCCEEDED'
+                          AND COALESCE(cycle_paid_from, '-infinity'::timestamptz)
+                              = COALESCE(CAST(:cycleStart AS timestamptz), '-infinity'::timestamptz))
+                        """)
+                .param("subscriptionId", subscriptionId)
+                .param("cycleStart", timestamp(cycleStart))
+                .param("ref", ref.value())
+                .query(Boolean.class)
+                .single();
+    }
+
     /** Pushes vivos criados antes de {@code createdBefore}, os mais antigos primeiro. */
     public List<ChargeRef> findLiveOlderThan(Instant createdBefore, int limit) {
         return jdbcClient.sql("""

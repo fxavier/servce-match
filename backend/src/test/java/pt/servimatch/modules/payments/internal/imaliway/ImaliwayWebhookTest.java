@@ -56,7 +56,7 @@ class ImaliwayWebhookTest {
 
         assertThat(inbound).isInstanceOf(Inbound.Verified.class);
         Inbound.Verified verified = (Inbound.Verified) inbound;
-        assertThat(verified.eventId()).isEqualTo("evt-1");
+        assertThat(verified.eventId()).isEqualTo("evt_123456");
         assertThat(verified.eventType()).isEqualTo("payment.success");
         assertThat(verified.occurredAt()).isEqualTo(NOW);
         assertThat(verified.status()).isEqualTo(new ChargeStatus.Succeeded(NOW));
@@ -219,7 +219,7 @@ class ImaliwayWebhookTest {
 
     @Test
     void headerNamesAreCaseInsensitive() {
-        String body = ImaliwayFixtures.read("webhook-payment-success.json");
+        String body = "{\"type\":\"payment.pending\",\"data\":{}}";
         String timestamp = Long.toString(NOW.getEpochSecond());
 
         Inbound inbound = gateway.receive(bytes(body), Map.of("x-webhook-id", "evt-9", "x-webhook-timestamp", timestamp,
@@ -263,5 +263,72 @@ class ImaliwayWebhookTest {
         Inbound.Rejected rejected = (Inbound.Rejected) inbound;
         assertThat(rejected.malformed()).isFalse();
         assertThat(rejected.eventIdHint()).hasSize(100);
+    }
+
+    @Test
+    void theSignedBodyIdWinsOverTheUnsignedHeaderId() {
+        String body = "{\"id\":\"body-id\",\"type\":\"payment.pending\",\"data\":{}}";
+
+        Inbound.Verified verified = (Inbound.Verified) receive(body, NOW.getEpochSecond());
+
+        assertThat(verified.eventId()).isEqualTo("body-id");
+    }
+
+    @Test
+    void TODO_PAYTEK_theHeaderIdIsOnlyAFallbackWhenTheBodyHasNone() {
+        String body = "{\"type\":\"payment.pending\",\"data\":{}}";
+
+        Inbound.Verified verified = (Inbound.Verified) receive(body, NOW.getEpochSecond());
+
+        assertThat(verified.eventId()).isEqualTo("evt-1");
+    }
+
+    @Test
+    void aStatusOnlyInDataStatusIsStoredWithANormalisedEventType() {
+        String body = "{\"id\":\"e\",\"data\":{\"status\":\"SUCCESS\"}}";
+
+        Inbound.Verified verified = (Inbound.Verified) receive(body, NOW.getEpochSecond());
+
+        assertThat(verified.eventType()).isEqualTo("payment.success");
+    }
+
+    @Test
+    void onlyOneOfTheTimestampAndSignatureHeadersIsRejectedNotAnError() {
+        String body = ImaliwayFixtures.read("webhook-payment-success.json");
+        Map<String, String> full = ImaliwayFixtures.signedHeaders(HMAC_KEY, "evt-1", NOW.getEpochSecond(), body);
+
+        assertRejected(gateway.receive(bytes(body), Map.of("X-Webhook-Timestamp", full.get("X-Webhook-Timestamp"))));
+        assertRejected(gateway.receive(bytes(body), Map.of("X-Webhook-Signature", full.get("X-Webhook-Signature"))));
+        assertRejected(gateway.receive(bytes(body), Map.of()));
+    }
+
+    @Test
+    void theSignaturePrefixIsCaseInsensitive() {
+        String body = ImaliwayFixtures.read("webhook-payment-success.json");
+        String ts = Long.toString(NOW.getEpochSecond());
+
+        Inbound inbound = gateway.receive(bytes(body), Map.of("X-Webhook-Id", "evt-1", "X-Webhook-Timestamp", ts,
+                "X-Webhook-Signature", "SHA256=" + ImaliwayFixtures.hmac(HMAC_KEY, ts, body)));
+
+        assertThat(inbound).isInstanceOf(Inbound.Verified.class);
+    }
+
+    @Test
+    void theTimestampToleranceIsInclusiveAtExactlyFiveMinutesInBothDirections() {
+        String body = ImaliwayFixtures.read("webhook-payment-success.json");
+
+        assertThat(receive(body, NOW.minusSeconds(300).getEpochSecond())).isInstanceOf(Inbound.Verified.class);
+        assertThat(receive(body, NOW.plusSeconds(300).getEpochSecond())).isInstanceOf(Inbound.Verified.class);
+        assertRejected(receive(body, NOW.minusSeconds(301).getEpochSecond()));
+        assertRejected(receive(body, NOW.plusSeconds(301).getEpochSecond()));
+    }
+
+    @Test
+    void theEventIdLengthLimitIsExactlyTwoHundredCharacters() {
+        String ok = "{\"id\":\"" + "a".repeat(200) + "\",\"type\":\"payment.pending\",\"data\":{}}";
+        String tooLong = "{\"id\":\"" + "a".repeat(201) + "\",\"type\":\"payment.pending\",\"data\":{}}";
+
+        assertThat(receive(ok, NOW.getEpochSecond())).isInstanceOf(Inbound.Verified.class);
+        assertRejected(receive(tooLong, NOW.getEpochSecond()));
     }
 }

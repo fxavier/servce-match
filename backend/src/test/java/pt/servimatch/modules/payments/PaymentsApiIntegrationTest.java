@@ -167,7 +167,7 @@ class PaymentsApiIntegrationTest {
     }
 
     private void signedWebhook(String eventId, String type, String ref) throws Exception {
-        String body = "{\"id\":\"x\",\"type\":\"" + type + "\",\"data\":{\"partner_transaction_id\":\"" + ref + "\"}}";
+        String body = "{\"id\":\"" + eventId + "\",\"type\":\"" + type + "\",\"data\":{\"partner_transaction_id\":\"" + ref + "\"}}";
         long ts = Instant.now().getEpochSecond();
         mockMvc.perform(post("/v1/webhooks/payments/imaliway")
                         .header("X-Webhook-Id", eventId).header("X-Webhook-Timestamp", Long.toString(ts))

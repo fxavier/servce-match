@@ -132,14 +132,29 @@ final class ImaliwayWebhookVerifier {
         if (root == null || !root.isObject()) {
             return new Inbound.Rejected(Inbound.MALFORMED, hint(headerEventId));
         }
-        String eventId = !ImaliwayProperties.blank(headerEventId) ? headerEventId.trim() : text(root, "id");
+        // O id do corpo está coberto pela assinatura; o cabeçalho só como alternativa.
+        // TODO-PAYTEK: confirmar se X-Webhook-Id é assinado e qual dos dois é o id canónico.
+        String bodyId = text(root, "id");
+        String eventId = !ImaliwayProperties.blank(bodyId) ? bodyId.trim()
+                : (ImaliwayProperties.blank(headerEventId) ? null : headerEventId.trim());
         if (eventId == null || eventId.isBlank() || eventId.length() > MAX_EVENT_ID_LENGTH) {
             return new Inbound.Rejected(Inbound.MALFORMED, null);
         }
         JsonNode data = root.path("data");
         String type = text(root, "type") == null ? "" : text(root, "type").toLowerCase(Locale.ROOT);
         ChargeStatus status = statusFor(type, text(data, "status"), sentAt);
-        return new Inbound.Verified(eventId, correlate(data), status, sentAt, type);
+        return new Inbound.Verified(eventId, correlate(data), status, sentAt, canonicalType(status, type));
+    }
+
+    /** O tipo guardado tem de permitir reprocessar: quando o estado veio de {@code data.status}, normaliza-se. */
+    private static String canonicalType(ChargeStatus status, String rawType) {
+        return switch (status) {
+            case ChargeStatus.Succeeded s -> "payment.success";
+            case ChargeStatus.Failed f -> "payment.failed";
+            case ChargeStatus.Pending p -> "payment.pending";
+            case ChargeStatus.Expired e -> "payment.expired";
+            default -> rawType;
+        };
     }
 
     private static ChargeStatus statusFor(String type, String dataStatus, Instant at) {
