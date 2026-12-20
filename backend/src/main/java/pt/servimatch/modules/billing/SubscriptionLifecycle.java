@@ -122,20 +122,6 @@ public interface SubscriptionLifecycle {
      */
     PaymentApplication confirmPayment(UUID subscriptionId, Instant cycleStart, Instant paidAt, long paidAmountCents);
 
-    /**
-     * Conveniência de fixtures: confirma pelo <b>próprio</b> preço acordado, pelo que a verificação de
-     * montante é vazia. Nenhum caminho de produção a usa ({@code payments} passa o montante do pagamento);
-     * os testes de outros módulos devem migrar para a forma com montante, e este método sair.
-     *
-     * @deprecated sem verificação de montante; usar {@link #confirmPayment(UUID, Instant, Instant, long)}.
-     */
-    @Deprecated
-    default PaymentApplication confirmPayment(UUID subscriptionId, Instant cycleStart, Instant paidAt) {
-        long agreed = findById(subscriptionId).map(Subscription::agreedAmountCents)
-                .orElseThrow(() -> new IllegalArgumentException("Unknown subscription"));
-        return confirmPayment(subscriptionId, cycleStart, paidAt, agreed);
-    }
-
     /** Subscrições {@code ACTIVE} com período terminado e sem não-renovação — candidatas ao push de renovação. */
     List<UUID> findDueForRenewal(Instant now, int limit);
 

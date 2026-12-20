@@ -18,7 +18,7 @@ package pt.servimatch.modules.billing;
  * <p>Só um evento de pagamento verificado do gateway leva a {@code ACTIVE}.
  * {@code CANCELLED} é terminal: um pagamento tardio nunca a ressuscita, fica
  * registado e marcado para operações — ver {@code SubscriptionLifecycle}.
- * Não existe estado {@code EXPIRED}: nunca foi escrito (D29, emendado).
+ * Não existe estado {@code EXPIRED}: foi escrito pelo antigo job de fim de período e a V25 converteu essas linhas em {@code CANCELLED} (D29, emendado).
  */
 public enum SubscriptionStatus {
     PENDING,
