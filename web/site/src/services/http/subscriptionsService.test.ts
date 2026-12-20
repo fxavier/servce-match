@@ -94,6 +94,11 @@ describe.each([
     await expect(call()).rejects.toMatchObject({ status: 409, retryAfterSeconds: 600 });
   });
 
+  it('limita um Retry-After absurdo a 24 h (nunca Infinity)', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => conflict('9'.repeat(400))));
+    await expect(call()).rejects.toMatchObject({ retryAfterSeconds: 86_400 });
+  });
+
   it('sem Retry-After, ou com valor que não são segundos, não inventa prazo', async () => {
     vi.stubGlobal('fetch', vi.fn(() => conflict()));
     await expect(call()).rejects.toSatisfy((e: { retryAfterSeconds?: number }) => e.retryAfterSeconds === undefined);

@@ -37,7 +37,7 @@ export function SubscriptionManager({ subscription, checkoutInFlight = false }: 
   const [editingPayer, setEditingPayer] = useState(false);
 
   const gate = useConflictCooldown();
-  const payNow = usePayNow((outcome) => setPhase(phaseFor(outcome)), gate.capture);
+  const payNow = usePayNow((outcome) => setPhase(phaseFor(outcome)), (error) => gate.capture(error, 'payNow'));
   const requestPayNow = () => {
     gate.clear();
     payNow.mutate();

@@ -1,10 +1,12 @@
 import type { ConflictGate } from './useConflictCooldown';
 
-/** Aviso anunciado a leitores de ecrã (região viva); o texto só muda por minuto para não ser ruidoso. */
+/**
+ * Região viva sempre montada: leitores de ecrã só anunciam de forma fiável
+ * alterações de texto numa região que já existia. Vazia, fica fora da vista.
+ */
 export function ConflictNotice({ gate }: { gate: ConflictGate }) {
-  if (!gate.message) return null;
   return (
-    <p id={gate.messageId} role="status" aria-live="polite" className="text-body text-foreground">
+    <p id={gate.messageId} role="status" aria-live="polite" className={gate.message ? 'text-body text-foreground' : 'sr-only'}>
       {gate.message}
     </p>
   );

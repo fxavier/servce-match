@@ -119,11 +119,11 @@ export function PushCheckout({ plan, onPendingChange }: PushCheckoutProps) {
     mutationFn: (input: { digits: string; wallet: PaymentWallet }) =>
       services.subscriptions.create({ planId: plan.id, payerMsisdn: toMsisdn(input.digits), wallet: input.wallet }, crypto.randomUUID()),
     onSuccess: (checkout) => setPhase(phaseFor(checkout)),
-    onError: (error) => gate.capture(error),
+    onError: (error) => gate.capture(error, 'checkout'),
     // O número completo nunca é mostrado nem guardado depois de submetido.
     onSettled: () => setPayer((previous) => ({ ...previous, digits: '' })),
   });
-  const payNowMutation = usePayNow((outcome) => setPhase(phaseFor(outcome)), gate.capture);
+  const payNowMutation = usePayNow((outcome) => setPhase(phaseFor(outcome)), (error) => gate.capture(error, 'payNow'));
 
   function requestPayNow() {
     gate.clear();
