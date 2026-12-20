@@ -48,12 +48,24 @@ class ReconciliationCadenceCheckTest {
     }
 
     @Test
-    void aPerSecondCronIsAcceptedWithoutWalkingAWeekOfFireTimes() {
-        // 604 800 disparos numa semana: o teste exige que a verificação pare muito antes (amostra limitada).
-        org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(java.time.Duration.ofMillis(1000),
-                () -> ReconciliationCadenceCheck.verify("* * * * * *", NOW));
+    void aPerSecondCronIsAcceptedFromAnyStart() {
+        assertThatCode(() -> ReconciliationCadenceCheck.verify("* * * * * *", NOW)).doesNotThrowAnyException();
+        assertThatCode(() -> ReconciliationCadenceCheck.verify("* * * * * *", NOW.withHour(23))).doesNotThrowAnyException();
     }
 
+    @Test
+    void theVerdictOfADenseThenSparseCronDoesNotDependOnTheStartTime() {
+        // 36 000 disparos por dia, depois um intervalo de 14 h: rejeitado de qualquer hora de arranque.
+        assertThatThrownBy(() -> ReconciliationCadenceCheck.verify("* * 0-9 * * *", NOW.withHour(0).withMinute(0)))
+                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> ReconciliationCadenceCheck.verify("* * 0-9 * * *", NOW.withHour(8)))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void aWeekdaysOnlyCronIsRejectedForItsWeekendGap() {
+        assertThatThrownBy(() -> ReconciliationCadenceCheck.verify("* * * * * MON-FRI", NOW)).isInstanceOf(IllegalStateException.class);
+    }
     @Test
     void aSparseWindowAfterADenseOneIsStillCaught() {
         assertThatThrownBy(() -> ReconciliationCadenceCheck.verify("* * 0-3 * * *", NOW)).isInstanceOf(IllegalStateException.class);

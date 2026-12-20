@@ -22,18 +22,16 @@ class ReconciliationCadenceCheck {
     /** Janela que cobre qualquer cron semanal (dia da semana incluído). */
     private static final Duration CYCLE = Duration.ofDays(7);
 
-    /**
-     * Teto de disparos examinados: um cron por segundo teria 604 800 numa semana. 20 000 cobrem mais de
-     * 5 h de disparos por segundo, o bastante para ver um intervalo largo que se siga (ex.: só nas horas 0-3).
-     * ponytail: não prova intervalos além da amostra; um cron denso durante dias e raro depois escapa.
-     */
-    private static final int MAX_FIRES = 20_000;
-
     ReconciliationCadenceCheck(@Value(ReconciliationJob.CRON) String cron) {
         verify(cron, ZonedDateTime.now(BillingCalendar.ZONE));
     }
 
-    /** O pior intervalo da janela de 7 dias (não o próximo) tem de caber na folga; o veredicto não depende de {@code from}. */
+    /**
+     * O pior intervalo (não o próximo) tem de caber na folga. Percorre todos os disparos de 7 dias, sem teto: uma
+     * semana de disparos por segundo são ~600 mil passos (dezenas de ms). Todo o intervalo de um cron periódico
+     * semanal começa dentro de qualquer janela de 7 dias, logo o veredicto não depende de {@code from}; pára no
+     * primeiro intervalo que quebra a regra.
+     */
     static void verify(String cron, ZonedDateTime from) {
         if (Scheduled.CRON_DISABLED.equals(cron.trim())) {
             throw new IllegalStateException("Payment reconciliation must not be disabled");
@@ -42,8 +40,7 @@ class ReconciliationCadenceCheck {
         ZonedDateTime end = from.plus(CYCLE);
         ZonedDateTime previous = expression.next(from);
         Duration worst = null;
-        int fires = 0;
-        while (previous != null && previous.isBefore(end) && fires++ < MAX_FIRES) {
+        while (previous != null && previous.isBefore(end)) {
             ZonedDateTime next = expression.next(previous);
             if (next == null) {
                 break;
