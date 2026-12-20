@@ -262,4 +262,62 @@ class AdminPaymentReviewIntegrationTest {
         mockMvc.perform(get("/v1/admin/payments").param("cursor", "not-a-cursor").with(as("ADMIN")))
                 .andExpect(status().isBadRequest());
     }
+
+    @Test
+    void aResolvedStuckPushSettledWithAWrongAmountIsReopenedInTheQueueWithTheNewReason() throws Exception {
+        Subscription active = h.activeEndedAgo(Duration.ofHours(1));
+        ChargeRef ref = pushFor(active);
+        h.clock.advance(Duration.ofHours(3));
+        h.applier.apply(ref, new ChargeStatus.Unreachable("transport"));
+        UUID paymentId = h.payment(ref).id();
+        resolve(paymentId, resolution("NO_ACTION_NEEDED", "looked at it"), as("ADMIN")).andExpect(status().isOk());
+        h.jdbc.sql("UPDATE subscription SET agreed_amount_cents = 9900 WHERE id = :id").param("id", active.id()).update();
+
+        h.applier.apply(ref, new ChargeStatus.Succeeded(h.clock.instant()));
+
+        String json = mockMvc.perform(get("/v1/admin/payments").param("requiresManualReview", "true").param("limit", "100")
+                        .with(as("ADMIN"))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String path = "$.items[?(@.id=='" + paymentId + "')]";
+        assertThat(JsonPath.<List<String>>read(json, path + ".reviewReason")).containsExactly("AMOUNT_MISMATCH");
+        assertThat(JsonPath.<List<Object>>read(json, path + ".resolution")).containsExactly((Object) null);
+        assertThat(h.jdbc.sql("SELECT count(*) FROM payment WHERE id = :id AND review_outcome IS NULL AND reviewed_by IS NULL "
+                        + "AND reviewed_at IS NULL AND review_note IS NULL").param("id", paymentId).query(Long.class).single()).isEqualTo(1L);
+        // E volta a poder ser resolvido.
+        resolve(paymentId, resolution("REFUNDED_EXTERNALLY", "refunded"), as("ADMIN")).andExpect(status().isOk());
+    }
+
+    @Test
+    void aResolvedStuckPushSettledCleanlyStaysResolved() throws Exception {
+        ChargeRef ref = pushFor(h.pending(4500));
+        h.clock.advance(Duration.ofHours(3));
+        h.applier.apply(ref, new ChargeStatus.Unreachable("transport"));
+        UUID paymentId = h.payment(ref).id();
+        resolve(paymentId, resolution("NO_ACTION_NEEDED", "looked at it"), as("ADMIN")).andExpect(status().isOk());
+
+        h.applier.apply(ref, new ChargeStatus.Succeeded(h.clock.instant()));
+
+        resolve(paymentId, resolution("NO_ACTION_NEEDED", "again"), as("ADMIN"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.type").value("https://errors.servimatch.pt/payment-review-already-resolved"));
+        assertThat(h.jdbc.sql("SELECT review_reason || '|' || review_note FROM payment WHERE id = :id").param("id", paymentId)
+                .query(String.class).single()).isEqualTo("STUCK_LIVE_PUSH|looked at it");
+    }
+
+    @Test
+    void aResolvedPaymentOfACycleLaterDuplicatedIsReopenedAsDuplicatePayment() throws Exception {
+        Subscription subscription = h.pending(4500);
+        ChargeRef first = pushFor(subscription);
+        h.applier.apply(first, new ChargeStatus.Expired());
+        ChargeRef second = pushFor(subscription);
+        h.clock.advance(Duration.ofHours(3));
+        h.applier.apply(second, new ChargeStatus.Unreachable("transport"));
+        UUID secondId = h.payment(second).id();
+        resolve(secondId, resolution("NO_ACTION_NEEDED", "stuck, checked"), as("ADMIN")).andExpect(status().isOk());
+        h.applier.apply(first, new ChargeStatus.Succeeded(h.clock.instant()));
+
+        h.applier.apply(second, new ChargeStatus.Succeeded(h.clock.instant().plusSeconds(1)));
+
+        assertThat(h.jdbc.sql("SELECT review_reason || '|' || (review_outcome IS NULL) FROM payment WHERE id = :id")
+                .param("id", secondId).query(String.class).single()).isEqualTo("DUPLICATE_PAYMENT|true");
+    }
 }
