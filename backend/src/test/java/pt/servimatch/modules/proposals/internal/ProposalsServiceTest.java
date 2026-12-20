@@ -25,6 +25,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -64,12 +65,26 @@ class ProposalsServiceTest {
     }
 
     @Test
+    void createRejectsAnyCurrencyOtherThanMzn() {
+        for (String currency : new String[] {"EUR", "USD", "mzn"}) {
+            CreateProposalRequest request = new CreateProposalRequest(new MoneyDto(1000L, currency), "desc", null, null);
+
+            assertThatThrownBy(() -> service.create(requestId, providerUserId, request))
+                    .isInstanceOfSatisfying(ErrorResponseException.class,
+                            ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+        }
+
+        verify(repository, never()).insert(any(), any(), anyLong(), any(), any(), any(), any());
+        verify(providersApi, never()).ensureProvisioned(any());
+    }
+
+    @Test
     void createRejectsProviderWithoutActiveSubscription() {
         when(providersApi.ensureProvisioned(providerUserId)).thenReturn(providerId);
         when(providersApi.checkEligibility(providerId))
                 .thenReturn(Optional.of(new ProvidersApi.ProviderEligibility(providerId, true, false)));
 
-        CreateProposalRequest request = new CreateProposalRequest(new MoneyDto(1000L, "EUR"), "desc", null, null);
+        CreateProposalRequest request = new CreateProposalRequest(new MoneyDto(1000L, "MZN"), "desc", null, null);
 
         assertThatThrownBy(() -> service.create(requestId, providerUserId, request))
                 .isInstanceOfSatisfying(ErrorResponseException.class,
@@ -81,7 +96,7 @@ class ProposalsServiceTest {
     @Test
     void acceptHappyPathConfirmsRequestAndPublishesEvent() {
         ProposalRow proposal = new ProposalRow(
-                proposalIdFixture(), requestId, providerId, 5000L, "EUR", "desc", 3, null, "SENT", Instant.now());
+                proposalIdFixture(), requestId, providerId, 5000L, "MZN", "desc", 3, null, "SENT", Instant.now());
         when(repository.findById(proposal.id())).thenReturn(Optional.of(proposal));
         when(requestsApi.get(requestId))
                 .thenReturn(Optional.of(new RequestsApi.RequestSummary(requestId, customerId, UUID.randomUUID(), ServiceRequestStatus.IN_NEGOTIATION)));
@@ -99,7 +114,7 @@ class ProposalsServiceTest {
     @Test
     void acceptFailsWithConflictWhenProposalLostTheRaceToAnotherAcceptance() {
         ProposalRow proposal = new ProposalRow(
-                proposalIdFixture(), requestId, providerId, 5000L, "EUR", "desc", 3, null, "SENT", Instant.now());
+                proposalIdFixture(), requestId, providerId, 5000L, "MZN", "desc", 3, null, "SENT", Instant.now());
         when(repository.findById(proposal.id())).thenReturn(Optional.of(proposal));
         when(requestsApi.get(requestId))
                 .thenReturn(Optional.of(new RequestsApi.RequestSummary(requestId, customerId, UUID.randomUUID(), ServiceRequestStatus.IN_NEGOTIATION)));
@@ -117,7 +132,7 @@ class ProposalsServiceTest {
     @Test
     void acceptRejectsNonOwnerOfRequest() {
         ProposalRow proposal = new ProposalRow(
-                proposalIdFixture(), requestId, providerId, 5000L, "EUR", "desc", 3, null, "SENT", Instant.now());
+                proposalIdFixture(), requestId, providerId, 5000L, "MZN", "desc", 3, null, "SENT", Instant.now());
         when(repository.findById(proposal.id())).thenReturn(Optional.of(proposal));
         UUID someoneElse = UUID.randomUUID();
         when(requestsApi.get(requestId))
@@ -152,7 +167,7 @@ class ProposalsServiceTest {
     void listMineDelegatesOwnerToTheRepository() {
         when(providersApi.findProviderIdByUserId(providerUserId)).thenReturn(Optional.of(providerId));
         ProposalRow proposal = new ProposalRow(
-                proposalIdFixture(), requestId, providerId, 5000L, "EUR", "desc", 3, null, "SENT", Instant.now());
+                proposalIdFixture(), requestId, providerId, 5000L, "MZN", "desc", 3, null, "SENT", Instant.now());
         when(repository.findPageForProvider(eq(providerId), any(), any(), eq(21))).thenReturn(List.of(proposal));
         when(providersApi.summary(providerId)).thenReturn(Optional.empty());
 
@@ -167,9 +182,9 @@ class ProposalsServiceTest {
     void listMineResolvesProviderSummaryOnceForTheWholePage() {
         when(providersApi.findProviderIdByUserId(providerUserId)).thenReturn(Optional.of(providerId));
         ProposalRow proposalA = new ProposalRow(
-                proposalIdFixture(), requestId, providerId, 5000L, "EUR", "desc", 3, null, "SENT", Instant.now());
+                proposalIdFixture(), requestId, providerId, 5000L, "MZN", "desc", 3, null, "SENT", Instant.now());
         ProposalRow proposalB = new ProposalRow(
-                proposalIdFixture(), UUID.randomUUID(), providerId, 6000L, "EUR", "desc", 3, null, "SENT", Instant.now());
+                proposalIdFixture(), UUID.randomUUID(), providerId, 6000L, "MZN", "desc", 3, null, "SENT", Instant.now());
         when(repository.findPageForProvider(eq(providerId), any(), any(), eq(21))).thenReturn(List.of(proposalA, proposalB));
         when(providersApi.summary(providerId)).thenReturn(Optional.empty());
 

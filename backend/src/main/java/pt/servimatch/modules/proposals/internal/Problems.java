@@ -15,6 +15,10 @@ final class Problems {
         return of(HttpStatus.NOT_FOUND, ProblemType.NOT_FOUND, "Não encontrado", detail);
     }
 
+    static ErrorResponseException badRequest(String detail) {
+        return of(HttpStatus.BAD_REQUEST, ProblemType.VALIDATION, "Parâmetros inválidos", detail);
+    }
+
     static ErrorResponseException conflict(String detail) {
         return of(HttpStatus.CONFLICT, ProblemType.CONFLICT, "Conflito de estado", detail);
     }
