@@ -6,10 +6,11 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Espelha o schema {@code Subscription} do contrato ({@code docs/api/openapi.yaml},
- * {@code GET /v1/subscriptions/me}). {@code currentPeriodStart}/{@code currentPeriodEnd}
- * ficam a {@code null} para uma subscrição ainda {@code PENDING} (nunca teve
- * período) — o schema não os marca como {@code required}.
+ * Espelha o schema {@code Subscription} do contrato ({@code docs/api/openapi.yaml}).
+ * {@code currentPeriodStart}/{@code currentPeriodEnd} ficam a {@code null} para uma
+ * subscrição ainda {@code PENDING} (nunca teve período); {@code payer} é sempre a
+ * forma <b>mascarada</b> e {@code graceEndsAt} só existe em {@code PAST_DUE}
+ * (ADR-0018 D13).
  *
  * <p>Este DTO não é usado para decidir nada: é uma cópia dos factos da
  * subscrição para o prestador ver. O <em>gating</em> em si nunca lê este
@@ -24,7 +25,10 @@ public record SubscriptionResponse(
         String status,
         Instant currentPeriodStart,
         Instant currentPeriodEnd,
-        boolean cancelAtPeriodEnd) {
+        boolean cancelAtPeriodEnd,
+        MoneyDto agreedPrice,
+        MaskedPayerDto payer,
+        Instant graceEndsAt) {
 
     public static SubscriptionResponse from(Subscription subscription) {
         return new SubscriptionResponse(
@@ -34,6 +38,10 @@ public record SubscriptionResponse(
                 subscription.status().name(),
                 subscription.currentPeriodStart(),
                 subscription.currentPeriodEnd(),
-                subscription.cancelAtPeriodEnd());
+                subscription.cancelAtPeriodEnd(),
+                subscription.agreedAmountCents() == null ? null
+                        : new MoneyDto(subscription.agreedAmountCents(), subscription.agreedCurrency()),
+                subscription.payer() == null ? null : MaskedPayerDto.from(subscription.payer()),
+                subscription.graceEndsAt());
     }
 }

@@ -16,6 +16,17 @@ public final class BillingCalendar {
     /** Período de graça depois do fim do período anterior (ADR-0018 D4). */
     public static final Duration GRACE = Duration.ofDays(3);
 
+    /**
+     * Tolerância de pagamento tardio (ledger D28): um pagamento de renovação é
+     * aceite até {@code grace_ends_at + tolerância}, e o {@code GraceExpiryJob}
+     * só cancela depois disso. Igual ao TTL do push (ADR-0018 D17): um push
+     * enviado ainda dentro da graça pode sempre concluir. É a <b>única</b>
+     * constante — {@code payments} deriva o TTL do push daqui, nunca de um
+     * segundo literal. A visibilidade continua a terminar em
+     * {@code grace_ends_at} (D13).
+     */
+    public static final Duration LATE_PAYMENT_TOLERANCE = Duration.ofMinutes(15);
+
     private BillingCalendar() {
     }
 

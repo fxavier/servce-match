@@ -63,11 +63,15 @@ class SubscriptionVisibilityGraceTest {
     }
 
     @Test
-    @SuppressWarnings("removal")
     void pastDueWithoutGraceAndWithEndedPeriodIsHidden() {
-        // Caminho antigo (deprecated): PAST_DUE sem grace_ends_at. Falha fechada: NULL nega.
+        // Falha fechada: grace_ends_at NULL nega. A transição que o escreve é a do teste
+        // pastDueInsideGraceIsVisibleAfterPeriodEndAndHiddenOnceGraceHasPassed; o UPDATE só
+        // reproduz a linha sem graça (a CHECK da migração só proíbe graça fora de PAST_DUE).
         Subscription s = activeEnded(Duration.ofHours(1));
-        lifecycle.markPastDue(s.id(), Instant.now());
+        lifecycle.beginCharge(s.id(), Instant.now());
+        assertThat(visibleViaFragment(s.providerId())).isTrue();
+        jdbc.sql("UPDATE subscription SET grace_ends_at = NULL WHERE id = :id").param("id", s.id()).update();
+
         Subscription pastDue = lifecycle.findById(s.id()).orElseThrow();
         assertThat(pastDue.status()).isEqualTo(SubscriptionStatus.PAST_DUE);
         assertThat(pastDue.graceEndsAt()).isNull();

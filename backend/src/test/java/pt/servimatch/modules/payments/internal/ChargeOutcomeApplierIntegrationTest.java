@@ -1,0 +1,207 @@
+package pt.servimatch.modules.payments.internal;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import pt.servimatch.modules.billing.BillingCalendar;
+import pt.servimatch.modules.billing.Subscription;
+import pt.servimatch.modules.billing.SubscriptionStatus;
+import pt.servimatch.modules.billing.events.SubscriptionActivated;
+import pt.servimatch.modules.billing.events.SubscriptionPastDue;
+import pt.servimatch.modules.payments.ChargeRef;
+import pt.servimatch.modules.payments.ChargeStatus;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/** O único aplicador de desfechos: ordem não garantida, repetição, estado terminal e dinheiro duplicado. */
+class ChargeOutcomeApplierIntegrationTest {
+
+    private final PaymentsHarness h = new PaymentsHarness();
+
+    @AfterEach
+    void close() {
+        h.close();
+    }
+
+    private ChargeRef pushFor(Subscription subscription) {
+        h.charging.charge(subscription.id());
+        return h.liveRefOf(subscription.id());
+    }
+
+    private boolean flagged(ChargeRef ref) {
+        return h.payment(ref).requiresManualReview();
+    }
+
+    @Test
+    void successActivatesFromThePaymentTimeAndRepeatedSuccessHasNoSecondEffect() {
+        Subscription subscription = h.pending(4500);
+        ChargeRef ref = pushFor(subscription);
+        Instant paidAt = h.clock.instant().plusSeconds(30);
+
+        h.applier.apply(ref, new ChargeStatus.Succeeded(paidAt));
+        h.applier.apply(ref, new ChargeStatus.Succeeded(paidAt.plusSeconds(5)));
+
+        Subscription active = h.reload(subscription.id());
+        assertThat(active.status()).isEqualTo(SubscriptionStatus.ACTIVE);
+        assertThat(active.currentPeriodStart()).isEqualTo(paidAt);
+        assertThat(active.currentPeriodEnd()).isEqualTo(BillingCalendar.addInterval(paidAt, "MONTHLY"));
+        assertThat(h.payment(ref).status()).isEqualTo("SUCCEEDED");
+        assertThat(flagged(ref)).isFalse();
+        assertThat(h.eventsOf(SubscriptionActivated.class)).hasSize(1);
+    }
+
+    @Test
+    void aLateFailedNeverRegressesASucceededPaymentAndALatePendingNeverReopensIt() {
+        Subscription subscription = h.pending(4500);
+        ChargeRef ref = pushFor(subscription);
+        h.applier.apply(ref, new ChargeStatus.Succeeded(h.clock.instant()));
+
+        h.applier.apply(ref, new ChargeStatus.Failed("REJECTED"));
+        h.applier.apply(ref, new ChargeStatus.Pending());
+        h.applier.apply(ref, new ChargeStatus.Expired());
+
+        assertThat(h.payment(ref).status()).isEqualTo("SUCCEEDED");
+        assertThat(h.reload(subscription.id()).status()).isEqualTo(SubscriptionStatus.ACTIVE);
+    }
+
+    @Test
+    void successAfterAFailedEventIsStillMoneyReceivedAndActivates() {
+        Subscription subscription = h.pending(4500);
+        ChargeRef ref = pushFor(subscription);
+        h.applier.apply(ref, new ChargeStatus.Failed("REJECTED"));
+        h.applier.apply(ref, new ChargeStatus.Expired());
+
+        h.applier.apply(ref, new ChargeStatus.Succeeded(h.clock.instant()));
+
+        assertThat(h.payment(ref).status()).isEqualTo("SUCCEEDED");
+        assertThat(h.reload(subscription.id()).status()).isEqualTo(SubscriptionStatus.ACTIVE);
+    }
+
+    @Test
+    void failureOfARenewalKeepsPastDueInsideGraceAndNeverCancels() {
+        Subscription active = h.activeEndedAgo(Duration.ofHours(1));
+        ChargeRef ref = pushFor(active);
+
+        h.applier.apply(ref, new ChargeStatus.Failed("INSUFFICIENT_BALANCE"));
+
+        Subscription after = h.reload(active.id());
+        assertThat(after.status()).isEqualTo(SubscriptionStatus.PAST_DUE);
+        assertThat(after.graceEndsAt()).isNotNull();
+        assertThat(h.payment(ref).status()).isEqualTo("FAILED");
+    }
+
+    @Test
+    void renewalSuccessInsideGraceActivatesWithTheAnchoredPeriod() {
+        Subscription active = h.activeEndedAgo(Duration.ofHours(1));
+        Instant previousEnd = active.currentPeriodEnd();
+        ChargeRef ref = pushFor(active);
+
+        h.applier.apply(ref, new ChargeStatus.Succeeded(h.clock.instant().plus(Duration.ofDays(1))));
+
+        Subscription renewed = h.reload(active.id());
+        assertThat(renewed.status()).isEqualTo(SubscriptionStatus.ACTIVE);
+        assertThat(renewed.currentPeriodStart()).isEqualTo(previousEnd);
+        assertThat(renewed.currentPeriodEnd()).isEqualTo(BillingCalendar.addInterval(previousEnd, "MONTHLY"));
+        assertThat(renewed.graceEndsAt()).isNull();
+        assertThat(flagged(ref)).isFalse();
+    }
+
+    @Test
+    void successAfterTheSubscriptionWasCancelledIsRecordedFlaggedAndDoesNotReactivate() {
+        Subscription active = h.activeEndedAgo(Duration.ofHours(1));
+        ChargeRef ref = pushFor(active);
+        h.lifecycle.declareNonRenewal(active.id());
+        new pt.servimatch.modules.billing.internal.NonRenewalPeriodEndJob(h.subscriptionRepository,
+                (org.springframework.context.ApplicationEventPublisher) h.events::add, h.clock).run();
+        assertThat(h.reload(active.id()).status()).isEqualTo(SubscriptionStatus.CANCELLED);
+        h.events.clear();
+
+        h.applier.apply(ref, new ChargeStatus.Succeeded(h.clock.instant()));
+
+        assertThat(h.payment(ref).status()).isEqualTo("SUCCEEDED");
+        assertThat(flagged(ref)).isTrue();
+        assertThat(h.reload(active.id()).status()).isEqualTo(SubscriptionStatus.CANCELLED);
+        assertThat(h.eventsOf(SubscriptionActivated.class)).isEmpty();
+    }
+
+    @Test
+    void renewalSuccessBeyondGracePlusToleranceIsFlaggedForOperations() {
+        Subscription active = h.activeEndedAgo(Duration.ofHours(1));
+        ChargeRef ref = pushFor(active);
+        Instant tooLate = h.reload(active.id()).graceEndsAt().plus(BillingCalendar.LATE_PAYMENT_TOLERANCE).plusSeconds(60);
+
+        h.applier.apply(ref, new ChargeStatus.Succeeded(tooLate));
+
+        assertThat(flagged(ref)).isTrue();
+        assertThat(h.reload(active.id()).status()).isEqualTo(SubscriptionStatus.PAST_DUE);
+        assertThat(h.eventsOf(SubscriptionActivated.class)).isEmpty();
+    }
+
+    @Test
+    void aSecondPaymentForAnAlreadyPaidCycleIsFlaggedAsADuplicate() {
+        Subscription subscription = h.pending(4500);
+        ChargeRef first = pushFor(subscription);
+        h.applier.apply(first, new ChargeStatus.Expired());
+        ChargeRef second = pushFor(subscription);
+        h.applier.apply(first, new ChargeStatus.Succeeded(h.clock.instant()));
+
+        h.applier.apply(second, new ChargeStatus.Succeeded(h.clock.instant().plusSeconds(1)));
+
+        assertThat(flagged(first)).isFalse();
+        assertThat(flagged(second)).isTrue();
+        assertThat(h.eventsOf(SubscriptionActivated.class)).hasSize(1);
+    }
+
+    @Test
+    void expiredClosesALivePushAndFreesTheCycle() {
+        Subscription subscription = h.pending(4500);
+        ChargeRef ref = pushFor(subscription);
+
+        h.applier.apply(ref, new ChargeStatus.Expired());
+
+        assertThat(h.payment(ref).status()).isEqualTo("EXPIRED");
+        assertThat(h.reload(subscription.id()).status()).isEqualTo(SubscriptionStatus.PENDING);
+    }
+
+    @Test
+    void notFoundFailsASubmittingRowOnlyOnceItIsOldEnoughAndUnreachableChangesNothing() {
+        Subscription subscription = h.pending(4500);
+        h.gateway.willRespond(new ChargeStatus.Unreachable("transport"));
+        h.charging.charge(subscription.id());
+        ChargeRef ref = h.liveRefOf(subscription.id());
+
+        h.applier.apply(ref, new ChargeStatus.NotFound());
+        assertThat(h.payment(ref).status()).isEqualTo("SUBMITTING");
+        h.clock.advance(Duration.ofMinutes(11));
+        h.applier.apply(ref, new ChargeStatus.Unreachable("x"));
+        assertThat(h.payment(ref).status()).isEqualTo("SUBMITTING");
+        h.applier.apply(ref, new ChargeStatus.NotFound());
+
+        assertThat(h.payment(ref).status()).isEqualTo("FAILED");
+        assertThat(h.reload(subscription.id()).status()).isEqualTo(SubscriptionStatus.PENDING);
+        assertThat(h.eventsOf(SubscriptionPastDue.class)).isEmpty();
+    }
+
+    @Test
+    void anUnknownReferenceIsIgnored() {
+        h.applier.apply(new ChargeRef("ZZZZZZZZZZZZ"), new ChargeStatus.Succeeded(Instant.now()));
+
+        assertThat(h.events).isEmpty();
+    }
+
+    @Test
+    void settleExpiredClosesPendingAndNotFoundButLeavesUnreachableLive() {
+        Subscription subscription = h.pending(4500);
+        ChargeRef ref = pushFor(subscription);
+
+        h.applier.settleExpired(ref, new ChargeStatus.Unreachable("x"));
+        assertThat(h.payment(ref).status()).isEqualTo("PENDING");
+        h.applier.settleExpired(ref, new ChargeStatus.NotFound());
+
+        assertThat(h.payment(ref).status()).isEqualTo("EXPIRED");
+        assertThat(subscription.id()).isNotEqualTo(UUID.randomUUID());
+    }
+}

@@ -26,33 +26,6 @@ public class JdbcSubscriptionRepository {
         this.jdbcClient = jdbcClient;
     }
 
-    /**
-     * Cria uma subscrição {@code PENDING}, ou devolve vazio se o prestador já
-     * tiver uma não-terminal.
-     *
-     * <p>{@code ON CONFLICT DO NOTHING} sobre o índice parcial
-     * {@code uq_subscription_provider_non_terminal}, e <b>não</b> um
-     * {@code INSERT} que rebenta e se apanha: em Postgres uma violação de
-     * restrição aborta a transação inteira, e qualquer consulta seguinte na
-     * mesma transação falha com "current transaction is aborted". Um bloco
-     * {@code catch} que tentasse ler a linha vencedora seria código morto.
-     * Assim a corrida resolve-se sem exceção e a transação continua utilizável.
-     */
-    public Optional<Subscription> insertPending(UUID providerId, UUID planId, String gateway) {
-        UUID id = UUID.randomUUID();
-        int inserted = jdbcClient.sql("""
-                        INSERT INTO subscription (id, provider_id, plan_id, status, gateway)
-                        VALUES (:id, :providerId, :planId, 'PENDING', :gateway)
-                        ON CONFLICT (provider_id) WHERE status IN ('PENDING', 'ACTIVE', 'PAST_DUE') DO NOTHING
-                        """)
-                .param("id", id)
-                .param("providerId", providerId)
-                .param("planId", planId)
-                .param("gateway", gateway)
-                .update();
-        return inserted == 0 ? Optional.empty() : findById(id);
-    }
-
     public Optional<Subscription> findById(UUID id) {
         return jdbcClient.sql(SELECT + " WHERE id = :id")
                 .param("id", id)
@@ -61,22 +34,6 @@ public class JdbcSubscriptionRepository {
     }
 
     /** Subscrição em estado não-terminal do prestador (no máximo uma, por constraint). */
-    /**
-     * Reaponta uma subscrição ainda {@code PENDING} ao plano e gateway
-     * pedidos. A guarda {@code status = 'PENDING'} é parte da instrução: uma
-     * subscrição já paga nunca muda de plano por um pedido de checkout — se
-     * alguém a ativou entretanto, o {@code UPDATE} não aplica e devolve-se a
-     * linha como está.
-     */
-    public Subscription repointPending(UUID id, UUID planId, String gateway) {
-        jdbcClient.sql("UPDATE subscription SET plan_id = :planId, gateway = :gateway WHERE id = :id AND status = 'PENDING'")
-                .param("planId", planId)
-                .param("gateway", gateway)
-                .param("id", id)
-                .update();
-        return findById(id).orElseThrow();
-    }
-
     public Optional<Subscription> findNonTerminalByProvider(UUID providerId) {
         return jdbcClient.sql(SELECT + " WHERE provider_id = :providerId AND status IN ('PENDING','ACTIVE','PAST_DUE')")
                 .param("providerId", providerId)
@@ -125,21 +82,6 @@ public class JdbcSubscriptionRepository {
                 .single());
     }
 
-    public Optional<Subscription> findByGatewaySubscriptionId(String gateway, String gatewaySubscriptionId) {
-        return jdbcClient.sql(SELECT + " WHERE gateway = :gateway AND gateway_subscription_id = :gatewaySubscriptionId")
-                .param("gateway", gateway)
-                .param("gatewaySubscriptionId", gatewaySubscriptionId)
-                .query(JdbcSubscriptionRepository::mapRow)
-                .optional();
-    }
-
-    public List<Subscription> findExpiredCandidates(Instant now) {
-        return jdbcClient.sql(SELECT + " WHERE status = 'ACTIVE' AND current_period_end IS NOT NULL AND current_period_end < :now")
-                .param("now", Timestamp.from(now))
-                .query(JdbcSubscriptionRepository::mapRow)
-                .list();
-    }
-
     public List<Subscription> findByStatus(SubscriptionStatus status) {
         return jdbcClient.sql(SELECT + " WHERE status = :status")
                 .param("status", status.name())
@@ -147,61 +89,19 @@ public class JdbcSubscriptionRepository {
                 .list();
     }
 
-    public List<Subscription> findPastDueCandidates() {
-        return jdbcClient.sql(SELECT + " WHERE status = 'PAST_DUE'")
-                .query(JdbcSubscriptionRepository::mapRow)
-                .list();
-    }
-
-    public Subscription attachGatewayIds(UUID id, String gatewayCustomerId, String gatewaySubscriptionId) {
-        jdbcClient.sql("""
-                        UPDATE subscription
-                        SET gateway_customer_id = COALESCE(:customerId, gateway_customer_id),
-                            gateway_subscription_id = COALESCE(:gatewaySubscriptionId, gateway_subscription_id)
-                        WHERE id = :id
-                        """)
-                .param("customerId", gatewayCustomerId)
-                .param("gatewaySubscriptionId", gatewaySubscriptionId)
-                .param("id", id)
-                .update();
-        return findById(id).orElseThrow();
-    }
-
-    /**
-     * Transição condicional: só aplica se o estado atual estiver em
-     * {@code fromStatuses} — guarda de invariante contra eventos tardios
-     * que tentem mover uma subscrição já terminal ({@code EXPIRED}/
-     * {@code CANCELLED}) ou já no estado-alvo por outra via. Devolve
-     * {@code true} apenas se a linha foi de facto alterada.
-     */
-    public boolean transition(UUID id, List<SubscriptionStatus> fromStatuses, SubscriptionStatus to,
-                               Instant periodStart, Instant periodEnd, Boolean cancelAtPeriodEnd) {
-        String placeholders = String.join(",", fromStatuses.stream().map(s -> "'" + s.name() + "'").toList());
-        int updated = jdbcClient.sql("""
-                        UPDATE subscription
-                        SET status = :to,
-                            current_period_start = COALESCE(:periodStart, current_period_start),
-                            current_period_end = COALESCE(:periodEnd, current_period_end),
-                            cancel_at_period_end = COALESCE(:cancelAtPeriodEnd, cancel_at_period_end),
-                            grace_ends_at = CASE WHEN :to = 'PAST_DUE' THEN grace_ends_at ELSE NULL END
-                        WHERE id = :id AND status IN (%s)
-                        """.formatted(placeholders))
-                .param("to", to.name())
-                .param("periodStart", periodStart == null ? null : Timestamp.from(periodStart))
-                .param("periodEnd", periodEnd == null ? null : Timestamp.from(periodEnd))
-                .param("cancelAtPeriodEnd", cancelAtPeriodEnd)
-                .param("id", id)
-                .update();
-        return updated > 0;
-    }
-
     // --- ADR-0018: pagador, preço acordado, ciclo de renovação ---
 
     /**
      * Cria uma {@code PENDING} com o preço acordado = preço do plano neste
      * instante (D8) e o pagador (D5); vazio se o prestador já tiver uma
-     * não-terminal ({@code ON CONFLICT DO NOTHING}, ver {@link #insertPending}).
-     * {@code gateway} fica com o {@code DEFAULT} da base de dados.
+     * não-terminal.
+     *
+     * <p>{@code ON CONFLICT DO NOTHING} sobre o índice parcial
+     * {@code uq_subscription_provider_non_terminal}, e <b>não</b> um
+     * {@code INSERT} que rebenta e se apanha: em Postgres uma violação de
+     * restrição aborta a transação inteira e a leitura da linha vencedora, na
+     * mesma transação, falharia. A coluna {@code gateway} fica com o
+     * {@code DEFAULT} da base de dados (a coluna cai no plano 011).
      */
     public Optional<Subscription> insertPending(UUID providerId, UUID planId, PayerAccount payer) {
         UUID id = UUID.randomUUID();
@@ -291,17 +191,24 @@ public class JdbcSubscriptionRepository {
 
     /**
      * Aplica o pagamento de um ciclo de renovação: só se o ciclo ainda for o
-     * corrente ({@code current_period_end = cycleStart}, âncora fixa — D15).
+     * corrente ({@code current_period_end = cycleStart}, âncora fixa — D15) e
+     * a subscrição estiver {@code ACTIVE} ou {@code PAST_DUE} com
+     * {@code paidAt < grace_ends_at + tolerância} (D28). O resultado depende só
+     * da linha e de {@code paidAt}, nunca de o {@code GraceExpiryJob} já ter
+     * corrido.
      */
-    public boolean applyRenewalPayment(UUID id, Instant cycleStart, Instant periodEnd) {
+    public boolean applyRenewalPayment(UUID id, Instant cycleStart, Instant periodEnd, Instant paidAt, long toleranceSeconds) {
         return jdbcClient.sql("""
                         UPDATE subscription
                         SET status = 'ACTIVE', current_period_start = :start, current_period_end = :end, grace_ends_at = NULL
                         WHERE id = :id AND status IN ('ACTIVE', 'PAST_DUE') AND current_period_end = :start
+                          AND (status = 'ACTIVE' OR grace_ends_at + make_interval(secs => :toleranceSeconds) > :paidAt)
                         """)
                 .param("id", id)
                 .param("start", Timestamp.from(cycleStart))
                 .param("end", Timestamp.from(periodEnd))
+                .param("paidAt", Timestamp.from(paidAt))
+                .param("toleranceSeconds", (double) toleranceSeconds)
                 .update() > 0;
     }
 
@@ -326,14 +233,18 @@ public class JdbcSubscriptionRepository {
                 .update() > 0;
     }
 
-    /** Fim da graça sem pagamento: {@code PAST_DUE → CANCELLED} (D14). Devolve (id, providerId) de cada linha. */
-    public List<CancelledRow> cancelGraceExpired(Instant now) {
+    /**
+     * Fim da graça sem pagamento: {@code PAST_DUE → CANCELLED} (D14), só depois de
+     * {@code grace_ends_at + tolerância} (D28). Devolve (id, providerId) de cada linha.
+     */
+    public List<CancelledRow> cancelGraceExpired(Instant now, long toleranceSeconds) {
         return jdbcClient.sql("""
                         UPDATE subscription SET status = 'CANCELLED', grace_ends_at = NULL
-                        WHERE status = 'PAST_DUE' AND grace_ends_at <= :now
+                        WHERE status = 'PAST_DUE' AND grace_ends_at + make_interval(secs => :toleranceSeconds) < :now
                         RETURNING id, provider_id
                         """)
                 .param("now", Timestamp.from(now))
+                .param("toleranceSeconds", (double) toleranceSeconds)
                 .query((rs, n) -> new CancelledRow((UUID) rs.getObject("id"), (UUID) rs.getObject("provider_id")))
                 .list();
     }
@@ -354,7 +265,7 @@ public class JdbcSubscriptionRepository {
     }
 
     private static final String SELECT = """
-            SELECT id, provider_id, plan_id, status, gateway, gateway_customer_id, gateway_subscription_id,
+            SELECT id, provider_id, plan_id, status,
                    current_period_start, current_period_end, cancel_at_period_end, created_at, updated_at,
                    agreed_amount_cents, agreed_currency, payer_msisdn, payer_wallet, grace_ends_at
             FROM subscription
@@ -366,9 +277,6 @@ public class JdbcSubscriptionRepository {
                 (UUID) rs.getObject("provider_id"),
                 (UUID) rs.getObject("plan_id"),
                 SubscriptionStatus.valueOf(rs.getString("status")),
-                rs.getString("gateway"),
-                rs.getString("gateway_customer_id"),
-                rs.getString("gateway_subscription_id"),
                 toInstant(rs.getTimestamp("current_period_start")),
                 toInstant(rs.getTimestamp("current_period_end")),
                 rs.getBoolean("cancel_at_period_end"),

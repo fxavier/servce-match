@@ -20,12 +20,9 @@ import java.util.UUID;
  * <p><b>Essa chave é reservada a eventos com assinatura verificada.</b>
  * Um evento com assinatura inválida nunca é gravado como
  * {@code (gateway, raw_event_id)} real — ver {@link #insertQuarantined}
- * — porque isso permitiria a um atacante que preveja/conheça o
- * {@code raw_event_id} de um evento futuro genuíno (plausível em
- * Eupago/IfthenPay, cujo id deriva de {@code transactionId} ou de
- * {@code identifier:referência}, dados que o próprio prestador conhece
- * sobre a sua própria subscrição) ocupar essa linha primeiro e bloquear o
- * evento real para sempre: o {@code INSERT} genuíno bateria no
+ * — porque isso permitiria a um atacante que conheça ou adivinhe o
+ * {@code raw_event_id} de um evento futuro genuíno ocupar essa linha primeiro
+ * e bloquear o evento real para sempre: o {@code INSERT} genuíno bateria no
  * {@code ON CONFLICT DO NOTHING} e seria tratado como duplicado.
  */
 @Repository
@@ -39,20 +36,23 @@ public class JdbcPaymentGatewayEventRepository {
 
     /**
      * Regista um evento com assinatura <b>já verificada</b>
-     * ({@code PaymentGateway#verifySignature} devolveu {@code true}), de
+     * ({@code PaymentGateway#receive} devolveu {@code Verified}), de
      * forma idempotente pela chave real {@code (gateway, raw_event_id)}.
      * Nunca chamar isto antes de verificar a assinatura — ver a nota da
      * classe.
      *
+     * @param transactionId a nossa referência (12 caracteres), ou {@code null} se o evento não a traz
      * @return o {@code id} da linha inserida, ou vazio se {@code (gateway, rawEventId)} já existia (duplicado).
      */
-    public Optional<UUID> insertVerified(String gateway, String rawEventId, String eventType, String payloadJson) {
+    public Optional<UUID> insertVerified(String gateway, String rawEventId, String eventType, String payloadJson,
+                                         String transactionId) {
         UUID id = UUID.randomUUID();
         int inserted = jdbcClient.sql("""
                         INSERT INTO payment_gateway_event
-                            (id, gateway, raw_event_id, event_type, payload, signature_verified, processing_status, error_detail)
+                            (id, gateway, raw_event_id, event_type, payload, signature_verified, processing_status, error_detail,
+                             transaction_id)
                         VALUES
-                            (:id, :gateway, :rawEventId, :eventType, :payload::jsonb, true, 'RECEIVED', null)
+                            (:id, :gateway, :rawEventId, :eventType, :payload::jsonb, true, 'RECEIVED', null, :transactionId)
                         ON CONFLICT (gateway, raw_event_id) DO NOTHING
                         """)
                 .param("id", id)
@@ -60,6 +60,7 @@ public class JdbcPaymentGatewayEventRepository {
                 .param("rawEventId", rawEventId)
                 .param("eventType", eventType)
                 .param("payload", payloadJson)
+                .param("transactionId", transactionId)
                 .update();
         return inserted > 0 ? Optional.of(id) : Optional.empty();
     }
@@ -129,23 +130,27 @@ public class JdbcPaymentGatewayEventRepository {
      * mesma transação síncrona.
      *
      * <p>{@code newerThan} limita a janela: um evento que nunca chegará a
-     * correlacionar-se (ex.: subscrição criada fora deste sistema) deixaria,
+     * correlacionar-se (ex.: cobrança criada fora deste sistema) deixaria,
      * sem este limite, a reconciliação a reprocessá-lo indefinidamente, e o
      * custo cresceria com a idade da instalação. Fora da janela, fica onde
      * está para auditoria — nunca é apagado.
      */
-    public java.util.List<StoredEvent> findStaleUnprocessed(Instant olderThan, Instant newerThan) {
+    public java.util.List<StoredEvent> findStaleUnprocessed(Instant olderThan, Instant newerThan, int limit) {
         return jdbcClient.sql("""
                         SELECT id, gateway, raw_event_id, event_type, payload::text AS payload_text,
-                               signature_verified, processing_status, received_at
+                               signature_verified, processing_status, received_at, transaction_id
                         FROM payment_gateway_event
                         WHERE signature_verified = true
                           AND processing_status IN ('RECEIVED', 'FAILED')
+                          AND transaction_id IS NOT NULL
                           AND received_at < :olderThan
                           AND received_at > :newerThan
+                        ORDER BY received_at
+                        LIMIT :limit
                         """)
                 .param("olderThan", Timestamp.from(olderThan))
                 .param("newerThan", Timestamp.from(newerThan))
+                .param("limit", limit)
                 .query(JdbcPaymentGatewayEventRepository::mapRow)
                 .list();
     }
@@ -153,7 +158,7 @@ public class JdbcPaymentGatewayEventRepository {
     public Optional<StoredEvent> findById(UUID id) {
         return jdbcClient.sql("""
                         SELECT id, gateway, raw_event_id, event_type, payload::text AS payload_text,
-                               signature_verified, processing_status, received_at
+                               signature_verified, processing_status, received_at, transaction_id
                         FROM payment_gateway_event WHERE id = :id
                         """)
                 .param("id", id)
@@ -179,7 +184,8 @@ public class JdbcPaymentGatewayEventRepository {
                 rs.getString("payload_text"),
                 rs.getBoolean("signature_verified"),
                 rs.getString("processing_status"),
-                toInstant(rs.getTimestamp("received_at")));
+                toInstant(rs.getTimestamp("received_at")),
+                rs.getString("transaction_id") == null ? null : rs.getString("transaction_id").trim());
     }
 
     private static Instant toInstant(Timestamp timestamp) {
@@ -187,6 +193,7 @@ public class JdbcPaymentGatewayEventRepository {
     }
 
     public record StoredEvent(UUID id, String gateway, String rawEventId, String eventType, String payloadJson,
-                               boolean signatureVerified, String processingStatus, Instant receivedAt) {
+                               boolean signatureVerified, String processingStatus, Instant receivedAt,
+                               String transactionId) {
     }
 }

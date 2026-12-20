@@ -4,12 +4,17 @@ import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import pt.servimatch.modules.billing.events.SubscriptionActivated;
 import pt.servimatch.modules.billing.internal.DefaultSubscriptionLifecycle;
 import pt.servimatch.modules.billing.internal.JdbcSubscriptionPlanRepository;
 import pt.servimatch.modules.billing.internal.JdbcSubscriptionRepository;
+import pt.servimatch.modules.billing.internal.NonRenewalPeriodEndJob;
 import pt.servimatch.testsupport.TestDatabase;
 
+import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -22,15 +27,21 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * Ciclo de vida da subscrição (ARQUITETURA §12.1) contra Postgres real
  * ({@link TestDatabase}) — sem contentor Spring: {@link DefaultSubscriptionLifecycle}
  * é construído diretamente com um {@link JdbcClient} real, o que já basta
- * para exercitar as escritas condicionais em SQL.
+ * para exercitar as escritas condicionais em SQL. Todos os estados são
+ * alcançados pelo caminho de produção ({@code createPending → confirmPayment →
+ * beginCharge → jobs}); a renovação e a graça em profundidade estão em
+ * {@link SubscriptionRenewalCycleTest}.
  */
 class SubscriptionLifecycleStateMachineTest {
 
+    private static final PayerAccount PAYER = new PayerAccount(Msisdn.parse("+258840000012"), MobileWallet.MPESA);
+
     private final JdbcClient jdbcClient = TestDatabase.jdbcClient();
     private final List<Object> publishedEvents = new ArrayList<>();
+    private final JdbcSubscriptionRepository repository = new JdbcSubscriptionRepository(jdbcClient);
     private final DefaultSubscriptionLifecycle lifecycle = new DefaultSubscriptionLifecycle(
             new JdbcSubscriptionPlanRepository(jdbcClient),
-            new JdbcSubscriptionRepository(jdbcClient),
+            repository,
             (ApplicationEventPublisher) publishedEvents::add);
 
     private UUID providerId() {
@@ -41,70 +52,80 @@ class SubscriptionLifecycleStateMachineTest {
         return TestDatabase.createPlan(jdbcClient, 4500);
     }
 
+    private Subscription pending(UUID provider) {
+        return lifecycle.createPending(provider, planId(), PAYER);
+    }
+
+    /** ACTIVE cujo período terminou há {@code endedAgo}. */
+    private Subscription activeEnded(UUID provider, Duration endedAgo) {
+        Subscription subscription = pending(provider);
+        Instant paidAt = Instant.now().atZone(BillingCalendar.ZONE).minusMonths(1).toInstant()
+                .minus(endedAgo).truncatedTo(ChronoUnit.MICROS);
+        lifecycle.confirmPayment(subscription.id(), null, paidAt);
+        publishedEvents.clear();
+        return lifecycle.findById(subscription.id()).orElseThrow();
+    }
+
+    private Subscription cancelledByNonRenewal(UUID provider) {
+        Subscription active = activeEnded(provider, Duration.ofHours(1));
+        lifecycle.declareNonRenewal(active.id());
+        new NonRenewalPeriodEndJob(repository, (ApplicationEventPublisher) publishedEvents::add, Clock.systemUTC()).run();
+        Subscription cancelled = lifecycle.findById(active.id()).orElseThrow();
+        assertThat(cancelled.status()).isEqualTo(SubscriptionStatus.CANCELLED);
+        return cancelled;
+    }
+
     @Test
     void newSubscriptionStartsPending() {
-        Subscription subscription = lifecycle.createPending(providerId(), planId(), "stripe");
+        Subscription subscription = pending(providerId());
         assertThat(subscription.status()).isEqualTo(SubscriptionStatus.PENDING);
     }
 
     @Test
-    void activatingAPendingSubscriptionMakesItActiveAndPublishesEvent() {
-        Subscription subscription = lifecycle.createPending(providerId(), planId(), "stripe");
-        Instant start = Instant.now();
-        Instant end = start.plusSeconds(30L * 24 * 3600);
+    void confirmingAPendingSubscriptionMakesItActiveAndPublishesEvent() {
+        Subscription subscription = pending(providerId());
 
-        Subscription activated = lifecycle.activate(subscription.id(), start, end, Instant.now());
+        PaymentApplication result = lifecycle.confirmPayment(subscription.id(), null, Instant.now());
 
-        assertThat(activated.status()).isEqualTo(SubscriptionStatus.ACTIVE);
+        assertThat(result).isEqualTo(PaymentApplication.APPLIED);
+        assertThat(lifecycle.findById(subscription.id()).orElseThrow().status()).isEqualTo(SubscriptionStatus.ACTIVE);
         assertThat(publishedEvents).hasSize(1);
-        assertThat(publishedEvents.get(0)).isInstanceOf(pt.servimatch.modules.billing.events.SubscriptionActivated.class);
+        assertThat(publishedEvents.get(0)).isInstanceOf(SubscriptionActivated.class);
     }
 
     @Test
-    void failedPaymentMovesActiveSubscriptionToPastDue() {
-        Subscription subscription = lifecycle.createPending(providerId(), planId(), "stripe");
-        lifecycle.activate(subscription.id(), Instant.now(), Instant.now().plusSeconds(1000), Instant.now());
+    void anEndedPeriodMovesTheActiveSubscriptionToPastDueButKeepsVisibilityInGrace() {
+        Subscription active = activeEnded(providerId(), Duration.ofHours(1));
 
-        Subscription pastDue = lifecycle.markPastDue(subscription.id(), Instant.now());
+        lifecycle.beginCharge(active.id(), Instant.now());
 
+        Subscription pastDue = lifecycle.findById(active.id()).orElseThrow();
         assertThat(pastDue.status()).isEqualTo(SubscriptionStatus.PAST_DUE);
         assertThat(pastDue.status().grantsVisibility()).isTrue();
     }
 
     @Test
     void pastDueSubscriptionCanRecoverToActive() {
-        Subscription subscription = lifecycle.createPending(providerId(), planId(), "stripe");
-        lifecycle.activate(subscription.id(), Instant.now(), Instant.now().plusSeconds(1000), Instant.now());
-        lifecycle.markPastDue(subscription.id(), Instant.now());
+        Subscription active = activeEnded(providerId(), Duration.ofHours(1));
+        Instant previousEnd = active.currentPeriodEnd();
+        lifecycle.beginCharge(active.id(), Instant.now());
 
-        Subscription recovered = lifecycle.activate(subscription.id(), Instant.now(), Instant.now().plusSeconds(2000), Instant.now());
+        PaymentApplication result = lifecycle.confirmPayment(active.id(), previousEnd, Instant.now());
 
-        assertThat(recovered.status()).isEqualTo(SubscriptionStatus.ACTIVE);
+        assertThat(result).isEqualTo(PaymentApplication.APPLIED);
+        assertThat(lifecycle.findById(active.id()).orElseThrow().status()).isEqualTo(SubscriptionStatus.ACTIVE);
     }
 
     @Test
-    void terminalStatesNeverTransitionAgain_cancelled() {
-        Subscription subscription = lifecycle.createPending(providerId(), planId(), "stripe");
-        lifecycle.activate(subscription.id(), Instant.now(), Instant.now().plusSeconds(1000), Instant.now());
-        Subscription cancelled = lifecycle.cancel(subscription.id(), Instant.now());
-        assertThat(cancelled.status()).isEqualTo(SubscriptionStatus.CANCELLED);
+    void terminalStatesNeverTransitionAgain() {
+        Subscription cancelled = cancelledByNonRenewal(providerId());
 
         // Um evento de pagamento tardio (ex.: webhook fora de ordem) nunca ressuscita uma subscrição cancelada.
-        Subscription afterLateEvent = lifecycle.activate(subscription.id(), Instant.now(), Instant.now().plusSeconds(2000), Instant.now());
+        PaymentApplication lateEvent = lifecycle.confirmPayment(cancelled.id(), cancelled.currentPeriodEnd(), Instant.now());
 
-        assertThat(afterLateEvent.status()).isEqualTo(SubscriptionStatus.CANCELLED);
-    }
-
-    @Test
-    void terminalStatesNeverTransitionAgain_expired() {
-        Subscription subscription = lifecycle.createPending(providerId(), planId(), "stripe");
-        lifecycle.activate(subscription.id(), Instant.now(), Instant.now().plusSeconds(1000), Instant.now());
-        Subscription expired = lifecycle.expire(subscription.id(), Instant.now());
-        assertThat(expired.status()).isEqualTo(SubscriptionStatus.EXPIRED);
-
-        Subscription afterLateEvent = lifecycle.markPastDue(subscription.id(), Instant.now());
-
-        assertThat(afterLateEvent.status()).isEqualTo(SubscriptionStatus.EXPIRED);
+        assertThat(lateEvent).isEqualTo(PaymentApplication.TERMINAL);
+        assertThat(lifecycle.findById(cancelled.id()).orElseThrow().status()).isEqualTo(SubscriptionStatus.CANCELLED);
+        assertThat(lifecycle.beginCharge(cancelled.id(), Instant.now())).isEmpty();
     }
 
     @Test
@@ -115,32 +136,28 @@ class SubscriptionLifecycleStateMachineTest {
         // — o invariante é o mesmo, a resposta é que deixa de ser um erro.
         UUID provider = providerId();
         UUID plan = planId();
-        Subscription first = lifecycle.createPending(provider, plan, "stripe");
+        Subscription first = lifecycle.createPending(provider, plan, PAYER);
 
-        Subscription second = lifecycle.createPending(provider, plan, "eupago");
+        Subscription second = lifecycle.createPending(provider, plan, PAYER);
 
         assertThat(second.id()).isEqualTo(first.id());
         assertThat(second.status()).isEqualTo(SubscriptionStatus.PENDING);
-        assertThat(second.gateway())
-                .as("uma subscrição ainda por pagar segue o último gateway escolhido")
-                .isEqualTo("eupago");
         assertThat(countSubscriptions(provider)).isEqualTo(1L);
     }
 
     @Test
     void subscribingAgainWhileActiveDoesNotTouchThePaidSubscription() {
         UUID provider = providerId();
-        UUID plan = planId();
-        Subscription active = lifecycle.createPending(provider, plan, "stripe");
-        lifecycle.activate(active.id(), Instant.now(), Instant.now().plusSeconds(1000), Instant.now());
+        Subscription active = pending(provider);
+        lifecycle.confirmPayment(active.id(), null, Instant.now());
 
-        Subscription returned = lifecycle.createPending(provider, planId(), "eupago");
+        Subscription returned = lifecycle.createPending(provider, planId(),
+                new PayerAccount(Msisdn.parse("+258860000099"), MobileWallet.EMOLA));
 
         assertThat(returned.id()).isEqualTo(active.id());
         assertThat(returned.status()).isEqualTo(SubscriptionStatus.ACTIVE);
-        assertThat(returned.gateway())
-                .as("uma subscrição já paga nunca muda de gateway por um pedido de checkout")
-                .isEqualTo("stripe");
+        assertThat(returned.planId()).as("uma subscrição já paga nunca muda de plano por um checkout").isEqualTo(active.planId());
+        assertThat(returned.payer()).isEqualTo(PAYER);
         assertThat(countSubscriptions(provider)).isEqualTo(1L);
     }
 
@@ -154,11 +171,11 @@ class SubscriptionLifecycleStateMachineTest {
         // testes acima (ADR-0011 D9).
         UUID provider = providerId();
         UUID plan = planId();
-        lifecycle.createPending(provider, plan, "stripe");
+        lifecycle.createPending(provider, plan, PAYER);
 
         assertThatThrownBy(() -> jdbcClient.sql("""
-                        INSERT INTO subscription (id, provider_id, plan_id, status, gateway)
-                        VALUES (:id, :providerId, :planId, 'PENDING', 'eupago')
+                        INSERT INTO subscription (id, provider_id, plan_id, status, agreed_amount_cents, agreed_currency)
+                        VALUES (:id, :providerId, :planId, 'PENDING', 4500, 'MZN')
                         """)
                 .param("id", UUID.randomUUID())
                 .param("providerId", provider)
@@ -177,43 +194,46 @@ class SubscriptionLifecycleStateMachineTest {
     @Test
     void gatingReflectsCurrentStatus() {
         UUID provider = providerId();
-        Subscription subscription = lifecycle.createPending(provider, planId(), "stripe");
+        Subscription subscription = pending(provider);
         assertThat(lifecycle.hasActiveSubscription(provider)).isFalse();
         assertThat(lifecycle.isVisibilityEligible(provider)).isFalse();
 
-        lifecycle.activate(subscription.id(), Instant.now(), Instant.now().plusSeconds(1000), Instant.now());
+        lifecycle.confirmPayment(subscription.id(), null, Instant.now());
         assertThat(lifecycle.hasActiveSubscription(provider)).isTrue();
         assertThat(lifecycle.isVisibilityEligible(provider)).isTrue();
 
-        lifecycle.markPastDue(subscription.id(), Instant.now());
-        assertThat(lifecycle.hasActiveSubscription(provider)).isFalse();
-        assertThat(lifecycle.isVisibilityEligible(provider)).isTrue();
+        UUID other = providerId();
+        Subscription ended = activeEnded(other, Duration.ofHours(1));
+        lifecycle.beginCharge(ended.id(), Instant.now());
+        assertThat(lifecycle.hasActiveSubscription(other)).isFalse();
+        assertThat(lifecycle.isVisibilityEligible(other)).isTrue();
     }
 
     // --- ADR-0011 D5: current_period_end passa a fazer parte do gating de visibilidade ---
 
     @Test
     void visibilityEligibilityDeniesWhenPeriodEndHasAlreadyPassed() {
-        // Simula o job de expiração (SubscriptionPeriodEndJob) ainda não ter corrido:
-        // status continua ACTIVE mas o período já terminou. Sem o requisito de
-        // current_period_end, isto seria uma falha aberta (ADR-0011 D5).
+        // Status continua ACTIVE mas o período já terminou e nenhum job correu. Sem o requisito
+        // de current_period_end, isto seria uma falha aberta (ADR-0011 D5).
         UUID provider = providerId();
-        Subscription subscription = lifecycle.createPending(provider, planId(), "stripe");
-        lifecycle.activate(subscription.id(), Instant.now().minusSeconds(4000), Instant.now().minusSeconds(1), Instant.now());
+        Subscription ended = activeEnded(provider, Duration.ofHours(1));
 
+        assertThat(ended.status()).isEqualTo(SubscriptionStatus.ACTIVE);
         assertThat(lifecycle.isVisibilityEligible(provider)).isFalse();
     }
 
     @Test
-    void firstChargeFailureLeavesPendingAndDeniesVisibility() {
-        // ADR-0018 D4: a falha da primeira cobrança deixa a subscrição PENDING (nunca PAST_DUE).
+    void firstChargeLeavesPendingAndDeniesVisibility() {
+        // ADR-0018 D4: a primeira cobrança deixa a subscrição PENDING (nunca PAST_DUE).
         UUID provider = providerId();
-        Subscription subscription = lifecycle.createPending(provider, planId(), "stripe");
+        Subscription subscription = pending(provider);
 
-        Subscription afterFailure = lifecycle.markPastDue(subscription.id(), Instant.now());
+        Optional<ChargeTicket> ticket = lifecycle.beginCharge(subscription.id(), Instant.now());
+        Subscription after = lifecycle.findById(subscription.id()).orElseThrow();
 
-        assertThat(afterFailure.currentPeriodEnd()).isNull();
-        assertThat(afterFailure.status()).isEqualTo(SubscriptionStatus.PENDING);
+        assertThat(ticket).isPresent();
+        assertThat(after.currentPeriodEnd()).isNull();
+        assertThat(after.status()).isEqualTo(SubscriptionStatus.PENDING);
         assertThat(lifecycle.isVisibilityEligible(provider)).isFalse();
         assertThat(publishedEvents).isEmpty();
     }
@@ -232,24 +252,21 @@ class SubscriptionLifecycleStateMachineTest {
         // subscreveu — não quando o histórico é só terminal. findMostRecentByProvider
         // não filtra por estado; é essa a diferença face a findByProvider (não-terminal).
         UUID provider = providerId();
-        Subscription subscription = lifecycle.createPending(provider, planId(), "stripe");
-        lifecycle.activate(subscription.id(), Instant.now(), Instant.now().plusSeconds(10), Instant.now());
-        lifecycle.expire(subscription.id(), Instant.now());
+        cancelledByNonRenewal(provider);
 
         Optional<Subscription> mostRecent = lifecycle.findMostRecentByProvider(provider);
 
         assertThat(mostRecent).isPresent();
-        assertThat(mostRecent.get().status()).isEqualTo(SubscriptionStatus.EXPIRED);
+        assertThat(mostRecent.get().status()).isEqualTo(SubscriptionStatus.CANCELLED);
         assertThat(lifecycle.findByProvider(provider)).isEmpty();
     }
 
     @Test
     void mostRecentByProviderReturnsTheLatestRowAcrossMultipleCycles() {
         UUID provider = providerId();
-        Subscription first = lifecycle.createPending(provider, planId(), "stripe");
-        lifecycle.cancel(first.id(), Instant.now());
+        cancelledByNonRenewal(provider);
 
-        Subscription second = lifecycle.createPending(provider, planId(), "eupago");
+        Subscription second = pending(provider);
 
         Optional<Subscription> mostRecent = lifecycle.findMostRecentByProvider(provider);
 

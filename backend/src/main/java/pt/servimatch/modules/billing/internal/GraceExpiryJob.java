@@ -7,6 +7,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+import pt.servimatch.modules.billing.BillingCalendar;
 import pt.servimatch.modules.billing.events.SubscriptionCancelled;
 
 import java.time.Clock;
@@ -16,7 +17,9 @@ import java.util.List;
 /**
  * Fim da graça sem pagamento: {@code PAST_DUE → CANCELLED} (ADR-0018 D14).
  * A visibilidade já deixou de ser concedida na leitura quando
- * {@code grace_ends_at} passou (D13); este job só fixa o estado terminal.
+ * {@code grace_ends_at} passou (D13); este job só fixa o estado terminal, e só
+ * depois de {@code grace_ends_at + LATE_PAYMENT_TOLERANCE} (D28): um push
+ * enviado dentro da graça pode ainda ser pago até lá.
  */
 @Component
 public class GraceExpiryJob {
@@ -42,7 +45,7 @@ public class GraceExpiryJob {
     @Transactional
     public int run() {
         Instant now = clock.instant();
-        List<JdbcSubscriptionRepository.CancelledRow> cancelled = repository.cancelGraceExpired(now);
+        List<JdbcSubscriptionRepository.CancelledRow> cancelled = repository.cancelGraceExpired(now, BillingCalendar.LATE_PAYMENT_TOLERANCE.toSeconds());
         cancelled.forEach(row -> events.publishEvent(new SubscriptionCancelled(row.id(), row.providerId(), now)));
         if (!cancelled.isEmpty()) {
             log.info("Grace period exhausted, subscriptions cancelled (count={})", cancelled.size());

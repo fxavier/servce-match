@@ -159,13 +159,16 @@ class SubscriptionRenewalCycleTest {
     }
 
     @Test
-    void firstChargeFailureLeavesTheSubscriptionPendingNeverPastDue() {
+    void openingTheFirstChargeNeverMovesThePendingSubscriptionToPastDue() {
+        // A falha da primeira cobrança (payments) não chama billing: a subscrição fica PENDING e o
+        // bilhete pode ser pedido outra vez — SubscriptionChargingIntegrationTest cobre o lado do gateway.
         Subscription subscription = pending(4500);
 
-        Subscription afterFailure = lifecycle.markPastDue(subscription.id(), Instant.now());
+        assertThat(lifecycle.beginCharge(subscription.id(), Instant.now())).isPresent();
+        Subscription after = lifecycle.findById(subscription.id()).orElseThrow();
 
-        assertThat(afterFailure.status()).isEqualTo(SubscriptionStatus.PENDING);
-        assertThat(afterFailure.graceEndsAt()).isNull();
+        assertThat(after.status()).isEqualTo(SubscriptionStatus.PENDING);
+        assertThat(after.graceEndsAt()).isNull();
         assertThat(eventsOf(SubscriptionPastDue.class, subscription.id())).isEmpty();
         assertThat(lifecycle.beginCharge(subscription.id(), Instant.now())).isPresent();
     }
@@ -281,7 +284,9 @@ class SubscriptionRenewalCycleTest {
         assertThat(lifecycle.withdrawNonRenewal(active.id()).cancelAtPeriodEnd()).isFalse();
         assertThat(lifecycle.beginCharge(active.id(), Instant.now())).isPresent();
 
-        lifecycle.cancel(active.id(), Instant.now());
+        lifecycle.declareNonRenewal(active.id());
+        new NonRenewalPeriodEndJob(repository, (ApplicationEventPublisher) events::add, Clock.systemUTC()).run();
+        assertThat(lifecycle.findById(active.id()).orElseThrow().status()).isEqualTo(SubscriptionStatus.CANCELLED);
         assertThatThrownBy(() -> lifecycle.declareNonRenewal(active.id())).isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(() -> lifecycle.withdrawNonRenewal(active.id())).isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(() -> lifecycle.changePayer(active.id(), PAYER)).isInstanceOf(IllegalStateException.class);
@@ -336,16 +341,146 @@ class SubscriptionRenewalCycleTest {
     }
 
     @Test
-    void leavingARenewalPastDueThroughTheDeprecatedPathClearsGraceWithoutViolatingTheCheck() {
+    void leavingARenewalPastDueByNonRenewalClearsGraceWithoutViolatingTheCheck() {
         Subscription active = activeWithPeriodEndedAgo(Duration.ofHours(1));
         lifecycle.beginCharge(active.id(), Instant.now());
         assertThat(lifecycle.findById(active.id()).orElseThrow().graceEndsAt()).isNotNull();
+        lifecycle.declareNonRenewal(active.id());
 
-        @SuppressWarnings("removal")
-        Subscription cancelled = lifecycle.cancel(active.id(), Instant.now());
+        // D27: quem declara não renovar não fica em graça.
+        new NonRenewalPeriodEndJob(repository, (ApplicationEventPublisher) events::add, Clock.systemUTC()).run();
 
+        Subscription cancelled = lifecycle.findById(active.id()).orElseThrow();
         assertThat(cancelled.status()).isEqualTo(SubscriptionStatus.CANCELLED);
         assertThat(cancelled.graceEndsAt()).isNull();
+    }
+
+    // --- D28: tolerância de pagamento tardio (= TTL do push) ---
+
+    /** PAST_DUE de renovação com a graça já passada; devolve (subscrição, fim da graça, início do ciclo). */
+    private record LateScenario(Subscription subscription, Instant cycleStart, Instant graceEnd) {
+    }
+
+    private LateScenario pastDueWithElapsedGrace() {
+        Subscription active = activeWithPeriodEndedAgo(Duration.ofDays(5));
+        Instant previousEnd = active.currentPeriodEnd();
+        lifecycle.beginCharge(active.id(), previousEnd.plusSeconds(1));
+        Subscription pastDue = lifecycle.findById(active.id()).orElseThrow();
+        assertThat(pastDue.graceEndsAt()).isEqualTo(previousEnd.plus(BillingCalendar.GRACE));
+        return new LateScenario(pastDue, previousEnd, pastDue.graceEndsAt());
+    }
+
+    private void runGraceJobAt(Instant at) {
+        new GraceExpiryJob(repository, (ApplicationEventPublisher) events::add, Clock.fixed(at, ZoneOffset.UTC)).run();
+    }
+
+    @Test
+    void paymentOneMinuteAfterGraceEndIsAppliedWhetherOrNotTheGraceJobRan() {
+        for (boolean jobRan : new boolean[] {false, true}) {
+            LateScenario s = pastDueWithElapsedGrace();
+            Instant paidAt = s.graceEnd().plus(Duration.ofMinutes(1));
+            if (jobRan) {
+                runGraceJobAt(paidAt);
+            }
+
+            assertThat(lifecycle.confirmPayment(s.subscription().id(), s.cycleStart(), paidAt))
+                    .as("jobRan=%s", jobRan).isEqualTo(PaymentApplication.APPLIED);
+            assertThat(lifecycle.findById(s.subscription().id()).orElseThrow().status()).isEqualTo(SubscriptionStatus.ACTIVE);
+        }
+    }
+
+    @Test
+    void paymentBeyondGraceEndPlusToleranceIsTerminalWhetherOrNotTheGraceJobRan() {
+        for (boolean jobRan : new boolean[] {false, true}) {
+            LateScenario s = pastDueWithElapsedGrace();
+            Instant paidAt = s.graceEnd().plus(BillingCalendar.LATE_PAYMENT_TOLERANCE).plus(Duration.ofMinutes(1));
+            if (jobRan) {
+                runGraceJobAt(paidAt);
+            }
+
+            assertThat(lifecycle.confirmPayment(s.subscription().id(), s.cycleStart(), paidAt))
+                    .as("jobRan=%s", jobRan).isEqualTo(PaymentApplication.TERMINAL);
+            assertThat(lifecycle.findById(s.subscription().id()).orElseThrow().status())
+                    .isEqualTo(jobRan ? SubscriptionStatus.CANCELLED : SubscriptionStatus.PAST_DUE);
+            assertThat(eventsOf(SubscriptionActivated.class, s.subscription().id())).isEmpty();
+        }
+    }
+
+    @Test
+    void graceJobDoesNotCancelInsideTheToleranceWindowAndCancelsJustAfterIt() {
+        LateScenario s = pastDueWithElapsedGrace();
+
+        runGraceJobAt(s.graceEnd().plus(BillingCalendar.LATE_PAYMENT_TOLERANCE).minusSeconds(1));
+        assertThat(lifecycle.findById(s.subscription().id()).orElseThrow().status()).isEqualTo(SubscriptionStatus.PAST_DUE);
+
+        runGraceJobAt(s.graceEnd().plus(BillingCalendar.LATE_PAYMENT_TOLERANCE).plusSeconds(1));
+        assertThat(lifecycle.findById(s.subscription().id()).orElseThrow().status()).isEqualTo(SubscriptionStatus.CANCELLED);
+    }
+
+    @Test
+    void visibilityStillEndsAtGraceEndEvenThoughPaymentIsAcceptedUntilTheTolerance() {
+        LateScenario s = pastDueWithElapsedGrace();
+
+        assertThat(lifecycle.isVisibilityEligible(s.subscription().providerId())).isFalse();
+    }
+
+    // --- confirmPayment: ALREADY_APPLIED só quando o ciclo foi mesmo aplicado ---
+
+    @Test
+    void anOlderCycleOfAnAlreadyRenewedSubscriptionIsAlreadyApplied() {
+        Subscription active = activeWithPeriodEndedAgo(Duration.ofHours(1));
+        Instant previousEnd = active.currentPeriodEnd();
+        lifecycle.beginCharge(active.id(), Instant.now());
+        lifecycle.confirmPayment(active.id(), previousEnd, previousEnd.plusSeconds(60));
+
+        assertThat(lifecycle.confirmPayment(active.id(), previousEnd, previousEnd.plusSeconds(90)))
+                .isEqualTo(PaymentApplication.ALREADY_APPLIED);
+        assertThat(lifecycle.confirmPayment(active.id(), previousEnd.minus(Duration.ofDays(31)), previousEnd.plusSeconds(90)))
+                .isEqualTo(PaymentApplication.ALREADY_APPLIED);
+    }
+
+    @Test
+    void aCycleThatDoesNotMatchTheSubscriptionIsRejectedInsteadOfBeingReportedAsApplied() {
+        Subscription active = activeWithPeriodEndedAgo(Duration.ofHours(1));
+        Instant previousEnd = active.currentPeriodEnd();
+        lifecycle.beginCharge(active.id(), Instant.now());
+
+        assertThatThrownBy(() -> lifecycle.confirmPayment(active.id(), previousEnd.plus(Duration.ofDays(10)), Instant.now()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("CYCLE_MISMATCH");
+        Subscription unchanged = lifecycle.findById(active.id()).orElseThrow();
+        assertThat(unchanged.status()).isEqualTo(SubscriptionStatus.PAST_DUE);
+        assertThat(unchanged.currentPeriodEnd()).isEqualTo(previousEnd);
+    }
+
+    // --- relógio injetado e preço acordado em falta ---
+
+    @Test
+    void chargeRequestedStampsTheEventWithTheInjectedClock() {
+        Instant fixed = Instant.parse("2026-12-19T10:15:30Z");
+        DefaultSubscriptionLifecycle clocked = new DefaultSubscriptionLifecycle(
+                new JdbcSubscriptionPlanRepository(jdbc), repository, (ApplicationEventPublisher) events::add,
+                Clock.fixed(fixed, ZoneOffset.UTC));
+        Subscription subscription = pending(4500);
+
+        clocked.chargeRequested(subscription.id(), null, fixed.plusSeconds(900));
+
+        assertThat(eventsOf(SubscriptionChargeRequested.class, subscription.id()).getFirst().occurredAt()).isEqualTo(fixed);
+    }
+
+    @Test
+    void aLegacyRowWithoutAgreedPriceFallsBackToThePlanPrice() {
+        // Linhas anteriores à V24 não têm preço acordado; createPending (transição de produção) já o escreve
+        // — ver createPendingStoresTheAgreedPriceAndPayerAndLaterPlanPriceChangesDoNotMoveIt. O UPDATE é só
+        // para reproduzir a linha legada.
+        Subscription subscription = pending(4500);
+        jdbc.sql("UPDATE subscription SET agreed_amount_cents = NULL, agreed_currency = NULL WHERE id = :id")
+                .param("id", subscription.id()).update();
+
+        ChargeTicket ticket = lifecycle.beginCharge(subscription.id(), Instant.now()).orElseThrow();
+
+        assertThat(ticket.amountCents()).isEqualTo(4500L);
+        assertThat(ticket.currency()).isNotBlank();
     }
 
     // --- eventos e PII ---
