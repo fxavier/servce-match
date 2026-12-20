@@ -101,16 +101,42 @@ class PlanLimitsOnAdditionsIntegrationTest {
     /** D32: sem subscrição aplica-se o limite mais restritivo dos planos ativos; não dá para acumular e depois subscrever o mais barato. */
     @Test
     void withoutASubscriptionTheMostRestrictiveActivePlanLimitBlocksAdditions() throws Exception {
-        Integer min = jdbcClient.sql("SELECT min(max_areas) FROM subscription_plan WHERE active")
-                .query(Integer.class).optional().orElse(null);
-        org.junit.jupiter.api.Assumptions.assumeTrue(min != null, "nenhum plano ativo limita zonas");
-        String[] codes = jdbcClient.sql("SELECT code FROM district ORDER BY code LIMIT :n")
-                .param("n", min + 1).query(String.class).list().toArray(new String[0]);
-        String sub = "kc-limits-unsub-" + UUID.randomUUID();
-        insertUser(sub);
+        UUID restrictivePlan = TestDatabase.createPlan(jdbcClient, 1000);
+        setMaxAreas(restrictivePlan, 1);
+        try {
+            String sub = "kc-limits-unsub-" + UUID.randomUUID();
+            insertUser(sub);
 
-        putZones(sub, codes).andExpect(status().isUnprocessableEntity());
-        putZones(sub, java.util.Arrays.copyOf(codes, min)).andExpect(status().isOk());
+            putZones(sub, D1, D2).andExpect(status().isUnprocessableEntity());
+            putZones(sub, D1).andExpect(status().isOk());
+        } finally {
+            jdbcClient.sql("DELETE FROM subscription_plan WHERE id = :id").param("id", restrictivePlan).update();
+        }
+    }
+
+    /** D32 (emenda): uma subscrição PENDING (não paga) num plano ilimitado não levanta o limite. */
+    @Test
+    void aPendingSubscriptionOnAnUnlimitedPlanDoesNotLiftTheLimit() throws Exception {
+        UUID restrictivePlan = TestDatabase.createPlan(jdbcClient, 1000);
+        setMaxAreas(restrictivePlan, 1);
+        UUID unlimitedPlan = TestDatabase.createPlan(jdbcClient, 1000);
+        String sub = "kc-limits-pending-" + UUID.randomUUID();
+        insertUser(sub);
+        try {
+            putZones(sub).andExpect(status().isOk());
+            UUID providerId = jdbcClient.sql("SELECT pp.id FROM provider_profile pp JOIN users u ON u.id = pp.user_id WHERE u.keycloak_sub = :s")
+                    .param("s", sub).query(UUID.class).single();
+            jdbcClient.sql("""
+                            INSERT INTO subscription (provider_id, plan_id, status, agreed_amount_cents, agreed_currency)
+                            VALUES (:p, :plan, 'PENDING', 1000, 'MZN')
+                            """)
+                    .param("p", providerId).param("plan", unlimitedPlan).update();
+
+            putZones(sub, D1, D2).andExpect(status().isUnprocessableEntity());
+        } finally {
+            jdbcClient.sql("DELETE FROM subscription WHERE plan_id = :id").param("id", unlimitedPlan).update();
+            jdbcClient.sql("DELETE FROM subscription_plan WHERE id IN (:a, :b)").param("a", restrictivePlan).param("b", unlimitedPlan).update();
+        }
     }
 
     private void setMaxAreas(UUID planId, int max) {

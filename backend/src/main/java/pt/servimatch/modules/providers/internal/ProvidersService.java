@@ -240,34 +240,45 @@ class ProvidersService implements ProvidersApi {
      * o baixou) mantém o excedente: pode manter ou reduzir, não acrescentar.
      * {@code null} no plano = ilimitado.
      *
-     * <p>Decisão D32: sem subscrição não-terminal aplicam-se os limites mais
-     * restritivos entre os planos ativos (por dimensão; {@code null} só se
-     * todos forem {@code null}); sem planos ativos, nenhuma adição é permitida
-     * (falha fechada). Caso contrário bastaria acrescentar tudo antes de
-     * subscrever o plano mais barato e conservar o excedente.
+     * <p>Decisão D32: só uma subscrição {@code ACTIVE}/{@code PAST_DUE} define
+     * os limites com o seu plano. Sem ela (nenhuma, ou {@code PENDING} ainda não
+     * paga) aplicam-se os limites mais restritivos entre os planos ativos (por
+     * dimensão; {@code null} só se todos forem {@code null}); sem planos
+     * ativos, nenhuma adição é permitida (falha fechada). Caso contrário
+     * bastaria pedir o plano ilimitado, acrescentar tudo, trocar para o mais
+     * barato e conservar o excedente.
      */
     private void enforcePlanLimitsOnAdditions(UUID providerId, Set<UUID> categoryIds, Set<String> regionCodes) {
         Limits limits = limitsFor(providerId);
         if (exceedsOnAddition(categoryIds, repository.findWorkedCategoryIds(providerId), limits.maxCategories())) {
-            throw Problems.unprocessable("O plano permite no máximo " + limits.maxCategories() + " categorias.");
+            throw Problems.unprocessable(limits.noActivePlans()
+                    ? "Não há planos ativos; não é possível acrescentar categorias."
+                    : "O plano permite no máximo " + limits.maxCategories() + " categorias.");
         }
         if (exceedsOnAddition(regionCodes, Set.copyOf(repository.findAdminRegionCodes(providerId)), limits.maxAreas())) {
-            throw Problems.unprocessable("O plano permite no máximo " + limits.maxAreas() + " zonas.");
+            throw Problems.unprocessable(limits.noActivePlans()
+                    ? "Não há planos ativos; não é possível acrescentar zonas."
+                    : "O plano permite no máximo " + limits.maxAreas() + " zonas.");
         }
     }
 
-    private record Limits(Integer maxCategories, Integer maxAreas) {
+    private record Limits(Integer maxCategories, Integer maxAreas, boolean noActivePlans) {
+        Limits(Integer maxCategories, Integer maxAreas) {
+            this(maxCategories, maxAreas, false);
+        }
     }
 
     private Limits limitsFor(UUID providerId) {
         Optional<SubscriptionPlan> plan = subscriptionLifecycle.findByProvider(providerId)
+                .filter(subscription -> subscription.status() == SubscriptionStatus.ACTIVE
+                        || subscription.status() == SubscriptionStatus.PAST_DUE)
                 .flatMap(subscription -> subscriptionLifecycle.findPlan(subscription.planId()));
         if (plan.isPresent()) {
             return new Limits(plan.get().maxCategories(), plan.get().maxAreas());
         }
         List<SubscriptionPlan> active = subscriptionLifecycle.listActivePlans();
         if (active.isEmpty()) {
-            return new Limits(0, 0);
+            return new Limits(0, 0, true);
         }
         return new Limits(
                 mostRestrictive(active.stream().map(SubscriptionPlan::maxCategories).toList()),

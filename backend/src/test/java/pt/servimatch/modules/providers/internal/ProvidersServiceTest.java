@@ -410,7 +410,44 @@ class ProvidersServiceTest {
         when(subscriptionLifecycle.findByProvider(providerId)).thenReturn(Optional.empty());
         when(subscriptionLifecycle.listActivePlans()).thenReturn(List.of());
 
-        assertUnprocessableWithoutWrite(zones("MOZ.011.001"));
+        assertThatThrownBy(() -> service.updateMyProfile(providerId, zones("MOZ.011.001")))
+                .isInstanceOfSatisfying(ErrorResponseException.class, ex -> {
+                    assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+                    assertThat(ex.getBody().getDetail()).isEqualTo("Não há planos ativos; não é possível acrescentar zonas.");
+                });
+        verify(repository, never()).replaceAdminRegionZones(any(), anySet());
+    }
+
+    /** D32: só uma subscrição ACTIVE/PAST_DUE define os limites; PENDING (não paga) não, senão bastava pedir o plano ilimitado e depois trocar. */
+    @Test
+    void aPendingSubscriptionOnAnUnlimitedPlanDoesNotLiftTheRestrictiveLimit() {
+        when(repository.findById(providerId)).thenReturn(Optional.of(approvedRow()));
+        when(repository.findAdminRegionCodes(providerId)).thenReturn(List.of());
+        UUID unlimitedPlanId = UUID.randomUUID();
+        when(subscriptionLifecycle.findByProvider(providerId)).thenReturn(Optional.of(subscriptionWithStatus(unlimitedPlanId, SubscriptionStatus.PENDING)));
+        lenient().when(subscriptionLifecycle.findPlan(unlimitedPlanId)).thenReturn(Optional.of(plan(null, null)));
+        when(subscriptionLifecycle.listActivePlans()).thenReturn(List.of(plan(null, null), plan(3, 2)));
+
+        assertUnprocessableWithoutWrite(zones("MOZ.011.001", "MOZ.011.002", "MOZ.011.003"));
+    }
+
+    @Test
+    void aPastDueSubscriptionOnAnUnlimitedPlanSetsTheLimits() {
+        when(repository.findById(providerId)).thenReturn(Optional.of(approvedRow())).thenReturn(Optional.of(approvedRow()));
+        stubProfileRendering();
+        when(repository.findAdminRegionCodes(providerId)).thenReturn(List.of());
+        UUID unlimitedPlanId = UUID.randomUUID();
+        when(subscriptionLifecycle.findByProvider(providerId)).thenReturn(Optional.of(subscriptionWithStatus(unlimitedPlanId, SubscriptionStatus.PAST_DUE)));
+        when(subscriptionLifecycle.findPlan(unlimitedPlanId)).thenReturn(Optional.of(plan(null, null)));
+
+        service.updateMyProfile(providerId, zones("MOZ.011.001", "MOZ.011.002", "MOZ.011.003"));
+
+        verify(repository).replaceAdminRegionZones(eq(providerId), anySet());
+    }
+
+    private Subscription subscriptionWithStatus(UUID planId, SubscriptionStatus status) {
+        return new Subscription(UUID.randomUUID(), providerId, planId, status,
+                Instant.now(), Instant.now().plusSeconds(3600), false, Instant.now(), Instant.now(), 1000L, "MZN", null, null);
     }
 
     @Test
