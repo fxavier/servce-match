@@ -11,24 +11,26 @@ import 'presentation/thread_screen.dart';
 /// pelas propostas) e a conversa por cima do shell. Sem separador de
 /// prestador: o plano é Painel · Pedidos · Propostas · Conta.
 final chatRoutes = FeatureRoutes(
-  routes: (rootKey) => [
-    GoRoute(
-      parentNavigatorKey: rootKey,
-      path: conversationRoutePattern,
-      builder: (context, state) {
-        // Vindo da lista traz o resumo (nome e pedido para o título); por
-        // deep link ou "Conversar" só há o id.
-        final summary = state.extra is ConversationSummary
-            ? state.extra! as ConversationSummary
-            : null;
-        return ThreadScreen(
-          conversationId: state.pathParameters['conversationId']!,
-          counterpartName: summary?.counterpartName,
-          requestTitle: summary?.requestTitle,
-        );
-      },
-    ),
-  ],
+  routes:
+      (rootKey) => [
+        GoRoute(
+          parentNavigatorKey: rootKey,
+          path: conversationRoutePattern,
+          builder: (context, state) {
+            // Vindo da lista traz o resumo (nome e pedido para o título); por
+            // deep link ou "Conversar" só há o id.
+            final summary =
+                state.extra is ConversationSummary
+                    ? state.extra! as ConversationSummary
+                    : null;
+            return ThreadScreen(
+              conversationId: state.pathParameters['conversationId']!,
+              counterpartName: summary?.counterpartName,
+              requestTitle: summary?.requestTitle,
+            );
+          },
+        ),
+      ],
   tabs: [
     ShellTab(
       feature: 'chat',

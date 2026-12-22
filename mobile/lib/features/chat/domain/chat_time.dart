@@ -21,11 +21,8 @@ String formatChatTime(DateTime utc, {DateTime? now}) {
 
 /// Iniciais para o avatar genérico (nunca uma foto): até duas letras.
 String initialsOf(String name) {
-  final parts = name
-      .trim()
-      .split(RegExp(r'\s+'))
-      .where((p) => p.isNotEmpty)
-      .toList();
+  final parts =
+      name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
   if (parts.isEmpty) return '?';
   String first(String s) => String.fromCharCode(s.runes.first).toUpperCase();
   if (parts.length == 1) return first(parts.first);

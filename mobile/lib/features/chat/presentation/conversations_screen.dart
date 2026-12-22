@@ -38,17 +38,18 @@ class ConversationsScreen extends ConsumerWidget {
             Expanded(
               child: PaginatedListView<ConversationSummary>(
                 controller: controller,
-                itemBuilder: (context, conversation, _) => ConversationTile(
-                  conversation: conversation,
-                  onTap: () async {
-                    await context.push(
-                      conversationPath(conversation.id),
-                      extra: conversation,
-                    );
-                    // Voltar da conversa: as não lidas mudaram.
-                    if (context.mounted) await controller.refresh();
-                  },
-                ),
+                itemBuilder:
+                    (context, conversation, _) => ConversationTile(
+                      conversation: conversation,
+                      onTap: () async {
+                        await context.push(
+                          conversationPath(conversation.id),
+                          extra: conversation,
+                        );
+                        // Voltar da conversa: as não lidas mudaram.
+                        if (context.mounted) await controller.refresh();
+                      },
+                    ),
                 empty: EmptyState(
                   title: l10n.chat_listEmptyTitle,
                   description: l10n.chat_listEmptyMessage,
@@ -109,22 +110,45 @@ class ConversationTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Text(
+                    // Wrap: com texto grande a hora (e as não lidas) desce
+                    // para a linha seguinte em vez de espremer o nome.
+                    SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: AppSpacing.sm,
+                        runSpacing: AppSpacing.xs,
+                        children: [
+                          Text(
                             conversation.counterpartName,
                             style: nameStyle,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                           ),
-                        ),
-                        if (lastAt != null) ...[
-                          const SizedBox(width: AppSpacing.sm),
-                          Text(formatChatTime(lastAt), style: text.bodySmall),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (lastAt != null)
+                                Text(
+                                  formatChatTime(lastAt),
+                                  style: text.bodySmall,
+                                ),
+                              if (unread > 0) ...[
+                                const SizedBox(width: AppSpacing.sm),
+                                Semantics(
+                                  label: l10n.chat_unreadBadge(unread),
+                                  excludeSemantics: true,
+                                  child: StatusBadge(
+                                    label: '$unread',
+                                    tone: AppTone.accent,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
                         ],
-                      ],
+                      ),
                     ),
                     Text(
                       conversation.requestTitle,
@@ -133,34 +157,14 @@ class ConversationTile extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: AppSpacing.xs),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            preview ?? l10n.chat_listNoMessages,
-                            style: text.bodyMedium?.copyWith(
-                              color: unread > 0 ? null : colors.muted,
-                              fontStyle: preview == null
-                                  ? FontStyle.italic
-                                  : null,
-                            ),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        if (unread > 0) ...[
-                          const SizedBox(width: AppSpacing.sm),
-                          Semantics(
-                            label: l10n.chat_unreadBadge(unread),
-                            excludeSemantics: true,
-                            child: StatusBadge(
-                              label: '$unread',
-                              tone: AppTone.accent,
-                            ),
-                          ),
-                        ],
-                      ],
+                    Text(
+                      preview ?? l10n.chat_listNoMessages,
+                      style: text.bodyMedium?.copyWith(
+                        color: unread > 0 ? null : colors.muted,
+                        fontStyle: preview == null ? FontStyle.italic : null,
+                      ),
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ],
                 ),
@@ -191,8 +195,8 @@ class ChatAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    final tone = _tones[seed.codeUnits.fold<int>(0, (a, b) => a + b) %
-        _tones.length];
+    final tone =
+        _tones[seed.codeUnits.fold<int>(0, (a, b) => a + b) % _tones.length];
     return ExcludeSemantics(
       child: Container(
         width: AppSizes.touchTarget,

@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -48,7 +47,10 @@ void main() {
     expect(find.text('04/03/2020'), findsOneWidget);
     // Contagem exatamente como o servidor a diz; sem badge a 0.
     expect(find.text('3'), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp('3 mensagens por ler')), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(RegExp('3 mensagens por ler')),
+      findsOneWidget,
+    );
     expect(find.text('Ainda sem mensagens'), findsOneWidget);
     expect(find.textContaining('c1'), findsNothing);
     semantics.dispose();
@@ -90,9 +92,9 @@ void main() {
       (_) async => conversationPage(
         second
             ? [
-                conversation('c2', name: 'Carlos Mondlane', unread: 1),
-                conversation('c1'),
-              ]
+              conversation('c2', name: 'Carlos Mondlane', unread: 1),
+              conversation('c1'),
+            ]
             : [conversation('c1'), conversation('c2', name: 'Carlos Mondlane')],
       ),
     );

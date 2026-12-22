@@ -60,27 +60,14 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final text = Theme.of(context).textTheme;
     final thread = ref.watch(threadProvider(widget.conversationId));
 
     return Scaffold(
       appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              widget.counterpartName ?? l10n.chat_threadTitleFallback,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            if (widget.requestTitle != null)
-              Text(
-                widget.requestTitle!,
-                style: text.bodySmall,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-          ],
+        title: Text(
+          widget.counterpartName ?? l10n.chat_threadTitleFallback,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
         ),
       ),
       body: VisiblePolling(
@@ -89,6 +76,8 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
         child: Column(
           children: [
             const OfflineBanner(),
+            if (widget.requestTitle != null)
+              _RequestStrip(title: widget.requestTitle!),
             Expanded(
               child: _MessageList(
                 thread: thread,
@@ -98,6 +87,33 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
             _Composer(controller: _text, onSend: () => _send(thread)),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Título do pedido por baixo da barra: quebra linha em vez de cortar com
+/// texto grande (a barra tem altura fixa).
+class _RequestStrip extends StatelessWidget {
+  const _RequestStrip({required this.title});
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    return Container(
+      width: double.infinity,
+      color: colors.surface,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: AppSpacing.sm,
+      ),
+      child: Text(
+        title,
+        style: Theme.of(context).textTheme.bodySmall,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
       ),
     );
   }
@@ -231,9 +247,10 @@ class _MessageBubble extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final text = Theme.of(context).textTheme;
     final time = formatDateTime(message.sentAt);
-    final status = mine
-        ? ' · ${message.readAt != null ? l10n.chat_statusRead : l10n.chat_statusSent}'
-        : '';
+    final status =
+        mine
+            ? ' · ${message.readAt != null ? l10n.chat_statusRead : l10n.chat_statusSent}'
+            : '';
     return Semantics(
       container: true,
       excludeSemantics: true,
@@ -243,9 +260,8 @@ class _MessageBubble extends StatelessWidget {
         message.body,
       ),
       child: Column(
-        crossAxisAlignment: mine
-            ? CrossAxisAlignment.end
-            : CrossAxisAlignment.start,
+        crossAxisAlignment:
+            mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
         children: [
           _Bubble(body: message.body, mine: mine),
           const SizedBox(height: AppSpacing.xs),
@@ -298,11 +314,7 @@ class _PendingBubble extends StatelessWidget {
 }
 
 class _OlderFooter extends StatefulWidget {
-  const _OlderFooter({
-    required this.onShown,
-    required this.failed,
-    super.key,
-  });
+  const _OlderFooter({required this.onShown, required this.failed, super.key});
 
   final VoidCallback onShown;
   final bool failed;
@@ -392,19 +404,20 @@ class _Composer extends StatelessWidget {
               const SizedBox(width: AppSpacing.sm),
               ValueListenableBuilder<TextEditingValue>(
                 valueListenable: controller,
-                builder: (context, value, _) => IconButton.filled(
-                  key: const Key('chat_send'),
-                  tooltip: l10n.chat_send,
-                  onPressed: value.text.trim().isEmpty ? null : onSend,
-                  style: IconButton.styleFrom(
-                    minimumSize: const Size.square(AppSizes.touchTarget),
-                    backgroundColor: colors.accent,
-                    foregroundColor: colors.onAccent,
-                    disabledBackgroundColor: colors.surface2,
-                    disabledForegroundColor: colors.muted,
-                  ),
-                  icon: const Icon(Icons.send_rounded),
-                ),
+                builder:
+                    (context, value, _) => IconButton.filled(
+                      key: const Key('chat_send'),
+                      tooltip: l10n.chat_send,
+                      onPressed: value.text.trim().isEmpty ? null : onSend,
+                      style: IconButton.styleFrom(
+                        minimumSize: const Size.square(AppSizes.touchTarget),
+                        backgroundColor: colors.accent,
+                        foregroundColor: colors.onAccent,
+                        disabledBackgroundColor: colors.surface2,
+                        disabledForegroundColor: colors.muted,
+                      ),
+                      icon: const Icon(Icons.send_rounded),
+                    ),
               ),
             ],
           ),

@@ -121,7 +121,9 @@ void main() {
     expect(find.text('Boa tarde'), findsOneWidget);
     expect(find.text('A enviar…'), findsOneWidget);
     expect(
-      tester.widget<TextField>(find.byKey(const Key('chat_composer'))).controller!
+      tester
+          .widget<TextField>(find.byKey(const Key('chat_composer')))
+          .controller!
           .text,
       isEmpty,
     );
@@ -138,13 +140,15 @@ void main() {
     expect(find.text('Boa tarde'), findsOneWidget);
     expect(find.text('Olá, tudo bem?'), findsOneWidget);
 
-    final captured = verify(
-      () => api.sendMessage(
-        'c1',
-        captureAny(),
-        idempotencyKey: any(named: 'idempotencyKey'),
-      ),
-    ).captured.single as CreateMessage;
+    final captured =
+        verify(
+              () => api.sendMessage(
+                'c1',
+                captureAny(),
+                idempotencyKey: any(named: 'idempotencyKey'),
+              ),
+            ).captured.single
+            as CreateMessage;
     expect(captured.body, 'Boa tarde');
   });
 
@@ -234,14 +238,14 @@ void main() {
     tester,
   ) async {
     var newest = <Message>[message('m3', 'terceira'), message('m2', 'segunda')];
-    when(() => api.listMessages('c1', cursor: any(named: 'cursor'))).thenAnswer((
-      invocation,
-    ) async {
-      final cursor = invocation.namedArguments[#cursor] as String?;
-      return cursor == null
-          ? messagePage(newest, next: 'older')
-          : messagePage([message('m1', 'primeira')]);
-    });
+    when(() => api.listMessages('c1', cursor: any(named: 'cursor'))).thenAnswer(
+      (invocation) async {
+        final cursor = invocation.namedArguments[#cursor] as String?;
+        return cursor == null
+            ? messagePage(newest, next: 'older')
+            : messagePage([message('m1', 'primeira')]);
+      },
+    );
     final container = await pump(tester);
     final thread = container.read(threadProvider('c1'));
     await thread.messages.loadMore();
