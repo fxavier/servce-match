@@ -1426,6 +1426,252 @@ abstract class AppLocalizations {
   /// **'{sender}, {time}: {body}'**
   String chat_messageSemantics(String sender, String time, String body);
 
+  /// No description provided for @provider_profile_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'O meu perfil'**
+  String get provider_profile_title;
+
+  /// No description provided for @provider_profile_verified.
+  ///
+  /// In pt, this message translates to:
+  /// **'Perfil verificado'**
+  String get provider_profile_verified;
+
+  /// No description provided for @provider_profile_not_verified.
+  ///
+  /// In pt, this message translates to:
+  /// **'Perfil ainda não verificado'**
+  String get provider_profile_not_verified;
+
+  /// No description provided for @provider_profile_headline_label.
+  ///
+  /// In pt, this message translates to:
+  /// **'Frase de destaque'**
+  String get provider_profile_headline_label;
+
+  /// No description provided for @provider_profile_headline_hint.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ex.: Canalizador com 10 anos de experiência'**
+  String get provider_profile_headline_hint;
+
+  /// No description provided for @provider_profile_headline_required.
+  ///
+  /// In pt, this message translates to:
+  /// **'Escreve uma frase de destaque.'**
+  String get provider_profile_headline_required;
+
+  /// No description provided for @provider_profile_bio_label.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sobre o teu trabalho'**
+  String get provider_profile_bio_label;
+
+  /// No description provided for @provider_profile_bio_helper.
+  ///
+  /// In pt, this message translates to:
+  /// **'Visível no teu perfil público.'**
+  String get provider_profile_bio_helper;
+
+  /// No description provided for @provider_profile_categories_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Categorias'**
+  String get provider_profile_categories_title;
+
+  /// No description provided for @provider_profile_categories_empty.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ainda não escolheste categorias.'**
+  String get provider_profile_categories_empty;
+
+  /// No description provided for @provider_profile_categories_choose.
+  ///
+  /// In pt, this message translates to:
+  /// **'Escolher categorias'**
+  String get provider_profile_categories_choose;
+
+  /// No description provided for @provider_profile_categories_edit.
+  ///
+  /// In pt, this message translates to:
+  /// **'Alterar categorias'**
+  String get provider_profile_categories_edit;
+
+  /// No description provided for @provider_profile_districts_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Distritos de atuação'**
+  String get provider_profile_districts_title;
+
+  /// No description provided for @provider_profile_districts_empty.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ainda não escolheste distritos.'**
+  String get provider_profile_districts_empty;
+
+  /// No description provided for @provider_profile_districts_choose.
+  ///
+  /// In pt, this message translates to:
+  /// **'Escolher distritos'**
+  String get provider_profile_districts_choose;
+
+  /// No description provided for @provider_profile_districts_edit.
+  ///
+  /// In pt, this message translates to:
+  /// **'Alterar distritos'**
+  String get provider_profile_districts_edit;
+
+  /// No description provided for @provider_profile_plan_hint.
+  ///
+  /// In pt, this message translates to:
+  /// **'Categorias, distritos e fotos estão limitados pelo teu plano.'**
+  String get provider_profile_plan_hint;
+
+  /// No description provided for @provider_profile_picker_done.
+  ///
+  /// In pt, this message translates to:
+  /// **'Concluir'**
+  String get provider_profile_picker_done;
+
+  /// No description provided for @provider_profile_picker_selected.
+  ///
+  /// In pt, this message translates to:
+  /// **'{count, plural, =0{Nenhuma selecionada} =1{1 selecionada} other{{count} selecionadas}}'**
+  String provider_profile_picker_selected(int count);
+
+  /// No description provided for @provider_profile_remove_item.
+  ///
+  /// In pt, this message translates to:
+  /// **'Remover {name}'**
+  String provider_profile_remove_item(String name);
+
+  /// No description provided for @provider_profile_portfolio_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Portefólio'**
+  String get provider_profile_portfolio_title;
+
+  /// No description provided for @provider_profile_portfolio_empty.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ainda não tens fotos. Mostra o teu trabalho aos clientes.'**
+  String get provider_profile_portfolio_empty;
+
+  /// No description provided for @provider_profile_portfolio_add.
+  ///
+  /// In pt, this message translates to:
+  /// **'Adicionar foto'**
+  String get provider_profile_portfolio_add;
+
+  /// No description provided for @provider_profile_portfolio_uploading.
+  ///
+  /// In pt, this message translates to:
+  /// **'A enviar foto'**
+  String get provider_profile_portfolio_uploading;
+
+  /// No description provided for @provider_profile_portfolio_failed.
+  ///
+  /// In pt, this message translates to:
+  /// **'Falhou o envio. Toca para tentar novamente.'**
+  String get provider_profile_portfolio_failed;
+
+  /// No description provided for @provider_profile_portfolio_retry.
+  ///
+  /// In pt, this message translates to:
+  /// **'Tentar enviar de novo'**
+  String get provider_profile_portfolio_retry;
+
+  /// No description provided for @provider_profile_portfolio_remove.
+  ///
+  /// In pt, this message translates to:
+  /// **'Remover foto'**
+  String get provider_profile_portfolio_remove;
+
+  /// No description provided for @provider_profile_portfolio_photo.
+  ///
+  /// In pt, this message translates to:
+  /// **'Foto do portefólio'**
+  String get provider_profile_portfolio_photo;
+
+  /// No description provided for @provider_profile_portfolio_pick_failed.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não foi possível abrir a galeria.'**
+  String get provider_profile_portfolio_pick_failed;
+
+  /// No description provided for @provider_profile_portfolio_pending.
+  ///
+  /// In pt, this message translates to:
+  /// **'Aguarda o fim do envio das fotos ou remove as que falharam para guardar.'**
+  String get provider_profile_portfolio_pending;
+
+  /// No description provided for @provider_profile_save.
+  ///
+  /// In pt, this message translates to:
+  /// **'Guardar alterações'**
+  String get provider_profile_save;
+
+  /// No description provided for @provider_profile_saving.
+  ///
+  /// In pt, this message translates to:
+  /// **'A guardar'**
+  String get provider_profile_saving;
+
+  /// No description provided for @provider_profile_saved.
+  ///
+  /// In pt, this message translates to:
+  /// **'Alterações guardadas.'**
+  String get provider_profile_saved;
+
+  /// No description provided for @provider_profile_save_confirm_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Alguns itens vão ser removidos'**
+  String get provider_profile_save_confirm_title;
+
+  /// No description provided for @provider_profile_save_confirm_categories.
+  ///
+  /// In pt, this message translates to:
+  /// **'Estas categorias não podem ser mantidas por esta edição e serão removidas: {names}.'**
+  String provider_profile_save_confirm_categories(String names);
+
+  /// No description provided for @provider_profile_save_confirm_message.
+  ///
+  /// In pt, this message translates to:
+  /// **'{count, plural, =1{A foto que já tens no portefólio não pode ser mantida individualmente} other{As {count} fotos que já tens no portefólio não podem ser mantidas individualmente}}. Ao guardar, o portefólio fica só com as fotos novas desta edição.'**
+  String provider_profile_save_confirm_message(int count);
+
+  /// No description provided for @provider_profile_save_confirm_action.
+  ///
+  /// In pt, this message translates to:
+  /// **'Guardar mesmo assim'**
+  String get provider_profile_save_confirm_action;
+
+  /// No description provided for @provider_profile_discard_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Descartar alterações?'**
+  String get provider_profile_discard_title;
+
+  /// No description provided for @provider_profile_discard_message.
+  ///
+  /// In pt, this message translates to:
+  /// **'Tens alterações por guardar. Se saíres, perdem-se.'**
+  String get provider_profile_discard_message;
+
+  /// No description provided for @provider_profile_discard_action.
+  ///
+  /// In pt, this message translates to:
+  /// **'Descartar'**
+  String get provider_profile_discard_action;
+
+  /// No description provided for @provider_profile_reload_message.
+  ///
+  /// In pt, this message translates to:
+  /// **'Tens alterações por guardar. Ao recarregar, perdem-se.'**
+  String get provider_profile_reload_message;
+
   /// No description provided for @search_title.
   ///
   /// In pt, this message translates to:

@@ -785,6 +785,164 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get provider_profile_title => 'O meu perfil';
+
+  @override
+  String get provider_profile_verified => 'Perfil verificado';
+
+  @override
+  String get provider_profile_not_verified => 'Perfil ainda não verificado';
+
+  @override
+  String get provider_profile_headline_label => 'Frase de destaque';
+
+  @override
+  String get provider_profile_headline_hint =>
+      'Ex.: Canalizador com 10 anos de experiência';
+
+  @override
+  String get provider_profile_headline_required =>
+      'Escreve uma frase de destaque.';
+
+  @override
+  String get provider_profile_bio_label => 'Sobre o teu trabalho';
+
+  @override
+  String get provider_profile_bio_helper => 'Visível no teu perfil público.';
+
+  @override
+  String get provider_profile_categories_title => 'Categorias';
+
+  @override
+  String get provider_profile_categories_empty =>
+      'Ainda não escolheste categorias.';
+
+  @override
+  String get provider_profile_categories_choose => 'Escolher categorias';
+
+  @override
+  String get provider_profile_categories_edit => 'Alterar categorias';
+
+  @override
+  String get provider_profile_districts_title => 'Distritos de atuação';
+
+  @override
+  String get provider_profile_districts_empty =>
+      'Ainda não escolheste distritos.';
+
+  @override
+  String get provider_profile_districts_choose => 'Escolher distritos';
+
+  @override
+  String get provider_profile_districts_edit => 'Alterar distritos';
+
+  @override
+  String get provider_profile_plan_hint =>
+      'Categorias, distritos e fotos estão limitados pelo teu plano.';
+
+  @override
+  String get provider_profile_picker_done => 'Concluir';
+
+  @override
+  String provider_profile_picker_selected(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count selecionadas',
+      one: '1 selecionada',
+      zero: 'Nenhuma selecionada',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String provider_profile_remove_item(String name) {
+    return 'Remover $name';
+  }
+
+  @override
+  String get provider_profile_portfolio_title => 'Portefólio';
+
+  @override
+  String get provider_profile_portfolio_empty =>
+      'Ainda não tens fotos. Mostra o teu trabalho aos clientes.';
+
+  @override
+  String get provider_profile_portfolio_add => 'Adicionar foto';
+
+  @override
+  String get provider_profile_portfolio_uploading => 'A enviar foto';
+
+  @override
+  String get provider_profile_portfolio_failed =>
+      'Falhou o envio. Toca para tentar novamente.';
+
+  @override
+  String get provider_profile_portfolio_retry => 'Tentar enviar de novo';
+
+  @override
+  String get provider_profile_portfolio_remove => 'Remover foto';
+
+  @override
+  String get provider_profile_portfolio_photo => 'Foto do portefólio';
+
+  @override
+  String get provider_profile_portfolio_pick_failed =>
+      'Não foi possível abrir a galeria.';
+
+  @override
+  String get provider_profile_portfolio_pending =>
+      'Aguarda o fim do envio das fotos ou remove as que falharam para guardar.';
+
+  @override
+  String get provider_profile_save => 'Guardar alterações';
+
+  @override
+  String get provider_profile_saving => 'A guardar';
+
+  @override
+  String get provider_profile_saved => 'Alterações guardadas.';
+
+  @override
+  String get provider_profile_save_confirm_title =>
+      'Alguns itens vão ser removidos';
+
+  @override
+  String provider_profile_save_confirm_categories(String names) {
+    return 'Estas categorias não podem ser mantidas por esta edição e serão removidas: $names.';
+  }
+
+  @override
+  String provider_profile_save_confirm_message(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'As $count fotos que já tens no portefólio não podem ser mantidas individualmente',
+      one:
+          'A foto que já tens no portefólio não pode ser mantida individualmente',
+    );
+    return '$_temp0. Ao guardar, o portefólio fica só com as fotos novas desta edição.';
+  }
+
+  @override
+  String get provider_profile_save_confirm_action => 'Guardar mesmo assim';
+
+  @override
+  String get provider_profile_discard_title => 'Descartar alterações?';
+
+  @override
+  String get provider_profile_discard_message =>
+      'Tens alterações por guardar. Se saíres, perdem-se.';
+
+  @override
+  String get provider_profile_discard_action => 'Descartar';
+
+  @override
+  String get provider_profile_reload_message =>
+      'Tens alterações por guardar. Ao recarregar, perdem-se.';
+
+  @override
   String get search_title => 'Encontrar prestadores';
 
   @override
