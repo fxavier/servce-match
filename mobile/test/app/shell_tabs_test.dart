@@ -50,21 +50,33 @@ List<FeatureRoutes> _fullRegistry() => [
 ];
 
 void main() {
-  testWidgets('registo real (só home + conta): os dois separadores atuais', (
+  // O registo real cresce com as lanes: verifica invariantes, não a lista
+  // de hoje. Início primeiro, Conta por último, um destino por separador
+  // registado para o perfil.
+  void expectRealShell(WidgetTester tester, ShellRole role) {
+    final labels = _labels(tester);
+    expect(labels, hasLength(tabsFor(role, featureRegistry).length));
+    expect(labels.toSet(), hasLength(labels.length));
+    expect(labels.last, 'Conta');
+    expect(find.byKey(const Key('navHome')), findsOneWidget);
+    expect(find.byKey(const Key('navAccount')), findsOneWidget);
+  }
+
+  testWidgets('registo real, cliente: Início primeiro, Conta no fim', (
     tester,
   ) async {
     await pumpRouterApp(tester, {UserRole.customer});
-    expect(_labels(tester), ['Início', 'Conta']);
-    expect(find.byKey(const Key('navHome')), findsOneWidget);
-    expect(find.byKey(const Key('navAccount')), findsOneWidget);
+    expect(_labels(tester).first, 'Início');
+    expectRealShell(tester, ShellRole.customer);
   });
 
-  testWidgets('registo real, prestador: Painel e Conta, sem rede real', (
+  testWidgets('registo real, prestador: Painel primeiro, sem rede real', (
     tester,
   ) async {
     final network = HermeticNetwork();
     await pumpRouterApp(tester, {UserRole.provider}, network: network);
-    expect(_labels(tester), ['Painel', 'Conta']);
+    expect(_labels(tester).first, 'Painel');
+    expectRealShell(tester, ShellRole.provider);
     // O painel pede a subscrição, mas ao adaptador falso: nada sai.
     expect(network.requests, isNotEmpty);
     expect(
