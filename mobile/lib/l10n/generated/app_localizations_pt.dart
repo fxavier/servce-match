@@ -1072,6 +1072,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Não foi possível abrir a galeria.';
 
   @override
+  String get provider_profile_portfolio_unsupported_type =>
+      'Formato de foto não suportado. Escolhe uma imagem JPEG, PNG ou WebP.';
+
+  @override
   String get provider_profile_portfolio_pending =>
       'Aguarda o fim do envio das fotos ou remove as que falharam para guardar.';
 

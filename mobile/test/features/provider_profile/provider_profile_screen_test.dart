@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/core/network/app_exception.dart';
 import 'package:mobile/core/network/generated/models/models.dart';
+import 'package:mobile/features/provider_profile/data/portfolio_photo_picker.dart';
 import 'package:mobile/features/provider_profile/presentation/provider_profile_editor.dart';
 import 'package:mobile/features/provider_profile/presentation/provider_profile_screen.dart';
 import 'package:mocktail/mocktail.dart';
@@ -284,6 +286,46 @@ void main() {
       expect(upload.contentType, 'image/jpeg');
       expect(upload.contentLength, 7);
       expect(lastBody().portfolioImageIds, ['img-1']);
+    });
+
+    testWidgets('a GIF (or unknown header) is rejected on the device: no '
+        'createUpload and a clear message', (tester) async {
+      picker.next = PickedPhoto(
+        // "GIF89a": a extensão .jpg não conta, só os bytes.
+        bytes: Uint8List.fromList([0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 1, 2]),
+        fileName: 'obra.jpg',
+      );
+      await pump(tester);
+
+      await addPhoto(tester);
+
+      verifyNever(
+        () => api.createUpload(
+          any(),
+          idempotencyKey: any(named: 'idempotencyKey'),
+        ),
+      );
+      expect(find.byKey(const Key('photoUnsupported')), findsOneWidget);
+      expect(find.textContaining('JPEG, PNG ou WebP'), findsOneWidget);
+    });
+
+    test('sniffImageContentType recognises only JPEG, PNG and WebP', () {
+      Uint8List b(List<int> v) => Uint8List.fromList(v);
+      expect(sniffImageContentType(b([0xFF, 0xD8, 0xFF, 0xE0])), 'image/jpeg');
+      expect(
+        sniffImageContentType(
+          b([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0]),
+        ),
+        'image/png',
+      );
+      expect(
+        sniffImageContentType(
+          b([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50]),
+        ),
+        'image/webp',
+      );
+      expect(sniffImageContentType(b([0x47, 0x49, 0x46, 0x38])), isNull);
+      expect(sniffImageContentType(b([])), isNull);
     });
 
     testWidgets('a failed upload asks for a NEW target on retry', (

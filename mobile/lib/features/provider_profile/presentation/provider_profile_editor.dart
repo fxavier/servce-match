@@ -124,6 +124,7 @@ class ProviderProfileEditor extends AutoDisposeAsyncNotifier<EditorState> {
         saved: false,
         clearSaveError: true,
         pickFailed: false,
+        unsupportedPhoto: false,
         headlineMissing: false,
       ),
     );
@@ -160,12 +161,19 @@ class ProviderProfileEditor extends AutoDisposeAsyncNotifier<EditorState> {
       return;
     }
     if (picked == null || !_live(gen) || !editable) return;
+    final contentType = sniffImageContentType(picked.bytes);
+    if (contentType == null) {
+      // Formato que o contrato não admite: rejeita-se aqui, antes de qualquer
+      // `POST /v1/uploads`.
+      _setIfLoaded((s) => s.copyWith(unsupportedPhoto: true));
+      return;
+    }
     final photo = PortfolioPhoto(
       localId: _uuid.v4(),
       status: PhotoStatus.uploading,
       bytes: picked.bytes,
       fileName: picked.fileName,
-      contentType: picked.contentType,
+      contentType: contentType,
     );
     _edit((s) => s.copyWith(photos: [...s.photos, photo]));
     await _upload(photo.localId, gen);
@@ -186,13 +194,14 @@ class ProviderProfileEditor extends AutoDisposeAsyncNotifier<EditorState> {
   Future<void> _upload(String localId, int gen) async {
     final photo =
         loadedState?.photos.where((p) => p.localId == localId).firstOrNull;
-    if (photo == null || photo.bytes == null) return;
+    final contentType = photo?.contentType;
+    if (photo == null || photo.bytes == null || contentType == null) return;
     try {
       final imageId = await ref
           .read(providerProfileRepositoryProvider)
           .uploadPortfolioPhoto(
             bytes: photo.bytes!,
-            contentType: photo.contentType ?? 'image/jpeg',
+            contentType: contentType,
             fileName: photo.fileName,
             idempotencyKey: _uuid.v4(),
           );

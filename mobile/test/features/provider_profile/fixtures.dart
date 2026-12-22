@@ -106,7 +106,6 @@ UploadTarget target(String imageId) => UploadTarget(
 
 PickedPhoto pickedPhoto() => PickedPhoto(
   bytes: Uint8List.fromList([0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3]),
-  contentType: 'image/jpeg',
   fileName: 'obra.jpg',
 );
 
