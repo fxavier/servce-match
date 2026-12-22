@@ -22,6 +22,8 @@ import 'package:mobile/core/network/generated/models/models.dart';
 import 'package:mobile/features/authentication/presentation/login_screen.dart';
 import 'package:mobile/shared/widgets/brand_splash.dart';
 
+import 'package:mobile/core/theme/theme_mode_controller.dart';
+import 'package:mobile/features/account/presentation/account_screen.dart';
 import 'package:mocktail/mocktail.dart';
 
 class _NoSessionAuthRepository extends Mock implements AuthRepository {
@@ -169,6 +171,12 @@ List<Override> wizardAt(int step) => [
 /// Goldens dos ecrãs principais na matriz completa (claro/escuro ×
 /// 360×640/412×915 × texto 1x/2x).
 
+/// Preferência de tema sem SharedPreferences (o ecrã de conta só a lê).
+class _SystemTheme extends ThemeModeController {
+  @override
+  ThemeMode build() => ThemeMode.system;
+}
+
 /// Um ecrã principal com os *overrides* que o põem num estado realista.
 /// Partilhado pelos goldens (`test_goldens/`) e pelos testes de
 /// acessibilidade.
@@ -265,6 +273,14 @@ final List<ScreenCase> mainScreens = [
     overrides: [
       ...signedIn({UserRole.provider}),
       mySubscriptionProvider.overrideWith((ref) async => null),
+    ],
+  ),
+  ScreenCase(
+    'screen_account',
+    () => const AccountScreen(),
+    overrides: [
+      ...signedIn({UserRole.provider}),
+      themeModeProvider.overrideWith(_SystemTheme.new),
     ],
   ),
 ];
