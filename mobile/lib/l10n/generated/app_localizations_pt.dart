@@ -206,7 +206,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get subscriptionNoneMessage =>
-      'Ainda não tens uma subscrição. Escolhe um plano no site do ServiMatch.';
+      'Ainda não tens uma subscrição. Escolhe um plano para começar a receber pedidos.';
 
   @override
   String get subscriptionStatusLabel => 'Estado';

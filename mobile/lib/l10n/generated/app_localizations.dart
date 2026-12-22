@@ -433,7 +433,7 @@ abstract class AppLocalizations {
   /// No description provided for @subscriptionNoneMessage.
   ///
   /// In pt, this message translates to:
-  /// **'Ainda não tens uma subscrição. Escolhe um plano no site do ServiMatch.'**
+  /// **'Ainda não tens uma subscrição. Escolhe um plano para começar a receber pedidos.'**
   String get subscriptionNoneMessage;
 
   /// No description provided for @subscriptionStatusLabel.
