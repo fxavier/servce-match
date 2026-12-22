@@ -755,6 +755,11 @@ class AppLocalizationsPt extends AppLocalizations {
   String get chat_retrySend => 'Tentar novamente';
 
   @override
+  String chat_pendingSemantics(String sender, String status, String body) {
+    return '$sender, $status: $body';
+  }
+
+  @override
   String get chat_olderRetry => 'Tentar novamente';
 
   @override

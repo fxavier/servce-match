@@ -1378,6 +1378,12 @@ abstract class AppLocalizations {
   /// **'Tentar novamente'**
   String get chat_retrySend;
 
+  /// No description provided for @chat_pendingSemantics.
+  ///
+  /// In pt, this message translates to:
+  /// **'{sender}, {status}: {body}'**
+  String chat_pendingSemantics(String sender, String status, String body);
+
   /// No description provided for @chat_olderRetry.
   ///
   /// In pt, this message translates to:

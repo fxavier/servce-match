@@ -104,10 +104,22 @@ class ThreadController extends ChangeNotifier {
   ///
   /// Com a primeira carga em erro (ex. 403) não faz poll: evita recarregar
   /// (e piscar esqueleto/erro) a cada tick; o retry do utilizador continua.
+  ///
+  /// Também não interfere com uma primeira carga em curso (`mergeFirstPage`
+  /// recomeçaria o `load()`).
   Future<void> poll() {
-    if (messages.status == PaginatedStatus.error) return Future.value();
+    if (messages.status != PaginatedStatus.data) return Future.value();
     return messages.mergeFirstPage((m) => m.id);
   }
+
+  /// Depois de um envio aceite: se a primeira carga tinha falhado, tenta-a de
+  /// novo (a rede pode ter voltado); senão junta as novas. Não reinicia uma
+  /// carga em curso.
+  Future<void> _refreshAfterSend() => switch (messages.status) {
+    PaginatedStatus.error => messages.load(),
+    PaginatedStatus.data => messages.mergeFirstPage((m) => m.id),
+    PaginatedStatus.loading => Future.value(),
+  };
 
   /// Começa uma intenção de envio (uma chave por mensagem).
   void send(String text) {
@@ -156,7 +168,7 @@ class ThreadController extends ChangeNotifier {
       if (!_disposed) onSenderLearned?.call(sent.senderId);
       _notify();
       // O poll traz-a depressa; pedir já poupa esperar pelo próximo tick.
-      await poll();
+      await _refreshAfterSend();
     } catch (e) {
       final i = _indexOf(localId);
       if (i < 0) return;

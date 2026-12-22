@@ -385,6 +385,20 @@
   "chat_statusSent": "Enviada",
   "chat_statusRead": "Lida",
   "chat_retrySend": "Tentar novamente",
+  "chat_pendingSemantics": "{sender}, {status}: {body}",
+  "@chat_pendingSemantics": {
+    "placeholders": {
+      "sender": {
+        "type": "String"
+      },
+      "status": {
+        "type": "String"
+      },
+      "body": {
+        "type": "String"
+      }
+    }
+  },
   "chat_olderRetry": "Tentar novamente",
   "chat_subscribeCta": "Ver subscrição",
   "chat_messageSemanticsNeutral": "{time}: {body}",

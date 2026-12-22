@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:mobile/core/auth/auth_controller.dart';
+import 'package:mobile/core/auth/models/app_user.dart';
+import 'package:mobile/core/auth/models/auth_state.dart';
 import 'package:mobile/core/locale/market_locale.dart';
 import 'package:mobile/core/network/generated/models/models.dart';
 import 'package:mobile/features/chat/presentation/chat_providers.dart';
@@ -339,4 +342,104 @@ void main() {
 
     expect(thread.messages.items.map((m) => m.id), ['m4', 'm3', 'm2', 'm1']);
   });
+
+  testWidgets('primeira carga falha, envio aceite: erro inline e o histórico '
+      'carrega ao recuperar a rede', (tester) async {
+    var online = false;
+    stubList(() async {
+      if (!online) throw offlineError();
+      return messagePage([
+        message('m2', 'Boa tarde', sender: meId),
+        message('m1', 'Olá, tudo bem?'),
+      ]);
+    });
+    when(
+      () => api.sendMessage(
+        'c1',
+        any(),
+        idempotencyKey: any(named: 'idempotencyKey'),
+      ),
+    ).thenAnswer((_) async {
+      online = true;
+      return message('m2', 'Boa tarde', sender: meId);
+    });
+    await pump(tester);
+    expect(find.text('Tentar novamente'), findsOneWidget);
+
+    await type(tester, 'Boa tarde');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Olá, tudo bem?'), findsOneWidget);
+    expect(find.text('Boa tarde'), findsOneWidget);
+  });
+
+  testWidgets('com mensagem local e carga em erro, o retry fica visível', (
+    tester,
+  ) async {
+    stubList(() async => throw offlineError());
+    when(
+      () => api.sendMessage(
+        'c1',
+        any(),
+        idempotencyKey: any(named: 'idempotencyKey'),
+      ),
+    ).thenAnswer((_) async => throw offlineError());
+    await pump(tester);
+    await type(tester, 'Olá');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Olá'), findsOneWidget);
+    // Retry da carga e retry do envio.
+    expect(find.text('Tentar novamente'), findsNWidgets(2));
+  });
+
+  testWidgets('403 simples não mostra "Ver subscrição"', (tester) async {
+    stubList(() async => messagePage([message('m1', 'Olá!')]));
+    when(
+      () => api.sendMessage(
+        'c1',
+        any(),
+        idempotencyKey: any(named: 'idempotencyKey'),
+      ),
+    ).thenAnswer((_) async => throw problemError(403));
+    await pump(tester);
+    await type(tester, 'Olá a todos');
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Não enviada'), findsOneWidget);
+    expect(find.byKey(const Key('chat_subscribe')), findsNothing);
+  });
+
+  test('o id aprendido limpa-se quando o utilizador muda', () {
+    final subject = StateProvider<String?>((ref) => 'kc-1');
+    final container = ProviderContainer(
+      overrides: [
+        authControllerProvider.overrideWith(() => _FakeAuth(subject)),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.read(chatKnownSenderIdProvider.notifier).state = meId;
+    expect(container.read(chatKnownSenderIdProvider), meId);
+
+    container.read(subject.notifier).state = null; // logout
+    expect(container.read(chatKnownSenderIdProvider), isNull);
+  });
+}
+
+class _FakeAuth extends AuthController {
+  _FakeAuth(this._subject);
+
+  final StateProvider<String?> _subject;
+
+  @override
+  AuthState build() {
+    final sub = ref.watch(_subject);
+    return sub == null
+        ? const AuthState.unauthenticated()
+        : AuthState.authenticated(
+          user: AppUser(subject: sub),
+          accessToken: 't',
+          accessTokenExpiry: DateTime.utc(2100),
+        );
+  }
 }

@@ -161,7 +161,10 @@ class _MessageList extends ConsumerWidget {
     }
 
     final entries = <Object>[...pending, ...accepted, ...messages.items];
-    final footer = messages.hasMore ? 1 : 0;
+    // Primeira carga falhou mas há mensagens locais: mantém erro + retry no
+    // topo da lista em vez de esconder o histórico em falta.
+    final loadFailed = messages.status == PaginatedStatus.error;
+    final footer = loadFailed || messages.hasMore ? 1 : 0;
     return ListView.separated(
       // Lista invertida: o índice 0 (a mais recente) fica colado ao
       // compositor e as mais antigas carregam-se ao subir.
@@ -171,6 +174,9 @@ class _MessageList extends ConsumerWidget {
       separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
       itemBuilder: (context, i) {
         if (i == entries.length) {
+          if (loadFailed) {
+            return ErrorState(error: messages.error!, onRetry: messages.load);
+          }
           return _OlderFooter(
             key: ValueKey((i, messages.nextCursor)),
             failed: messages.loadMoreFailed,
@@ -305,7 +311,16 @@ class _PendingBubble extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        _Bubble(body: pending.body, mine: true, muted: !failed),
+        Semantics(
+          container: true,
+          excludeSemantics: true,
+          label: l10n.chat_pendingSemantics(
+            l10n.chat_mine,
+            failed ? l10n.chat_statusFailed : l10n.chat_statusSending,
+            pending.body,
+          ),
+          child: _Bubble(body: pending.body, mine: true, muted: !failed),
+        ),
         const SizedBox(height: AppSpacing.xs),
         if (failed) ...[
           Semantics(
@@ -334,7 +349,9 @@ class _PendingBubble extends StatelessWidget {
             onPressed: onRetry,
           ),
         ] else
-          Text(l10n.chat_statusSending, style: text.bodySmall),
+          ExcludeSemantics(
+            child: Text(l10n.chat_statusSending, style: text.bodySmall),
+          ),
       ],
     );
   }
