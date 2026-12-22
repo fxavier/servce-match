@@ -26,7 +26,8 @@ class AppShell extends ConsumerWidget {
       AuthStateAuthenticated(:final user) => user,
       _ => null,
     };
-    final isProvider = user?.isProvider ?? false;
+    // Mesmo critério da Home: com os dois perfis, prevalece o de cliente.
+    final isProvider = (user?.isProvider ?? false) && !(user?.isCustomer ?? false);
 
     return Scaffold(
       body: shell,

@@ -235,7 +235,7 @@ abstract class AppLocalizations {
   /// No description provided for @homeCreateRequestCta.
   ///
   /// In pt, this message translates to:
-  /// **'Criar um pedido'**
+  /// **'Publicar pedido'**
   String get homeCreateRequestCta;
 
   /// No description provided for @homeProviderComingSoonTitle.
@@ -897,6 +897,42 @@ abstract class AppLocalizations {
   /// In pt, this message translates to:
   /// **'Atualizar'**
   String get versionUpdateShort;
+
+  /// No description provided for @homeCustomerEyebrow.
+  ///
+  /// In pt, this message translates to:
+  /// **'O meu painel'**
+  String get homeCustomerEyebrow;
+
+  /// No description provided for @homeCustomerIntroTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Recebe orçamentos de profissionais verificados'**
+  String get homeCustomerIntroTitle;
+
+  /// No description provided for @homeCustomerIntroMessage.
+  ///
+  /// In pt, this message translates to:
+  /// **'Publica o teu pedido e começa a receber orçamentos. Comparas e escolhes o que te convém.'**
+  String get homeCustomerIntroMessage;
+
+  /// No description provided for @homeProviderEyebrow.
+  ///
+  /// In pt, this message translates to:
+  /// **'Painel do prestador'**
+  String get homeProviderEyebrow;
+
+  /// No description provided for @homeProviderSubscriptionLabel.
+  ///
+  /// In pt, this message translates to:
+  /// **'Estado da subscrição'**
+  String get homeProviderSubscriptionLabel;
+
+  /// No description provided for @homeProviderPeriodEnd.
+  ///
+  /// In pt, this message translates to:
+  /// **'Período até {date}'**
+  String homeProviderPeriodEnd(String date);
 }
 
 class _AppLocalizationsDelegate

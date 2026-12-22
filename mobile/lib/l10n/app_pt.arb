@@ -30,7 +30,7 @@
       }
     }
   },
-  "homeCreateRequestCta": "Criar um pedido",
+  "homeCreateRequestCta": "Publicar pedido",
   "homeProviderComingSoonTitle": "Área do prestador",
   "homeProviderComingSoonMessage": "A caixa de entrada de pedidos para prestadores chega numa próxima versão.",
   "requestFormTitle": "Novo pedido",
@@ -208,5 +208,16 @@
   "accountSubscription": "Subscrição",
   "accountSubscriptionHint": "Estado, pagador e pagamentos",
   "versionUpdateLater": "Agora não",
-  "versionUpdateShort": "Atualizar"
+  "versionUpdateShort": "Atualizar",
+  "homeCustomerEyebrow": "O meu painel",
+  "homeCustomerIntroTitle": "Recebe orçamentos de profissionais verificados",
+  "homeCustomerIntroMessage": "Publica o teu pedido e começa a receber orçamentos. Comparas e escolhes o que te convém.",
+  "homeProviderEyebrow": "Painel do prestador",
+  "homeProviderSubscriptionLabel": "Estado da subscrição",
+  "homeProviderPeriodEnd": "Período até {date}",
+  "@homeProviderPeriodEnd": {
+    "placeholders": {
+      "date": {"type": "String"}
+    }
+  }
 }

@@ -85,7 +85,7 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get homeCreateRequestCta => 'Criar um pedido';
+  String get homeCreateRequestCta => 'Publicar pedido';
 
   @override
   String get homeProviderComingSoonTitle => 'Área do prestador';
@@ -464,4 +464,26 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get versionUpdateShort => 'Atualizar';
+
+  @override
+  String get homeCustomerEyebrow => 'O meu painel';
+
+  @override
+  String get homeCustomerIntroTitle =>
+      'Recebe orçamentos de profissionais verificados';
+
+  @override
+  String get homeCustomerIntroMessage =>
+      'Publica o teu pedido e começa a receber orçamentos. Comparas e escolhes o que te convém.';
+
+  @override
+  String get homeProviderEyebrow => 'Painel do prestador';
+
+  @override
+  String get homeProviderSubscriptionLabel => 'Estado da subscrição';
+
+  @override
+  String homeProviderPeriodEnd(String date) {
+    return 'Período até $date';
+  }
 }
