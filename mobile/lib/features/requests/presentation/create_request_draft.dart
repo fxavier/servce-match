@@ -132,11 +132,15 @@ class CreateRequestDraftController extends Notifier<CreateRequestDraft> {
   CreateRequestDraft build() {
     _key.clear();
     // O rascunho (morada, chave, pedido já criado) é de um utilizador: muda o
-    // `sub` ou termina a sessão e recomeça vazio (mesmo padrão do chat).
-    ref.watch(
+    // `sub` ou termina a sessão e recomeça vazio. Exceção: o rascunho de um
+    // visitante passa para a conta com que entra (login só ao publicar).
+    ref.listen(
       authControllerProvider.select(
         (s) => s is AuthStateAuthenticated ? s.user.subject : null,
       ),
+      (previous, _) {
+        if (previous != null) ref.invalidateSelf();
+      },
     );
     return const CreateRequestDraft();
   }

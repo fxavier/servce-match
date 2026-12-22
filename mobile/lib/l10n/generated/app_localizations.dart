@@ -1270,6 +1270,252 @@ abstract class AppLocalizations {
   /// **'O ficheiro é demasiado grande (máximo {limit} MB). Escolhe um mais pequeno.'**
   String problemUploadTooLargeLimit(String limit);
 
+  /// No description provided for @authRegisterButton.
+  ///
+  /// In pt, this message translates to:
+  /// **'Criar conta'**
+  String get authRegisterButton;
+
+  /// No description provided for @signInGateTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Entra para continuar'**
+  String get signInGateTitle;
+
+  /// No description provided for @signInGateMessage.
+  ///
+  /// In pt, this message translates to:
+  /// **'Podes explorar sem conta. Para publicares pedidos, receberes propostas e conversares, entra ou cria uma conta grátis.'**
+  String get signInGateMessage;
+
+  /// No description provided for @accountAbout.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sobre o ServiMatch'**
+  String get accountAbout;
+
+  /// No description provided for @guestHomeEyebrow.
+  ///
+  /// In pt, this message translates to:
+  /// **'Serviços locais em Moçambique'**
+  String get guestHomeEyebrow;
+
+  /// No description provided for @guestHomeTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Encontra profissionais de confiança perto de ti'**
+  String get guestHomeTitle;
+
+  /// No description provided for @guestHomeMessage.
+  ///
+  /// In pt, this message translates to:
+  /// **'Publica um pedido grátis e compara propostas de prestadores verificados, sem ligar a ninguém.'**
+  String get guestHomeMessage;
+
+  /// No description provided for @guestHomeCategoriesEyebrow.
+  ///
+  /// In pt, this message translates to:
+  /// **'O que precisas?'**
+  String get guestHomeCategoriesEyebrow;
+
+  /// No description provided for @guestHomeCategoriesTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Categorias'**
+  String get guestHomeCategoriesTitle;
+
+  /// No description provided for @guestHomeProvidersEyebrow.
+  ///
+  /// In pt, this message translates to:
+  /// **'Prestadores'**
+  String get guestHomeProvidersEyebrow;
+
+  /// No description provided for @guestHomeProvidersTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Prestadores em destaque'**
+  String get guestHomeProvidersTitle;
+
+  /// No description provided for @guestHomePricingEyebrow.
+  ///
+  /// In pt, this message translates to:
+  /// **'Para prestadores'**
+  String get guestHomePricingEyebrow;
+
+  /// No description provided for @guestHomePricingTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Planos simples, sem letra miúda'**
+  String get guestHomePricingTitle;
+
+  /// No description provided for @guestHomeSeeAll.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ver todos'**
+  String get guestHomeSeeAll;
+
+  /// No description provided for @guestHomeSeePricing.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ver planos'**
+  String get guestHomeSeePricing;
+
+  /// No description provided for @registerTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Criar conta'**
+  String get registerTitle;
+
+  /// No description provided for @registerSubtitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Grátis e em menos de um minuto.'**
+  String get registerSubtitle;
+
+  /// No description provided for @registerRoleLabel.
+  ///
+  /// In pt, this message translates to:
+  /// **'Tipo de conta'**
+  String get registerRoleLabel;
+
+  /// No description provided for @registerRoleCustomer.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sou cliente'**
+  String get registerRoleCustomer;
+
+  /// No description provided for @registerRoleProvider.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sou prestador'**
+  String get registerRoleProvider;
+
+  /// No description provided for @registerRoleCustomerHelp.
+  ///
+  /// In pt, this message translates to:
+  /// **'Quero publicar pedidos e receber propostas.'**
+  String get registerRoleCustomerHelp;
+
+  /// No description provided for @registerRoleProviderHelp.
+  ///
+  /// In pt, this message translates to:
+  /// **'Quero receber pedidos e enviar propostas.'**
+  String get registerRoleProviderHelp;
+
+  /// No description provided for @registerName.
+  ///
+  /// In pt, this message translates to:
+  /// **'Nome'**
+  String get registerName;
+
+  /// No description provided for @registerNameError.
+  ///
+  /// In pt, this message translates to:
+  /// **'Indica o teu nome, sem símbolos.'**
+  String get registerNameError;
+
+  /// No description provided for @registerEmail.
+  ///
+  /// In pt, this message translates to:
+  /// **'Email'**
+  String get registerEmail;
+
+  /// No description provided for @registerEmailError.
+  ///
+  /// In pt, this message translates to:
+  /// **'Indica um email válido.'**
+  String get registerEmailError;
+
+  /// No description provided for @registerPassword.
+  ///
+  /// In pt, this message translates to:
+  /// **'Palavra-passe'**
+  String get registerPassword;
+
+  /// No description provided for @registerPasswordHelp.
+  ///
+  /// In pt, this message translates to:
+  /// **'Pelo menos 10 caracteres, com maiúscula, minúscula, número e caráter especial.'**
+  String get registerPasswordHelp;
+
+  /// No description provided for @registerPasswordShow.
+  ///
+  /// In pt, this message translates to:
+  /// **'Mostrar palavra-passe'**
+  String get registerPasswordShow;
+
+  /// No description provided for @registerPasswordHide.
+  ///
+  /// In pt, this message translates to:
+  /// **'Esconder palavra-passe'**
+  String get registerPasswordHide;
+
+  /// No description provided for @registerSignInFailed.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não foi possível entrar com estes dados. Se já tens conta, entra com ela.'**
+  String get registerSignInFailed;
+
+  /// No description provided for @registerGoToLogin.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ir para Entrar'**
+  String get registerGoToLogin;
+
+  /// No description provided for @registerUnavailable.
+  ///
+  /// In pt, this message translates to:
+  /// **'O registo na app está indisponível de momento. Podes criar a conta no site.'**
+  String get registerUnavailable;
+
+  /// No description provided for @registerOpenWeb.
+  ///
+  /// In pt, this message translates to:
+  /// **'Criar conta no site'**
+  String get registerOpenWeb;
+
+  /// No description provided for @loginEmailError.
+  ///
+  /// In pt, this message translates to:
+  /// **'Indica o teu email.'**
+  String get loginEmailError;
+
+  /// No description provided for @loginPasswordError.
+  ///
+  /// In pt, this message translates to:
+  /// **'Indica a tua palavra-passe.'**
+  String get loginPasswordError;
+
+  /// No description provided for @loginInvalid.
+  ///
+  /// In pt, this message translates to:
+  /// **'Email ou palavra-passe incorretos.'**
+  String get loginInvalid;
+
+  /// No description provided for @loginNotAllowed.
+  ///
+  /// In pt, this message translates to:
+  /// **'Esta conta não pode ser usada na app.'**
+  String get loginNotAllowed;
+
+  /// No description provided for @loginUnavailable.
+  ///
+  /// In pt, this message translates to:
+  /// **'O início de sessão na app está indisponível de momento. Podes entrar pelo browser.'**
+  String get loginUnavailable;
+
+  /// No description provided for @loginInBrowser.
+  ///
+  /// In pt, this message translates to:
+  /// **'Entrar pelo browser'**
+  String get loginInBrowser;
+
+  /// No description provided for @loginForgot.
+  ///
+  /// In pt, this message translates to:
+  /// **'Esqueceste-te da palavra-passe? Fala connosco'**
+  String get loginForgot;
+
   /// No description provided for @chat_tab.
   ///
   /// In pt, this message translates to:
@@ -1725,6 +1971,246 @@ abstract class AppLocalizations {
   /// In pt, this message translates to:
   /// **'Não foi possível enviar a avaliação'**
   String get customer_flow_review_failed_title;
+
+  /// No description provided for @info_howItWorksTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Como funciona'**
+  String get info_howItWorksTitle;
+
+  /// No description provided for @info_howItWorksEyebrow.
+  ///
+  /// In pt, this message translates to:
+  /// **'Como funciona'**
+  String get info_howItWorksEyebrow;
+
+  /// No description provided for @info_howItWorksHeading.
+  ///
+  /// In pt, this message translates to:
+  /// **'Do pedido ao trabalho feito'**
+  String get info_howItWorksHeading;
+
+  /// No description provided for @info_howItWorksIntro.
+  ///
+  /// In pt, this message translates to:
+  /// **'O cliente nunca paga para usar a plataforma. O prestador precisa de subscrição ativa para ser visível e enviar orçamentos.'**
+  String get info_howItWorksIntro;
+
+  /// No description provided for @info_personaCustomer.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sou cliente'**
+  String get info_personaCustomer;
+
+  /// No description provided for @info_personaProvider.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sou profissional'**
+  String get info_personaProvider;
+
+  /// No description provided for @info_customerStep1Title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Descreve o pedido'**
+  String get info_customerStep1Title;
+
+  /// No description provided for @info_customerStep1Text.
+  ///
+  /// In pt, this message translates to:
+  /// **'Categoria, detalhes e morada, sem conta obrigatória até publicares.'**
+  String get info_customerStep1Text;
+
+  /// No description provided for @info_customerStep2Title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Recebe orçamentos'**
+  String get info_customerStep2Title;
+
+  /// No description provided for @info_customerStep2Text.
+  ///
+  /// In pt, this message translates to:
+  /// **'Prestadores elegíveis da tua zona respondem com preço e prazo.'**
+  String get info_customerStep2Text;
+
+  /// No description provided for @info_customerStep3Title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Compara e aceita'**
+  String get info_customerStep3Title;
+
+  /// No description provided for @info_customerStep3Text.
+  ///
+  /// In pt, this message translates to:
+  /// **'Vê avaliações, conversa e escolhe o orçamento certo. O resto combina-se diretamente.'**
+  String get info_customerStep3Text;
+
+  /// No description provided for @info_providerStep1Title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ativa a subscrição'**
+  String get info_providerStep1Title;
+
+  /// No description provided for @info_providerStep1Text.
+  ///
+  /// In pt, this message translates to:
+  /// **'Escolhe um plano e define categorias e zonas de atuação para passares a ser visível.'**
+  String get info_providerStep1Text;
+
+  /// No description provided for @info_providerStep2Title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Recebe pedidos elegíveis'**
+  String get info_providerStep2Title;
+
+  /// No description provided for @info_providerStep2Text.
+  ///
+  /// In pt, this message translates to:
+  /// **'Os pedidos da tua categoria e zona chegam à tua caixa de entrada.'**
+  String get info_providerStep2Text;
+
+  /// No description provided for @info_providerStep3Title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Envia orçamentos'**
+  String get info_providerStep3Title;
+
+  /// No description provided for @info_providerStep3Text.
+  ///
+  /// In pt, this message translates to:
+  /// **'Propõe preço e prazo, conversa com o cliente e fecha o serviço.'**
+  String get info_providerStep3Text;
+
+  /// No description provided for @info_pricingTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Planos e preços'**
+  String get info_pricingTitle;
+
+  /// No description provided for @info_pricingIntro.
+  ///
+  /// In pt, this message translates to:
+  /// **'O cliente nunca paga para usar o ServiMatch. A subscrição do prestador mantém o perfil visível, elegível para pedidos e a poder enviar orçamentos.'**
+  String get info_pricingIntro;
+
+  /// No description provided for @info_pricingEmpty.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ainda não há planos disponíveis'**
+  String get info_pricingEmpty;
+
+  /// No description provided for @info_faqTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Perguntas frequentes'**
+  String get info_faqTitle;
+
+  /// No description provided for @info_faqCustomers.
+  ///
+  /// In pt, this message translates to:
+  /// **'Para clientes'**
+  String get info_faqCustomers;
+
+  /// No description provided for @info_faqProviders.
+  ///
+  /// In pt, this message translates to:
+  /// **'Para prestadores'**
+  String get info_faqProviders;
+
+  /// No description provided for @info_faqFreeQ.
+  ///
+  /// In pt, this message translates to:
+  /// **'É mesmo grátis publicar um pedido?'**
+  String get info_faqFreeQ;
+
+  /// No description provided for @info_faqFreeA.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sim, sempre. Publicar pedidos, receber propostas, conversar com prestadores e avaliar é grátis para clientes, sem limite.'**
+  String get info_faqFreeA;
+
+  /// No description provided for @info_faqTrustQ.
+  ///
+  /// In pt, this message translates to:
+  /// **'Como sei se um prestador é de confiança?'**
+  String get info_faqTrustQ;
+
+  /// No description provided for @info_faqTrustA.
+  ///
+  /// In pt, this message translates to:
+  /// **'Todos os perfis passam por aprovação manual. Vê as avaliações (só de trabalhos concluídos), o selo de verificação e o histórico na plataforma.'**
+  String get info_faqTrustA;
+
+  /// No description provided for @info_faqCancelQ.
+  ///
+  /// In pt, this message translates to:
+  /// **'Posso cancelar um pedido?'**
+  String get info_faqCancelQ;
+
+  /// No description provided for @info_faqCancelA.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sim, a partir do detalhe do pedido, enquanto ainda não tiveres aceitado uma proposta.'**
+  String get info_faqCancelA;
+
+  /// No description provided for @info_faqMatchingQ.
+  ///
+  /// In pt, this message translates to:
+  /// **'Como recebo pedidos?'**
+  String get info_faqMatchingQ;
+
+  /// No description provided for @info_faqMatchingA.
+  ///
+  /// In pt, this message translates to:
+  /// **'Recebes pedidos elegíveis com base na tua subscrição ativa e nas categorias e zonas de atuação do teu perfil.'**
+  String get info_faqMatchingA;
+
+  /// No description provided for @info_faqPlanQ.
+  ///
+  /// In pt, this message translates to:
+  /// **'Posso mudar de plano?'**
+  String get info_faqPlanQ;
+
+  /// No description provided for @info_faqPlanA.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sim, a qualquer momento em \"A minha subscrição\". A mudança aplica-se no início do período seguinte.'**
+  String get info_faqPlanA;
+
+  /// No description provided for @info_faqPaymentQ.
+  ///
+  /// In pt, this message translates to:
+  /// **'Como e quando recebo o pagamento do serviço?'**
+  String get info_faqPaymentQ;
+
+  /// No description provided for @info_faqPaymentA.
+  ///
+  /// In pt, this message translates to:
+  /// **'O pagamento do serviço é combinado diretamente com o cliente, fora da plataforma. A subscrição é o único valor pago ao ServiMatch.'**
+  String get info_faqPaymentA;
+
+  /// No description provided for @info_aboutLink.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sobre nós'**
+  String get info_aboutLink;
+
+  /// No description provided for @info_contactLink.
+  ///
+  /// In pt, this message translates to:
+  /// **'Contactos'**
+  String get info_contactLink;
+
+  /// No description provided for @info_termsLink.
+  ///
+  /// In pt, this message translates to:
+  /// **'Termos e condições'**
+  String get info_termsLink;
+
+  /// No description provided for @info_privacyLink.
+  ///
+  /// In pt, this message translates to:
+  /// **'Política de privacidade'**
+  String get info_privacyLink;
 
   /// No description provided for @provider_profile_title.
   ///

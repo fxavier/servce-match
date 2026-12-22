@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/feature_routes.dart';
 import '../../app/route_paths.dart';
+import '../../shared/widgets/sign_in_gate.dart';
 import 'customer_flow_paths.dart';
 import 'presentation/booking_screen.dart';
 import 'presentation/my_requests_screen.dart';
@@ -43,7 +44,11 @@ final customerFlowRoutes = FeatureRoutes(
       routes: [
         GoRoute(
           path: myRequestsPath,
-          builder: (context, state) => const MyRequestsScreen(),
+          builder:
+              (context, state) => SignInGate(
+                title: (l10n) => l10n.customer_flow_tab,
+                child: const MyRequestsScreen(),
+              ),
         ),
       ],
     ),

@@ -6,6 +6,7 @@
  */
 export class FixedWindowRateLimiter {
   private readonly buckets = new Map<string, { count: number; windowStart: number }>();
+  private lastSweep = 0;
 
   constructor(
     private readonly windowMs: number,
@@ -14,6 +15,12 @@ export class FixedWindowRateLimiter {
 
   /** Regista uma tentativa para `key`. Não altera o contador se já estiver esgotado. */
   consume(key: string, now = Date.now()): { allowed: boolean; retryAfterMs: number } {
+    // Limpa-se a si próprio, uma vez por janela: a chave vem do pedido e sem
+    // isto a memória só crescia.
+    if (now - this.lastSweep >= this.windowMs) {
+      this.lastSweep = now;
+      this.sweep(now);
+    }
     const bucket = this.buckets.get(key);
     if (!bucket || now - bucket.windowStart >= this.windowMs) {
       this.buckets.set(key, { count: 1, windowStart: now });
@@ -26,7 +33,7 @@ export class FixedWindowRateLimiter {
     return { allowed: false, retryAfterMs: bucket.windowStart + this.windowMs - now };
   }
 
-  /** Limpa janelas expiradas — higiene de memória, chamado periodicamente por `server.ts`. */
+  /** Limpa janelas expiradas. */
   sweep(now = Date.now()): number {
     let swept = 0;
     for (const [key, bucket] of this.buckets) {
@@ -63,10 +70,5 @@ export class AuthAttemptLimiter {
     if (!emailResult.allowed) return emailResult;
 
     return { allowed: true, retryAfterMs: 0 };
-  }
-
-  sweep(now = Date.now()): void {
-    this.byIp.sweep(now);
-    this.byEmail.sweep(now);
   }
 }

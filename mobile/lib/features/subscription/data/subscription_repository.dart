@@ -99,3 +99,9 @@ class SubscriptionRepository {
 final subscriptionRepositoryProvider = Provider<SubscriptionRepository>(
   SubscriptionRepository.new,
 );
+
+/// Planos ativos (`GET /v1/subscription-plans`, público).
+final subscriptionPlansProvider =
+    FutureProvider.autoDispose<List<SubscriptionPlan>>(
+      (ref) => ref.watch(subscriptionRepositoryProvider).listPlans(),
+    );

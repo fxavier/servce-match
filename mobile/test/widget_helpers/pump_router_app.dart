@@ -54,29 +54,49 @@ class HermeticNetwork implements HttpClientAdapter {
 
 /// Arranca a app inteira (router de produção) com sessão restaurada para
 /// [roles]. Com [registry] injeta um registo de features de teste em vez do
-/// real — é assim que se testam separadores ainda sem feature.
+/// real — é assim que se testam separadores ainda sem feature. Com [roles]
+/// `null` arranca como visitante; [loginRoles] é a conta com que se entra.
 Future<void> pumpRouterApp(
   WidgetTester tester,
-  Set<UserRole> roles, {
+  Set<UserRole>? roles, {
+  Set<UserRole> loginRoles = const {UserRole.customer},
   List<FeatureRoutes>? registry,
   List<Override> overrides = const [],
   HermeticNetwork? network,
 }) async {
   network ??= HermeticNetwork();
   final repository = _MockAuthRepository();
-  when(() => repository.restoreSession()).thenAnswer(
-    (_) async => AuthSession(
-      user: AppUser(
-        subject: 'sub-1',
-        email: 'ana@example.com',
-        displayName: 'Ana Machava',
-        roles: roles,
-      ),
-      accessToken: 'token',
-      accessTokenExpiry: DateTime.now().add(const Duration(minutes: 5)),
-      refreshToken: 'refresh',
-      idToken: 'id',
+  AuthSession sessionFor(Set<UserRole> roles) => AuthSession(
+    user: AppUser(
+      subject: 'sub-1',
+      email: 'ana@example.com',
+      displayName: 'Ana Machava',
+      roles: roles,
     ),
+    accessToken: 'token',
+    accessTokenExpiry: DateTime.now().add(const Duration(minutes: 5)),
+    refreshToken: 'refresh',
+    idToken: 'id',
+  );
+  when(
+    () => repository.restoreSession(),
+  ).thenAnswer((_) async => roles == null ? null : sessionFor(roles));
+  when(
+    () => repository.loginWithPassword(
+      email: any(named: 'email'),
+      password: any(named: 'password'),
+    ),
+  ).thenAnswer((_) async => sessionFor(loginRoles));
+  registerFallbackValue(UserRole.customer);
+  when(
+    () => repository.register(
+      name: any(named: 'name'),
+      email: any(named: 'email'),
+      password: any(named: 'password'),
+      role: any(named: 'role'),
+    ),
+  ).thenAnswer(
+    (call) async => sessionFor({call.namedArguments[#role] as UserRole}),
   );
   when(() => repository.logout()).thenAnswer((_) async {});
   SharedPreferences.setMockInitialValues({});

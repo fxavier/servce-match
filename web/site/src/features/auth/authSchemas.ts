@@ -27,7 +27,7 @@ const passwordSchema = z
   .regex(/[0-9]/, 'A password tem de incluir pelo menos um número.')
   .regex(/[a-z]/, 'A password tem de incluir pelo menos uma letra minúscula.')
   .regex(/[A-Z]/, 'A password tem de incluir pelo menos uma letra maiúscula.')
-  .regex(/[^A-Za-z0-9]/, 'A password tem de incluir pelo menos um caráter especial.');
+  .regex(/[^\p{L}\p{Nd}]/u, 'A password tem de incluir pelo menos um caráter especial.');
 
 export const registerSchema = z
   .object({

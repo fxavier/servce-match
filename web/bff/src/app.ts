@@ -3,7 +3,7 @@ import type * as client from 'openid-client';
 import type { Config } from './config.js';
 import { ensureCsrfCookie, verifyCsrf } from './csrf.js';
 import { createApiProxyRouter } from './proxy.js';
-import { createAuthRouter } from './routes/auth.js';
+import { createAuthRouters } from './routes/auth.js';
 import { SessionStore } from './session.js';
 
 export interface AppDeps {
@@ -39,6 +39,14 @@ export function createApp({ config, oidcConfig, sessions }: AppDeps): Express {
     next();
   });
 
+  const { router: authRouter, nativeRouter } = createAuthRouters({ config, oidcConfig, sessions: sessionStore });
+
+  // App móvel (ADR-0021): ANTES do CSRF, e só este prefixo. A app não tem
+  // cookies, logo não há credencial ambiente para um CSRF explorar; o router
+  // recusa pedidos vindos de browsers. Um caminho que ele não conheça segue
+  // para baixo e apanha o CSRF como qualquer outro.
+  app.use('/auth/native', nativeRouter);
+
   app.use(ensureCsrfCookie(config));
   app.use(verifyCsrf);
 
@@ -48,7 +56,7 @@ export function createApp({ config, oidcConfig, sessions }: AppDeps): Express {
   // corpo). /api continua em express.raw — o BFF nunca reinterpreta o
   // payload do domínio (ver comentário abaixo).
   app.use('/auth', express.json({ limit: '16kb' }));
-  app.use('/auth', createAuthRouter({ config, oidcConfig, sessions: sessionStore }));
+  app.use('/auth', authRouter);
 
   // Corpo em bruto: o BFF reencaminha o payload tal como chega, sem o
   // reinterpretar — o contrato (docs/api/openapi.yaml) é responsabilidade do

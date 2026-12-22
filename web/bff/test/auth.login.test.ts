@@ -134,7 +134,7 @@ describe('POST /auth/login (ADR-0012 D3, D7)', () => {
 
   it('rate limiting por IP e por email, antes de chamar o Keycloak', async () => {
     const { app, oidc } = await buildLoginTestApp({
-      authRateLimit: { windowMs: 60_000, maxPerIp: 100, maxPerEmail: 1 },
+      authRateLimit: { windowMs: 60_000, maxPerIp: 100, maxPerEmail: 1, maxRegistrationsPerIpPerDay: 200 },
     });
     let grantCalls = 0;
     oidc.setGrantHandler('password', () => {

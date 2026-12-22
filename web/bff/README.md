@@ -1,15 +1,15 @@
 # `web/bff` — superfície `/auth/**`
 
 Este ficheiro documenta as rotas `/auth/**` do BFF — **não** entram em
-`docs/api/openapi.yaml` (ADR-0012 D1): esse contrato é do *resource server*,
-partilhado com o mobile, que segue RFC 8252 e nunca fala com estas rotas.
-Quem consome isto é exclusivamente `web/site` (`src/features/auth/bffClient.ts`).
+`docs/api/openapi.yaml` (ADR-0012 D1): esse contrato é do *resource server*.
+Quem consome isto é o `web/site` (`src/features/auth/bffClient.ts`). A app móvel
+só usa `/auth/native/**` (última secção).
 
 Ver `docs/adr/0012-autenticacao-first-party-sobre-keycloak.md` para o porquê.
 `infra/README.md` documenta o lado do realm (roles, service account,
 armadilhas da Admin REST API).
 
-## Sessão e CSRF (aplicam-se a todas as rotas abaixo)
+## Sessão e CSRF (rotas do web)
 
 - Toda a resposta de sucesso que autentica define o cookie de sessão
   `sm_sid` (`HttpOnly`, `Secure` em produção, `SameSite=Lax`). **Nenhum
@@ -24,8 +24,9 @@ armadilhas da Admin REST API).
 
 ## `POST /auth/register`
 
-Cria a conta no Keycloak (Admin REST API, *service account*), atribui a role
-e autentica de imediato (ADR-0012 D2).
+Cria a conta no Keycloak (Admin REST API, *service account*) e atribui a role
+(ADR-0012 D2). **Não autentica**: para entrar, o site chama a seguir
+`POST /auth/login` com as mesmas credenciais.
 
 **Pedido**
 
@@ -50,10 +51,10 @@ e autentica de imediato (ADR-0012 D2).
 
 | Status | Corpo | Quando |
 |---|---|---|
-| `201` | `{ "registered": true }` — sempre este corpo, LITERALMENTE, com ou sem `Set-Cookie: sm_sid` conforme o login automático tenha ou não confirmado sessão. | Conta criada com sucesso **ou** email já em uso por outra conta. Estes dois casos são **indistinguíveis** por desenho (status, corpo e tempo de resposta — ADR-0012 D7.3): um `409` aqui seria o mesmo oráculo de enumeração que o login já fecha, só que no registo. O site nunca lê `session`/`user` deste corpo — chama sempre `GET /auth/me` a seguir para confirmar a sessão real (única fonte de verdade). Se o email já existia, o titular é avisado por email (fora da resposta HTTP; ponto de extensão ainda não implementado — ver comentário em `src/routes/auth.ts`), nunca o requerente. |
-| `400` | `type: .../invalid-registration`, `invalidFields: string[]` | Email inválido, nome vazio, ou `role` fora da allowlist. |
-| `400` | `type: .../weak-password`, `errors: [{code, message}]` | Password não cumpre a política (validada localmente antes de chamar o Keycloak; se o Keycloak ainda assim recusar por alguma regra residual, a resposta é a mesma, com uma mensagem genérica fechada — nunca o texto bruto do IdP). |
-| `429` | `type: .../too-many-requests`, cabeçalho `Retry-After` | Rate limit por IP ou por email excedido. |
+| `201` | `{ "registered": true }` — sempre este corpo, LITERALMENTE, e nunca `Set-Cookie: sm_sid`. | Conta criada com sucesso **ou** email já em uso por outra conta. Estes dois casos são **indistinguíveis** por desenho (status, corpo, cabeçalhos e tempo de resposta — ADR-0012 D7.3): um `409` aqui seria o mesmo oráculo de enumeração que o login já fecha, só que no registo. O site nunca lê `session`/`user` deste corpo — chama sempre `GET /auth/me` a seguir para confirmar a sessão real (única fonte de verdade). Se o email já existia, o titular é avisado por email (fora da resposta HTTP; ponto de extensão ainda não implementado — ver comentário em `src/routes/auth.ts`), nunca o requerente. |
+| `400` | `type: .../invalid-registration`, `invalidFields: string[]` | Email inválido, nome vazio ou com carateres proibidos, ou `role` fora da allowlist. |
+| `400` | `type: .../weak-password`, `errors: [{code, message}]` | Password não cumpre a política (validada antes de chamar o Keycloak). Uma recusa residual do Keycloak responde `201`, como um email existente: mostrá-la permitia enumerar contas. |
+| `429` | `type: .../too-many-requests`, cabeçalho `Retry-After` | Rate limit por IP ou por email excedido, ou limite diário de registos por IP (`AUTH_REGISTER_MAX_PER_IP_PER_DAY`, web e app em conjunto). |
 | `502` | `type: .../upstream-unavailable` | Falha a criar o utilizador ou a atribuir a role no Keycloak (email novo), ou falha de infraestrutura equivalente durante o caminho de conflito. Se a role falhar depois de o utilizador existir, o BFF tenta apagá-lo (rollback) antes de responder — uma conta sem role é pior que inexistente. |
 
 ## `POST /auth/login`
@@ -113,3 +114,16 @@ conflito — são métodos diferentes na mesma rota.
 `LOGIN_TIMING_FLOOR_MS`/`_QUANTUM_MS`/`_MAX_DELAY_MS`,
 `SESSION_ABSOLUTE_TTL_SECONDS`/`_SWEEP_INTERVAL_SECONDS`,
 `LEGACY_OIDC_FLOW_ENABLED`.
+
+## `/auth/native/**` (app móvel, ADR-0021)
+
+Contrato em `docs/api/bff-native.yaml`: `register`, `login`, `refresh` e `logout`.
+Diferenças para as rotas do web:
+
+- São as **únicas rotas que devolvem tokens** no corpo (`Cache-Control: no-store`).
+  Não usam cookies nem CSRF e recusam browsers (`403` com `Origin` ou
+  `Sec-Fetch-Site`; `415` se não for JSON).
+- Registo e login partilham com o web o código e **os mesmos limitadores**.
+- Contas `ADMIN` recebem `403 account-not-allowed` e o token é revogado.
+- `NATIVE_AUTH_ENABLED` (omissão: `false`) fecha registo e login com `503`.
+  Renovar e terminar sessões continua a funcionar.

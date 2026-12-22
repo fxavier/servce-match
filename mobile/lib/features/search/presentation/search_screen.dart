@@ -19,7 +19,7 @@ import '../data/search_repository.dart';
 import '../domain/search_filters.dart';
 import '../search_paths.dart';
 import 'filters_sheet.dart';
-import 'provider_card.dart';
+import '../../../shared/widgets/provider_card.dart';
 
 /// Resultados da pesquisa: a paginação é do servidor; avaliação mínima, selos
 /// e ordem aplicam-se ao que já está carregado (o contrato não os tem).

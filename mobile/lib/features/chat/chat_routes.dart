@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../app/feature_routes.dart';
 import '../../app/route_paths.dart';
 import '../../core/network/generated/models/models.dart';
+import '../../shared/widgets/sign_in_gate.dart';
 import 'presentation/conversations_screen.dart';
 import 'presentation/thread_screen.dart';
 
@@ -44,7 +45,11 @@ final chatRoutes = FeatureRoutes(
       routes: [
         GoRoute(
           path: conversationsPath,
-          builder: (context, state) => const ConversationsScreen(),
+          builder:
+              (context, state) => SignInGate(
+                title: (l10n) => l10n.chat_tab,
+                child: const ConversationsScreen(),
+              ),
         ),
       ],
     ),

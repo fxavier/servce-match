@@ -93,6 +93,9 @@ service-match/
    validação, não se muda o significado de um valor de enum já publicado. Ver
    `docs/adr/0008` e a skill `openapi-contract-first`.
 
+Exceção: `docs/api/bff-native.yaml` (dono `api-contract`) é o contrato de
+`/auth/native/**` entre a app e o BFF (ADR-0021). Evolui com as mesmas regras.
+
 ## 3. Matriz de ownership (escrita exclusiva)
 
 Um caminho tem **um único agente com direito de escrita**. Os restantes podem ler.
@@ -146,7 +149,7 @@ dependência de módulo nova, pedes, com motivo. É o que impede que
 
 ## 4. Invariantes de segurança (não negociáveis)
 
-Derivam dos ADR 0002, 0009, 0011, 0012, 0013 e 0018. Qualquer PR que os viole é
+Derivam dos ADR 0002, 0009, 0011, 0012, 0013, 0018 e 0021. Qualquer PR que os viole é
 rejeitado, sem exceção.
 
 - O backend é **apenas OAuth2 Resource Server**. Não emite tokens, não faz hash
@@ -158,13 +161,19 @@ rejeitado, sem exceção.
 - **Nunca** guardar tokens em `localStorage`/`sessionStorage`, e **nenhuma
   resposta do BFF ao browser contém `access_token` ou `refresh_token`** — nem no
   corpo da resposta de login. Web: padrão BFF com cookie `HttpOnly`/`Secure`/
-  `SameSite`. Mobile: RFC 8252 + Keychain/Keystore.
+  `SameSite`. Mobile: Keychain/Keystore, por RFC 8252 ou por
+  `/auth/native/**` (ADR-0021), as únicas rotas do BFF que devolvem tokens, e
+  nunca a um browser.
 - **Nunca** usar webview embebido para autenticação em mobile (RFC 8252). O
-  mobile **não** usa o fluxo do ADR-0012: é um cliente público, não pode guardar
-  um secret, e `directAccessGrantsEnabled` fica `false` em
+  mobile só usa credenciais *first-party* através de `/auth/native/**`
+  (ADR-0021). É um cliente público: nenhum segredo vai na app, e
+  `directAccessGrantsEnabled` fica `false` em
   `servimatch-mobile` e `servimatch-web`.
-- **A password do utilizador vive num único pedido** (ADR-0012 D3): recolhida
-  pelo BFF, enviada ao Keycloak, descartada. Nunca em log, métrica, sessão,
+- **A isenção de CSRF limita-se a `/auth/native/**`** (ADR-0021), que não usa
+  cookies e recusa browsers. `ADMIN` não obtém tokens por estas rotas.
+- **A password do utilizador vive num único pedido** (ADR-0012 D3; na app, nos
+  dois encadeados de registo e login, ADR-0021): recebida pelo BFF, enviada ao
+  Keycloak, descartada. Nunca em log, métrica, sessão,
   cookie, corpo de erro, nem reencaminhada ao backend.
 - **`POST /auth/register` nunca reencaminha o `role` tal como chega**: *allowlist*
   `{CUSTOMER, PROVIDER}` no servidor. `ADMIN` não é atribuível por registo.

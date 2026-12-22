@@ -5,6 +5,7 @@ import '../features/chat/chat_routes.dart';
 import '../features/customer_flow/customer_flow_routes.dart';
 import '../features/debug/debug_routes.dart';
 import '../features/home/home_routes.dart';
+import '../features/info/info_routes.dart';
 import '../features/proposals/proposals_routes.dart';
 import '../features/provider_profile/provider_profile_routes.dart';
 import '../features/provider_work/provider_work_routes.dart';
@@ -20,6 +21,7 @@ final List<FeatureRoutes> featureRegistry = [
   // Base primeiro: caminhos literais existentes antes de qualquer padrão
   // parametrizado das lanes (o GoRouter casa por ordem de declaração).
   homeRoutes,
+  infoRoutes,
   accountRoutes,
   requestsRoutes,
   proposalsRoutes,

@@ -1,0 +1,255 @@
+openapi: 3.1.0
+info:
+  title: ServiMatch — BFF, rotas da app móvel
+  version: 1.0.0
+  description: |
+    Registo e sessão da app móvel (ADR-0021). Contrato separado de
+    `openapi.yaml`, que é o do *resource server*: nenhum `/v1/**` recebe uma
+    password. Estas rotas não usam cookies nem CSRF, recusam pedidos de
+    browsers e **não** servem o web.
+
+    A evolução é aditiva: há apps publicadas que dependem disto.
+  license:
+    name: Proprietário
+    url: https://www.servimatch.pt/termos
+servers:
+  - url: http://localhost:4000
+    description: Desenvolvimento local
+security: []
+tags:
+  - name: Conta
+    description: Registo e sessão da app móvel
+paths:
+  /auth/native/register:
+    post:
+      tags: [Conta]
+      operationId: registerNativeAccount
+      summary: Pede a criação de uma conta
+      description: |
+        A resposta é a mesma para email novo e para email já registado: o
+        `201` **não** afirma que a conta foi criada. Para entrar, chamar a
+        seguir `/auth/native/login` com as mesmas credenciais. Repetir o
+        pedido é seguro.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Registration'
+      responses:
+        '201':
+          description: Pedido aceite
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [registered]
+                properties:
+                  registered:
+                    type: boolean
+                    const: true
+        '400':
+          description: |
+            `invalid-registration` (com `invalidFields`) ou `weak-password`
+            (com `errors[].message`)
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '415':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '502':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Disabled'
+  /auth/native/login:
+    post:
+      tags: [Conta]
+      operationId: loginNative
+      summary: Troca email e password por uma sessão
+      description: |
+        `403 account-not-allowed` para contas `ADMIN`, que não entram na app; o
+        token é revogado.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Credentials'
+      responses:
+        '200':
+          $ref: '#/components/responses/Session'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: '`invalid-credentials`, igual para conta inexistente e password errada'
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '415':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/Disabled'
+  /auth/native/refresh:
+    post:
+      tags: [Conta]
+      operationId: refreshNativeSession
+      summary: Renova a sessão
+      description: |
+        O refresh token é de uso único e reutilizá-lo termina a sessão: renovar
+        em série e guardar sempre o da resposta. Só `401 session-expired` e
+        `403 account-not-allowed` terminam a sessão; perante `429`, `502` ou
+        falta de rede a app conserva o token e tenta mais tarde.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshToken'
+      responses:
+        '200':
+          $ref: '#/components/responses/Session'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: '`session-expired`: só `invalid_grant` do IdP'
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '415':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '502':
+          $ref: '#/components/responses/Problem'
+  /auth/native/logout:
+    post:
+      tags: [Conta]
+      operationId: logoutNative
+      summary: Revoga o refresh token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshToken'
+      responses:
+        '204':
+          description: Aceite (a revogação é *best-effort*)
+        '400':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '415':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+components:
+  schemas:
+    Credentials:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+    Registration:
+      allOf:
+        - $ref: '#/components/schemas/Credentials'
+        - type: object
+          required: [name, role]
+          properties:
+            name:
+              type: string
+            role:
+              type: string
+              description: Tipo de conta. `ADMIN` nunca é aceite.
+              enum: [CUSTOMER, PROVIDER]
+    RefreshToken:
+      type: object
+      required: [refreshToken]
+      properties:
+        refreshToken:
+          type: string
+    Session:
+      type: object
+      required: [accessToken, refreshToken, expiresIn]
+      properties:
+        accessToken:
+          type: string
+          description: JWT para `/v1/**`. Só em memória.
+        refreshToken:
+          type: string
+          description: Só em Keychain/Keystore.
+        expiresIn:
+          type: integer
+          description: Validade do access token, em segundos
+    ProblemDetails:
+      type: object
+      description: RFC 9457
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        invalidFields:
+          type: array
+          items:
+            type: string
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              code:
+                type: string
+              message:
+                type: string
+      additionalProperties: true
+  responses:
+    Session:
+      description: Sessão iniciada ou renovada
+      headers:
+        Cache-Control:
+          schema:
+            type: string
+            const: no-store
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Session'
+    Problem:
+      description: Pedido recusado
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    TooManyRequests:
+      description: '`too-many-requests`'
+      headers:
+        Retry-After:
+          description: Segundos
+          schema:
+            type: integer
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    Disabled:
+      description: '`native-auth-disabled`: a app oferece o registo do site'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'

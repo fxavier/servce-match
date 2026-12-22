@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/route_paths.dart';
+import '../../../core/auth/auth_controller.dart';
+import '../../../core/auth/models/auth_state.dart';
 import '../../../core/network/generated/models/models.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -119,6 +121,11 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
   void _publish() {
     final draft = ref.read(createRequestDraftProvider);
     if (draft.category == null || draft.district == null) return;
+    // Visitante: entra primeiro e volta a este passo, com o rascunho intacto.
+    if (ref.read(authControllerProvider) is! AuthStateAuthenticated) {
+      unawaited(context.push(loginPath));
+      return;
+    }
     unawaited(
       ref
           .read(createRequestControllerProvider.notifier)

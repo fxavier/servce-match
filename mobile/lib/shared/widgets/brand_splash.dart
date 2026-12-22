@@ -5,7 +5,10 @@ import '../../l10n/generated/app_localizations.dart';
 
 /// Logótipo tipográfico "Servi**Match**" (Archivo 800, "Match" no acento).
 class BrandWordmark extends StatelessWidget {
-  const BrandWordmark({super.key});
+  const BrandWordmark({this.compact = false, super.key});
+
+  /// Tamanho de barra de topo.
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -23,7 +26,12 @@ class BrandWordmark extends StatelessWidget {
             ),
           ],
         ),
-        style: Theme.of(context).textTheme.displaySmall,
+        style:
+            compact
+                ? Theme.of(context).textTheme.displaySmall?.copyWith(
+                  fontSize: Theme.of(context).textTheme.titleLarge?.fontSize,
+                )
+                : Theme.of(context).textTheme.displaySmall,
       ),
     );
   }

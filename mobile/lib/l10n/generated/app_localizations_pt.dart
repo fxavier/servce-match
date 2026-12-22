@@ -689,6 +689,138 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get authRegisterButton => 'Criar conta';
+
+  @override
+  String get signInGateTitle => 'Entra para continuar';
+
+  @override
+  String get signInGateMessage =>
+      'Podes explorar sem conta. Para publicares pedidos, receberes propostas e conversares, entra ou cria uma conta grátis.';
+
+  @override
+  String get accountAbout => 'Sobre o ServiMatch';
+
+  @override
+  String get guestHomeEyebrow => 'Serviços locais em Moçambique';
+
+  @override
+  String get guestHomeTitle =>
+      'Encontra profissionais de confiança perto de ti';
+
+  @override
+  String get guestHomeMessage =>
+      'Publica um pedido grátis e compara propostas de prestadores verificados, sem ligar a ninguém.';
+
+  @override
+  String get guestHomeCategoriesEyebrow => 'O que precisas?';
+
+  @override
+  String get guestHomeCategoriesTitle => 'Categorias';
+
+  @override
+  String get guestHomeProvidersEyebrow => 'Prestadores';
+
+  @override
+  String get guestHomeProvidersTitle => 'Prestadores em destaque';
+
+  @override
+  String get guestHomePricingEyebrow => 'Para prestadores';
+
+  @override
+  String get guestHomePricingTitle => 'Planos simples, sem letra miúda';
+
+  @override
+  String get guestHomeSeeAll => 'Ver todos';
+
+  @override
+  String get guestHomeSeePricing => 'Ver planos';
+
+  @override
+  String get registerTitle => 'Criar conta';
+
+  @override
+  String get registerSubtitle => 'Grátis e em menos de um minuto.';
+
+  @override
+  String get registerRoleLabel => 'Tipo de conta';
+
+  @override
+  String get registerRoleCustomer => 'Sou cliente';
+
+  @override
+  String get registerRoleProvider => 'Sou prestador';
+
+  @override
+  String get registerRoleCustomerHelp =>
+      'Quero publicar pedidos e receber propostas.';
+
+  @override
+  String get registerRoleProviderHelp =>
+      'Quero receber pedidos e enviar propostas.';
+
+  @override
+  String get registerName => 'Nome';
+
+  @override
+  String get registerNameError => 'Indica o teu nome, sem símbolos.';
+
+  @override
+  String get registerEmail => 'Email';
+
+  @override
+  String get registerEmailError => 'Indica um email válido.';
+
+  @override
+  String get registerPassword => 'Palavra-passe';
+
+  @override
+  String get registerPasswordHelp =>
+      'Pelo menos 10 caracteres, com maiúscula, minúscula, número e caráter especial.';
+
+  @override
+  String get registerPasswordShow => 'Mostrar palavra-passe';
+
+  @override
+  String get registerPasswordHide => 'Esconder palavra-passe';
+
+  @override
+  String get registerSignInFailed =>
+      'Não foi possível entrar com estes dados. Se já tens conta, entra com ela.';
+
+  @override
+  String get registerGoToLogin => 'Ir para Entrar';
+
+  @override
+  String get registerUnavailable =>
+      'O registo na app está indisponível de momento. Podes criar a conta no site.';
+
+  @override
+  String get registerOpenWeb => 'Criar conta no site';
+
+  @override
+  String get loginEmailError => 'Indica o teu email.';
+
+  @override
+  String get loginPasswordError => 'Indica a tua palavra-passe.';
+
+  @override
+  String get loginInvalid => 'Email ou palavra-passe incorretos.';
+
+  @override
+  String get loginNotAllowed => 'Esta conta não pode ser usada na app.';
+
+  @override
+  String get loginUnavailable =>
+      'O início de sessão na app está indisponível de momento. Podes entrar pelo browser.';
+
+  @override
+  String get loginInBrowser => 'Entrar pelo browser';
+
+  @override
+  String get loginForgot => 'Esqueceste-te da palavra-passe? Fala connosco';
+
+  @override
   String get chat_tab => 'Conversas';
 
   @override
@@ -964,6 +1096,140 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get customer_flow_review_failed_title =>
       'Não foi possível enviar a avaliação';
+
+  @override
+  String get info_howItWorksTitle => 'Como funciona';
+
+  @override
+  String get info_howItWorksEyebrow => 'Como funciona';
+
+  @override
+  String get info_howItWorksHeading => 'Do pedido ao trabalho feito';
+
+  @override
+  String get info_howItWorksIntro =>
+      'O cliente nunca paga para usar a plataforma. O prestador precisa de subscrição ativa para ser visível e enviar orçamentos.';
+
+  @override
+  String get info_personaCustomer => 'Sou cliente';
+
+  @override
+  String get info_personaProvider => 'Sou profissional';
+
+  @override
+  String get info_customerStep1Title => 'Descreve o pedido';
+
+  @override
+  String get info_customerStep1Text =>
+      'Categoria, detalhes e morada, sem conta obrigatória até publicares.';
+
+  @override
+  String get info_customerStep2Title => 'Recebe orçamentos';
+
+  @override
+  String get info_customerStep2Text =>
+      'Prestadores elegíveis da tua zona respondem com preço e prazo.';
+
+  @override
+  String get info_customerStep3Title => 'Compara e aceita';
+
+  @override
+  String get info_customerStep3Text =>
+      'Vê avaliações, conversa e escolhe o orçamento certo. O resto combina-se diretamente.';
+
+  @override
+  String get info_providerStep1Title => 'Ativa a subscrição';
+
+  @override
+  String get info_providerStep1Text =>
+      'Escolhe um plano e define categorias e zonas de atuação para passares a ser visível.';
+
+  @override
+  String get info_providerStep2Title => 'Recebe pedidos elegíveis';
+
+  @override
+  String get info_providerStep2Text =>
+      'Os pedidos da tua categoria e zona chegam à tua caixa de entrada.';
+
+  @override
+  String get info_providerStep3Title => 'Envia orçamentos';
+
+  @override
+  String get info_providerStep3Text =>
+      'Propõe preço e prazo, conversa com o cliente e fecha o serviço.';
+
+  @override
+  String get info_pricingTitle => 'Planos e preços';
+
+  @override
+  String get info_pricingIntro =>
+      'O cliente nunca paga para usar o ServiMatch. A subscrição do prestador mantém o perfil visível, elegível para pedidos e a poder enviar orçamentos.';
+
+  @override
+  String get info_pricingEmpty => 'Ainda não há planos disponíveis';
+
+  @override
+  String get info_faqTitle => 'Perguntas frequentes';
+
+  @override
+  String get info_faqCustomers => 'Para clientes';
+
+  @override
+  String get info_faqProviders => 'Para prestadores';
+
+  @override
+  String get info_faqFreeQ => 'É mesmo grátis publicar um pedido?';
+
+  @override
+  String get info_faqFreeA =>
+      'Sim, sempre. Publicar pedidos, receber propostas, conversar com prestadores e avaliar é grátis para clientes, sem limite.';
+
+  @override
+  String get info_faqTrustQ => 'Como sei se um prestador é de confiança?';
+
+  @override
+  String get info_faqTrustA =>
+      'Todos os perfis passam por aprovação manual. Vê as avaliações (só de trabalhos concluídos), o selo de verificação e o histórico na plataforma.';
+
+  @override
+  String get info_faqCancelQ => 'Posso cancelar um pedido?';
+
+  @override
+  String get info_faqCancelA =>
+      'Sim, a partir do detalhe do pedido, enquanto ainda não tiveres aceitado uma proposta.';
+
+  @override
+  String get info_faqMatchingQ => 'Como recebo pedidos?';
+
+  @override
+  String get info_faqMatchingA =>
+      'Recebes pedidos elegíveis com base na tua subscrição ativa e nas categorias e zonas de atuação do teu perfil.';
+
+  @override
+  String get info_faqPlanQ => 'Posso mudar de plano?';
+
+  @override
+  String get info_faqPlanA =>
+      'Sim, a qualquer momento em \"A minha subscrição\". A mudança aplica-se no início do período seguinte.';
+
+  @override
+  String get info_faqPaymentQ => 'Como e quando recebo o pagamento do serviço?';
+
+  @override
+  String get info_faqPaymentA =>
+      'O pagamento do serviço é combinado diretamente com o cliente, fora da plataforma. A subscrição é o único valor pago ao ServiMatch.';
+
+  @override
+  String get info_aboutLink => 'Sobre nós';
+
+  @override
+  String get info_contactLink => 'Contactos';
+
+  @override
+  String get info_termsLink => 'Termos e condições';
+
+  @override
+  String get info_privacyLink => 'Política de privacidade';
 
   @override
   String get provider_profile_title => 'O meu perfil';
