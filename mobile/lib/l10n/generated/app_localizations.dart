@@ -235,7 +235,7 @@ abstract class AppLocalizations {
   /// No description provided for @homeCreateRequestCta.
   ///
   /// In pt, this message translates to:
-  /// **'Criar um pedido'**
+  /// **'Publicar pedido'**
   String get homeCreateRequestCta;
 
   /// No description provided for @homeProviderComingSoonTitle.
@@ -253,7 +253,7 @@ abstract class AppLocalizations {
   /// No description provided for @requestFormTitle.
   ///
   /// In pt, this message translates to:
-  /// **'Novo pedido'**
+  /// **'Publicar um pedido'**
   String get requestFormTitle;
 
   /// No description provided for @requestFormCategoryLabel.
@@ -265,7 +265,7 @@ abstract class AppLocalizations {
   /// No description provided for @requestFormTitleLabel.
   ///
   /// In pt, this message translates to:
-  /// **'Título'**
+  /// **'Título do pedido'**
   String get requestFormTitleLabel;
 
   /// No description provided for @requestFormDescriptionLabel.
@@ -277,7 +277,7 @@ abstract class AppLocalizations {
   /// No description provided for @requestFormCityLabel.
   ///
   /// In pt, this message translates to:
-  /// **'Cidade'**
+  /// **'Localidade'**
   String get requestFormCityLabel;
 
   /// No description provided for @requestFormProvinceLabel.
@@ -367,13 +367,13 @@ abstract class AppLocalizations {
   /// No description provided for @proposalsTitle.
   ///
   /// In pt, this message translates to:
-  /// **'Propostas recebidas'**
+  /// **'Orçamentos'**
   String get proposalsTitle;
 
   /// No description provided for @proposalsEmptyMessage.
   ///
   /// In pt, this message translates to:
-  /// **'Ainda não há propostas para este pedido.'**
+  /// **'Assim que um prestador enviar um orçamento, aparece aqui.'**
   String get proposalsEmptyMessage;
 
   /// No description provided for @proposalsCountLabel.
@@ -391,7 +391,7 @@ abstract class AppLocalizations {
   /// No description provided for @proposalLeadTimeLabel.
   ///
   /// In pt, this message translates to:
-  /// **'Prazo: {days} dias'**
+  /// **'{days, plural, one{Prazo: 1 dia} other{Prazo: {days} dias}}'**
   String proposalLeadTimeLabel(int days);
 
   /// No description provided for @subscriptionRequiredTitle.
@@ -439,7 +439,7 @@ abstract class AppLocalizations {
   /// No description provided for @subscriptionStatusPending.
   ///
   /// In pt, this message translates to:
-  /// **'Pendente de pagamento'**
+  /// **'Pendente'**
   String get subscriptionStatusPending;
 
   /// No description provided for @subscriptionStatusActive.
@@ -681,6 +681,456 @@ abstract class AppLocalizations {
   /// In pt, this message translates to:
   /// **'Não há nada para pagar neste momento.'**
   String get checkoutNothingToPayMessage;
+
+  /// No description provided for @commonConfirm.
+  ///
+  /// In pt, this message translates to:
+  /// **'Confirmar'**
+  String get commonConfirm;
+
+  /// No description provided for @commonStatusUnknown.
+  ///
+  /// In pt, this message translates to:
+  /// **'Estado desconhecido'**
+  String get commonStatusUnknown;
+
+  /// No description provided for @requestStatusDraft.
+  ///
+  /// In pt, this message translates to:
+  /// **'Rascunho'**
+  String get requestStatusDraft;
+
+  /// No description provided for @requestStatusPublished.
+  ///
+  /// In pt, this message translates to:
+  /// **'Publicado'**
+  String get requestStatusPublished;
+
+  /// No description provided for @requestStatusInNegotiation.
+  ///
+  /// In pt, this message translates to:
+  /// **'Em negociação'**
+  String get requestStatusInNegotiation;
+
+  /// No description provided for @requestStatusConfirmed.
+  ///
+  /// In pt, this message translates to:
+  /// **'Confirmado'**
+  String get requestStatusConfirmed;
+
+  /// No description provided for @requestStatusInProgress.
+  ///
+  /// In pt, this message translates to:
+  /// **'Em curso'**
+  String get requestStatusInProgress;
+
+  /// No description provided for @requestStatusCompleted.
+  ///
+  /// In pt, this message translates to:
+  /// **'Concluído'**
+  String get requestStatusCompleted;
+
+  /// No description provided for @requestStatusCancelled.
+  ///
+  /// In pt, this message translates to:
+  /// **'Cancelado'**
+  String get requestStatusCancelled;
+
+  /// No description provided for @requestCancelledNotice.
+  ///
+  /// In pt, this message translates to:
+  /// **'Pedido cancelado'**
+  String get requestCancelledNotice;
+
+  /// No description provided for @proposalStatusSent.
+  ///
+  /// In pt, this message translates to:
+  /// **'Enviada'**
+  String get proposalStatusSent;
+
+  /// No description provided for @proposalStatusAccepted.
+  ///
+  /// In pt, this message translates to:
+  /// **'Aceite'**
+  String get proposalStatusAccepted;
+
+  /// No description provided for @proposalStatusRejected.
+  ///
+  /// In pt, this message translates to:
+  /// **'Rejeitada'**
+  String get proposalStatusRejected;
+
+  /// No description provided for @proposalStatusCancelled.
+  ///
+  /// In pt, this message translates to:
+  /// **'Cancelada'**
+  String get proposalStatusCancelled;
+
+  /// No description provided for @proposalStatusExpired.
+  ///
+  /// In pt, this message translates to:
+  /// **'Expirada'**
+  String get proposalStatusExpired;
+
+  /// No description provided for @proposalStatusSuperseded.
+  ///
+  /// In pt, this message translates to:
+  /// **'Substituída'**
+  String get proposalStatusSuperseded;
+
+  /// No description provided for @requestStepperSemantics.
+  ///
+  /// In pt, this message translates to:
+  /// **'Estado do pedido: {label}, passo {step} de {total}'**
+  String requestStepperSemantics(String label, int step, int total);
+
+  /// No description provided for @requestStepperProgress.
+  ///
+  /// In pt, this message translates to:
+  /// **'{step} de {total}'**
+  String requestStepperProgress(int step, int total);
+
+  /// No description provided for @errorReference.
+  ///
+  /// In pt, this message translates to:
+  /// **'REF {id}'**
+  String errorReference(String id);
+
+  /// No description provided for @ratingSemantics.
+  ///
+  /// In pt, this message translates to:
+  /// **'{value} de 5 estrelas'**
+  String ratingSemantics(String value);
+
+  /// No description provided for @pickerSearchHint.
+  ///
+  /// In pt, this message translates to:
+  /// **'Pesquisar'**
+  String get pickerSearchHint;
+
+  /// No description provided for @pickerNoResults.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sem resultados para esta pesquisa.'**
+  String get pickerNoResults;
+
+  /// No description provided for @navHome.
+  ///
+  /// In pt, this message translates to:
+  /// **'Início'**
+  String get navHome;
+
+  /// No description provided for @navDashboard.
+  ///
+  /// In pt, this message translates to:
+  /// **'Painel'**
+  String get navDashboard;
+
+  /// No description provided for @navAccount.
+  ///
+  /// In pt, this message translates to:
+  /// **'Conta'**
+  String get navAccount;
+
+  /// No description provided for @accountTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Conta'**
+  String get accountTitle;
+
+  /// No description provided for @accountRoleCustomer.
+  ///
+  /// In pt, this message translates to:
+  /// **'Cliente'**
+  String get accountRoleCustomer;
+
+  /// No description provided for @accountRoleProvider.
+  ///
+  /// In pt, this message translates to:
+  /// **'Prestador'**
+  String get accountRoleProvider;
+
+  /// No description provided for @accountAppearance.
+  ///
+  /// In pt, this message translates to:
+  /// **'Aparência'**
+  String get accountAppearance;
+
+  /// No description provided for @themeSystem.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sistema'**
+  String get themeSystem;
+
+  /// No description provided for @themeLight.
+  ///
+  /// In pt, this message translates to:
+  /// **'Claro'**
+  String get themeLight;
+
+  /// No description provided for @themeDark.
+  ///
+  /// In pt, this message translates to:
+  /// **'Escuro'**
+  String get themeDark;
+
+  /// No description provided for @accountSubscription.
+  ///
+  /// In pt, this message translates to:
+  /// **'Subscrição'**
+  String get accountSubscription;
+
+  /// No description provided for @accountSubscriptionHint.
+  ///
+  /// In pt, this message translates to:
+  /// **'Estado, pagador e pagamentos'**
+  String get accountSubscriptionHint;
+
+  /// No description provided for @versionUpdateLater.
+  ///
+  /// In pt, this message translates to:
+  /// **'Agora não'**
+  String get versionUpdateLater;
+
+  /// No description provided for @versionUpdateShort.
+  ///
+  /// In pt, this message translates to:
+  /// **'Atualizar'**
+  String get versionUpdateShort;
+
+  /// No description provided for @homeCustomerEyebrow.
+  ///
+  /// In pt, this message translates to:
+  /// **'O meu painel'**
+  String get homeCustomerEyebrow;
+
+  /// No description provided for @homeCustomerIntroTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Recebe orçamentos de profissionais verificados'**
+  String get homeCustomerIntroTitle;
+
+  /// No description provided for @homeCustomerIntroMessage.
+  ///
+  /// In pt, this message translates to:
+  /// **'Publica o teu pedido e começa a receber orçamentos. Comparas e escolhes o que te convém.'**
+  String get homeCustomerIntroMessage;
+
+  /// No description provided for @homeProviderEyebrow.
+  ///
+  /// In pt, this message translates to:
+  /// **'Painel do prestador'**
+  String get homeProviderEyebrow;
+
+  /// No description provided for @homeProviderSubscriptionLabel.
+  ///
+  /// In pt, this message translates to:
+  /// **'Estado da subscrição'**
+  String get homeProviderSubscriptionLabel;
+
+  /// No description provided for @homeProviderPeriodEnd.
+  ///
+  /// In pt, this message translates to:
+  /// **'Período até {date}'**
+  String homeProviderPeriodEnd(String date);
+
+  /// No description provided for @commonNext.
+  ///
+  /// In pt, this message translates to:
+  /// **'Seguinte'**
+  String get commonNext;
+
+  /// No description provided for @commonBack.
+  ///
+  /// In pt, this message translates to:
+  /// **'Voltar'**
+  String get commonBack;
+
+  /// No description provided for @commonClose.
+  ///
+  /// In pt, this message translates to:
+  /// **'Fechar'**
+  String get commonClose;
+
+  /// No description provided for @commonEdit.
+  ///
+  /// In pt, this message translates to:
+  /// **'Editar'**
+  String get commonEdit;
+
+  /// No description provided for @commonChoose.
+  ///
+  /// In pt, this message translates to:
+  /// **'Escolher'**
+  String get commonChoose;
+
+  /// No description provided for @requestWizardEyebrow.
+  ///
+  /// In pt, this message translates to:
+  /// **'Novo pedido'**
+  String get requestWizardEyebrow;
+
+  /// No description provided for @requestWizardProgress.
+  ///
+  /// In pt, this message translates to:
+  /// **'Passo {step} de {total} · {label}'**
+  String requestWizardProgress(int step, int total, String label);
+
+  /// No description provided for @requestStepCategory.
+  ///
+  /// In pt, this message translates to:
+  /// **'Categoria'**
+  String get requestStepCategory;
+
+  /// No description provided for @requestStepDetails.
+  ///
+  /// In pt, this message translates to:
+  /// **'Descrição'**
+  String get requestStepDetails;
+
+  /// No description provided for @requestStepAddress.
+  ///
+  /// In pt, this message translates to:
+  /// **'Morada'**
+  String get requestStepAddress;
+
+  /// No description provided for @requestStepReview.
+  ///
+  /// In pt, this message translates to:
+  /// **'Rever'**
+  String get requestStepReview;
+
+  /// No description provided for @requestFormTitleHint.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ex.: Fuga de água por baixo do lava-loiça'**
+  String get requestFormTitleHint;
+
+  /// No description provided for @requestFormDescriptionHelper.
+  ///
+  /// In pt, this message translates to:
+  /// **'Opcional, mas ajuda a receber orçamentos mais precisos.'**
+  String get requestFormDescriptionHelper;
+
+  /// No description provided for @requestFormLine1Hint.
+  ///
+  /// In pt, this message translates to:
+  /// **'Av. Julius Nyerere, bairro da Polana'**
+  String get requestFormLine1Hint;
+
+  /// No description provided for @requestFormLine2Helper.
+  ///
+  /// In pt, this message translates to:
+  /// **'Opcional. Ex.: junto à farmácia.'**
+  String get requestFormLine2Helper;
+
+  /// No description provided for @requestFormDistrictNeedsProvince.
+  ///
+  /// In pt, this message translates to:
+  /// **'Escolhe primeiro a província.'**
+  String get requestFormDistrictNeedsProvince;
+
+  /// No description provided for @requestFormOfflineDisabled.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sem ligação à internet. Liga-te para publicar o pedido; o rascunho fica guardado.'**
+  String get requestFormOfflineDisabled;
+
+  /// No description provided for @requestReviewNotProvided.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não indicado'**
+  String get requestReviewNotProvided;
+
+  /// No description provided for @proposalsEmptyTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ainda sem propostas'**
+  String get proposalsEmptyTitle;
+
+  /// No description provided for @proposalsRequestEyebrow.
+  ///
+  /// In pt, this message translates to:
+  /// **'Pedido'**
+  String get proposalsRequestEyebrow;
+
+  /// No description provided for @proposalsRequestCategory.
+  ///
+  /// In pt, this message translates to:
+  /// **'Categoria: {name}'**
+  String proposalsRequestCategory(String name);
+
+  /// No description provided for @proposalsRequestAddress.
+  ///
+  /// In pt, this message translates to:
+  /// **'Morada: {address}'**
+  String proposalsRequestAddress(String address);
+
+  /// No description provided for @proposalProviderFallback.
+  ///
+  /// In pt, this message translates to:
+  /// **'Prestador'**
+  String get proposalProviderFallback;
+
+  /// No description provided for @proposalReceivedAt.
+  ///
+  /// In pt, this message translates to:
+  /// **'Recebida {date}'**
+  String proposalReceivedAt(String date);
+
+  /// No description provided for @providerVerified.
+  ///
+  /// In pt, this message translates to:
+  /// **'Verificado'**
+  String get providerVerified;
+
+  /// No description provided for @providerPremium.
+  ///
+  /// In pt, this message translates to:
+  /// **'Premium'**
+  String get providerPremium;
+
+  /// No description provided for @subscriptionPlanEyebrow.
+  ///
+  /// In pt, this message translates to:
+  /// **'Plano'**
+  String get subscriptionPlanEyebrow;
+
+  /// No description provided for @subscriptionPriceMonthly.
+  ///
+  /// In pt, this message translates to:
+  /// **'por mês'**
+  String get subscriptionPriceMonthly;
+
+  /// No description provided for @subscriptionPeriodEnd.
+  ///
+  /// In pt, this message translates to:
+  /// **'Período até {date}'**
+  String subscriptionPeriodEnd(String date);
+
+  /// No description provided for @subscriptionOpenWeb.
+  ///
+  /// In pt, this message translates to:
+  /// **'Abrir no site'**
+  String get subscriptionOpenWeb;
+
+  /// No description provided for @subscriptionSeePlans.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ver planos no site'**
+  String get subscriptionSeePlans;
+
+  /// No description provided for @payerConfirmTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Alterar o número pagador?'**
+  String get payerConfirmTitle;
+
+  /// No description provided for @payerConfirmMessage.
+  ///
+  /// In pt, this message translates to:
+  /// **'Os próximos pedidos de pagamento vão para {phone} ({wallet}).'**
+  String payerConfirmMessage(String phone, String wallet);
 }
 
 class _AppLocalizationsDelegate

@@ -3,11 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/auth/auth_controller.dart';
 import '../../../core/auth/models/auth_state.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../../shared/widgets/app_button.dart';
+import '../../../shared/widgets/brand_splash.dart';
+import '../../../shared/widgets/inline_notice.dart';
 
 /// Início de sessão via RFC 8252: `AuthController.login()` delega no
 /// *system browser* (ASWebAuthenticationSession/Custom Tabs) através do
-/// `flutter_appauth` — nunca um `WebView` embebido (ADR-0009).
+/// `flutter_appauth` — nunca um `WebView` embebido (ADR-0009). O CTA fica
+/// em baixo, ao alcance do polegar.
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
@@ -27,8 +32,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final authState = ref.watch(authControllerProvider);
-    final reason = switch (authState) {
+    final colors = AppColors.of(context);
+    final text = Theme.of(context).textTheme;
+    final reason = switch (ref.watch(authControllerProvider)) {
       AuthStateUnauthenticated(:final reason) => reason,
       _ => null,
     };
@@ -42,53 +48,47 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
     return Scaffold(
       body: SafeArea(
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const FlutterLogo(size: 64),
-                const SizedBox(height: 24),
-                Text(
-                  l10n.authLoginTitle,
-                  style: Theme.of(context).textTheme.headlineSmall,
-                  textAlign: TextAlign.center,
+        child: Column(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.xl,
+                  AppSpacing.xxxl,
+                  AppSpacing.xl,
+                  AppSpacing.xl,
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  l10n.authLoginSubtitle,
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-                if (statusMessage != null) ...[
-                  const SizedBox(height: 16),
-                  Text(
-                    statusMessage,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const BrandWordmark(),
+                    const SizedBox(height: AppSpacing.xxxl),
+                    Text(l10n.authLoginTitle, style: text.headlineMedium),
+                    const SizedBox(height: AppSpacing.md),
+                    Text(
+                      l10n.authLoginSubtitle,
+                      style: text.bodyLarge?.copyWith(color: colors.muted),
                     ),
-                  ),
-                ],
-                const SizedBox(height: 32),
-                FilledButton(
-                  key: const Key('loginButton'),
-                  onPressed: _isLoggingIn ? null : _login,
-                  child: _isLoggingIn
-                      ? SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Theme.of(context).colorScheme.onPrimary,
-                          ),
-                        )
-                      : Text(l10n.authLoginButton),
+                    if (statusMessage != null) ...[
+                      const SizedBox(height: AppSpacing.xl),
+                      InlineNotice(message: statusMessage),
+                    ],
+                  ],
                 ),
-              ],
+              ),
             ),
-          ),
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: AppButton(
+                key: const Key('loginButton'),
+                label: l10n.authLoginButton,
+                icon: Icons.login_rounded,
+                loading: _isLoggingIn,
+                expand: true,
+                onPressed: _login,
+              ),
+            ),
+          ],
         ),
       ),
     );

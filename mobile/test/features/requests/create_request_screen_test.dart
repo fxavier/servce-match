@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/core/network/dio_provider.dart';
 import 'package:mobile/core/network/generated/models/models.dart';
@@ -8,6 +9,7 @@ import 'package:mobile/core/network/generated/servimatch_api.dart';
 import 'package:mobile/features/regions/data/regions_repository.dart';
 import 'package:mobile/features/requests/data/request_repository.dart';
 import 'package:mobile/features/requests/presentation/create_request_screen.dart';
+import 'package:mobile/shared/connectivity/connectivity_provider.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../widget_helpers/pump_app.dart';
@@ -29,14 +31,6 @@ const _provinces = [
   ),
 ];
 
-final _created = ServiceRequest(
-  id: 'req-1',
-  customerId: 'c-1',
-  title: 'Fuga de água',
-  status: RequestStatus.published,
-  createdAt: DateTime.utc(2026, 1, 1),
-);
-
 void main() {
   setUpAll(() => registerFallbackValue(_FakeCreateServiceRequest()));
 
@@ -49,19 +43,20 @@ void main() {
         any(),
         idempotencyKey: any(named: 'idempotencyKey'),
       ),
-    ).thenThrow(Exception('stop before navigation')); // no router in this test
-    when(() => api.publishRequest(any())).thenAnswer((_) async => _created);
+    ).thenThrow(Exception('stop before navigation')); // sem router neste teste
   });
 
   Future<void> pump(
     WidgetTester tester, {
     Future<List<Province>> Function()? regions,
+    bool online = true,
   }) async {
     await pumpApp(
       tester,
       const CreateRequestScreen(),
       overrides: [
         serviMatchApiProvider.overrideWithValue(api),
+        isOnlineProvider.overrideWithValue(online),
         categoriesProvider.overrideWith(
           (ref) async => const [
             Category(
@@ -77,38 +72,66 @@ void main() {
         ),
       ],
     );
-    if (regions == null) {
-      await tester.pumpAndSettle();
-    } else {
-      await tester.pump();
-      await tester.pump();
-    }
+    await tester.pump();
+    await tester.pump();
   }
 
   Future<void> pick(WidgetTester tester, String key, String label) async {
     await tester.ensureVisible(find.byKey(Key(key)));
     await tester.tap(find.byKey(Key(key)));
-    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
     await tester.tap(find.text(label).last);
-    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
   }
 
-  Future<void> fillCommon(WidgetTester tester) async {
+  Future<void> next(WidgetTester tester) async {
+    await tester.tap(find.byKey(const Key('wizardNextButton')));
+    await tester.pumpAndSettle();
+  }
+
+  /// Passos 1 e 2 preenchidos; fica no passo da morada.
+  Future<void> toAddressStep(WidgetTester tester) async {
     await pick(tester, 'categoryField', 'Canalização');
+    await next(tester);
     await tester.enterText(find.byKey(const Key('titleField')), 'Fuga de água');
-    await tester.enterText(find.byKey(const Key('line1Field')), 'Av. 24 de Julho');
-    await tester.enterText(find.byKey(const Key('line2Field')), 'Perto da escola');
-    await tester.enterText(find.byKey(const Key('cityField')), 'Maputo');
+    await next(tester);
   }
 
-  Future<void> submit(WidgetTester tester) async {
-    await tester.ensureVisible(find.byKey(const Key('submitRequestButton')));
-    await tester.tap(find.byKey(const Key('submitRequestButton')));
-    await tester.pump();
+  Future<void> fillAddressText(WidgetTester tester) async {
+    await tester.enterText(find.byKey(const Key('cityField')), 'Maputo');
+    await tester.enterText(
+      find.byKey(const Key('line1Field')),
+      'Av. 24 de Julho',
+    );
+    await tester.enterText(
+      find.byKey(const Key('line2Field')),
+      'Perto da escola',
+    );
   }
+
+  void expectNothingSent() => verifyNever(
+    () =>
+        api.createRequest(any(), idempotencyKey: any(named: 'idempotencyKey')),
+  );
+
+  Finder errorIn(String key) => find.descendant(
+    of: find.byKey(Key(key)),
+    matching: find.text('Campo obrigatório.'),
+  );
+
+  testWidgets('sem categoria não avança e mostra o erro (caso de erro)', (
+    tester,
+  ) async {
+    await pump(tester);
+    await next(tester);
+
+    expect(errorIn('categoryField'), findsOneWidget);
+    expect(find.textContaining('Passo 1 de 4'), findsOneWidget);
+  });
 
   testWidgets('escolher a província filtra os distritos', (tester) async {
     await pump(tester);
+    await toAddressStep(tester);
 
     await pick(tester, 'provinceField', 'Gaza');
     await tester.tap(find.byKey(const Key('districtField')));
@@ -118,63 +141,70 @@ void main() {
     expect(find.text('KaMpfumo'), findsNothing);
   });
 
-  testWidgets('sem distrito mostra o erro de obrigatório e não envia', (
+  testWidgets('sem distrito mostra o erro de obrigatório e não avança', (
     tester,
   ) async {
     await pump(tester);
-    await fillCommon(tester);
+    await toAddressStep(tester);
+    await fillAddressText(tester);
     await pick(tester, 'provinceField', 'Gaza');
 
-    await submit(tester);
+    await next(tester);
 
-    expect(
-      find.descendant(
-        of: find.byKey(const Key('districtField')),
-        matching: find.text('Campo obrigatório.'),
-      ),
-      findsOneWidget,
-    );
-    verifyNever(
-      () => api.createRequest(
-        any(),
-        idempotencyKey: any(named: 'idempotencyKey'),
-      ),
-    );
+    expect(errorIn('districtField'), findsOneWidget);
+    expect(find.byKey(const Key('submitRequestButton')), findsNothing);
+    expectNothingSent();
   });
 
-  testWidgets('com distrito envia regionCode, provinceCode e country MZ', (
-    tester,
-  ) async {
-    await pump(tester);
-    await fillCommon(tester);
-    await pick(tester, 'provinceField', 'Gaza');
-    await pick(tester, 'districtField', 'Bilene');
+  testWidgets(
+    'caminho principal: rever e publicar envia regionCode, provinceCode e MZ',
+    (tester) async {
+      await pump(tester);
+      await pick(tester, 'categoryField', 'Canalização');
+      await next(tester);
+      await tester.enterText(
+        find.byKey(const Key('titleField')),
+        'Fuga de água',
+      );
+      await tester.tap(find.byKey(const Key('urgency_urgent')));
+      await next(tester);
+      await fillAddressText(tester);
+      await pick(tester, 'provinceField', 'Gaza');
+      await pick(tester, 'districtField', 'Bilene');
+      await next(tester);
 
-    await submit(tester);
+      // Passo "Rever" mostra o resumo.
+      expect(find.text('Fuga de água'), findsOneWidget);
+      expect(find.text('Bilene, Gaza'), findsOneWidget);
 
-    final input =
-        verify(
-              () => api.createRequest(
-                captureAny(),
-                idempotencyKey: any(named: 'idempotencyKey'),
-              ),
-            ).captured.single
-            as CreateServiceRequest;
-    expect(input.address.regionCode, 'MOZ.007.001');
-    expect(input.address.provinceCode, 'MZ-G');
-    expect(input.address.country, 'MZ');
-    expect(input.address.line1, 'Av. 24 de Julho');
-    expect(input.address.line2, 'Perto da escola');
-  });
+      await tester.tap(find.byKey(const Key('submitRequestButton')));
+      await tester.pump();
+
+      final input =
+          verify(
+                () => api.createRequest(
+                  captureAny(),
+                  idempotencyKey: any(named: 'idempotencyKey'),
+                ),
+              ).captured.single
+              as CreateServiceRequest;
+      expect(input.categoryId, 'cat-1');
+      expect(input.urgency, UrgencyLevel.urgent);
+      expect(input.address.regionCode, 'MOZ.007.001');
+      expect(input.address.provinceCode, 'MZ-G');
+      expect(input.address.country, 'MZ');
+      expect(input.address.line1, 'Av. 24 de Julho');
+      expect(input.address.line2, 'Perto da escola');
+    },
+  );
 
   testWidgets('mudar de província limpa o distrito escolhido', (tester) async {
     await pump(tester);
-    await fillCommon(tester);
+    await toAddressStep(tester);
+    await fillAddressText(tester);
     await pick(tester, 'provinceField', 'Cidade de Maputo');
     await pick(tester, 'districtField', 'KaMpfumo');
     await pick(tester, 'provinceField', 'Gaza');
-
-    await submit(tester);
 
     expect(
       find.descendant(
@@ -183,42 +213,33 @@ void main() {
       ),
       findsNothing,
     );
-    expect(
-      find.descendant(
-        of: find.byKey(const Key('districtField')),
-        matching: find.text('Campo obrigatório.'),
-      ),
-      findsOneWidget,
-    );
-    verifyNever(
-      () => api.createRequest(
-        any(),
-        idempotencyKey: any(named: 'idempotencyKey'),
-      ),
-    );
+    await next(tester);
+    expect(errorIn('districtField'), findsOneWidget);
+    expectNothingSent();
   });
 
-  testWidgets('regiões a carregar: submeter não rebenta nem envia', (
+  testWidgets('regiões a carregar: seguinte não rebenta nem avança', (
     tester,
   ) async {
     final never = Completer<List<Province>>();
     await pump(tester, regions: () => never.future);
-    await fillCommon(tester);
+    await pick(tester, 'categoryField', 'Canalização');
+    await next(tester);
+    await tester.enterText(find.byKey(const Key('titleField')), 'Fuga de água');
+    await tester.tap(find.byKey(const Key('wizardNextButton')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.enterText(find.byKey(const Key('cityField')), 'Maputo');
 
-    await submit(tester);
+    await tester.tap(find.byKey(const Key('wizardNextButton')));
+    await tester.pump();
 
     expect(tester.takeException(), isNull);
-    verifyNever(
-      () => api.createRequest(
-        any(),
-        idempotencyKey: any(named: 'idempotencyKey'),
-      ),
-    );
+    expect(find.byKey(const Key('submitRequestButton')), findsNothing);
+    expectNothingSent();
   });
 
-  testWidgets('regiões com erro: submeter não rebenta e retry recarrega', (
-    tester,
-  ) async {
+  testWidgets('regiões com erro: não avança e retry recarrega', (tester) async {
     var calls = 0;
     await pump(
       tester,
@@ -228,24 +249,73 @@ void main() {
         return _provinces;
       },
     );
-    await fillCommon(tester);
-
-    await submit(tester);
-    await tester.pumpAndSettle();
+    await toAddressStep(tester);
+    await tester.enterText(find.byKey(const Key('cityField')), 'Maputo');
+    await next(tester);
 
     expect(tester.takeException(), isNull);
-    verifyNever(
-      () => api.createRequest(
-        any(),
-        idempotencyKey: any(named: 'idempotencyKey'),
-      ),
-    );
+    expect(find.byKey(const Key('submitRequestButton')), findsNothing);
 
-    await tester.ensureVisible(find.text('Tentar novamente'));
     await tester.tap(find.text('Tentar novamente'));
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('provinceField')), findsOneWidget);
     expect(calls, 2);
+  });
+
+  testWidgets('o rascunho sobrevive a sair do ecrã e voltar', (tester) async {
+    final container = ProviderContainer(
+      overrides: [
+        serviMatchApiProvider.overrideWithValue(api),
+        isOnlineProvider.overrideWithValue(true),
+        categoriesProvider.overrideWith(
+          (ref) async => const [
+            Category(id: 'cat-1', slug: 'c', name: 'Canalização', active: true),
+          ],
+        ),
+        regionsProvider.overrideWith((ref) async => _provinces),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await pumpApp(tester, const CreateRequestScreen(), container: container);
+    await tester.pumpAndSettle();
+    await pick(tester, 'categoryField', 'Canalização');
+    await next(tester);
+    await tester.enterText(find.byKey(const Key('titleField')), 'Fuga de água');
+    await tester.pump();
+
+    // Sai do assistente…
+    await pumpApp(tester, const Text('outro ecrã'), container: container);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('titleField')), findsNothing);
+    // …e volta: mesmo passo, mesmo título.
+    await pumpApp(tester, const CreateRequestScreen(), container: container);
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Passo 2 de 4'), findsOneWidget);
+    expect(find.text('Fuga de água'), findsOneWidget);
+  });
+
+  testWidgets('sem rede: publicar fica desativado com explicação', (
+    tester,
+  ) async {
+    await pump(tester, online: false);
+    await toAddressStep(tester);
+    await fillAddressText(tester);
+    await pick(tester, 'provinceField', 'Gaza');
+    await pick(tester, 'districtField', 'Bilene');
+    await next(tester);
+
+    expect(
+      find.textContaining('Sem ligação à internet. Liga-te'),
+      findsOneWidget,
+    );
+    await tester.tap(
+      find.byKey(const Key('submitRequestButton')),
+      warnIfMissed: false,
+    );
+    await tester.pump();
+    expectNothingSent();
   });
 }

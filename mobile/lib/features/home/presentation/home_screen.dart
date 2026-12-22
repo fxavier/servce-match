@@ -3,93 +3,222 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/auth/auth_controller.dart';
+import '../../../core/auth/models/app_user.dart';
 import '../../../core/auth/models/auth_state.dart';
+import '../../../core/locale/market_locale.dart';
+import '../../../core/network/generated/models/models.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../../shared/widgets/app_button.dart';
+import '../../../shared/widgets/app_card.dart';
+import '../../../shared/widgets/eyebrow_text.dart';
+import '../../../shared/widgets/inline_notice.dart';
 import '../../../shared/widgets/offline_banner.dart';
+import '../../../shared/widgets/status_badge.dart';
+import '../../subscription/data/subscription_repository.dart';
 
-/// ADR-0008: app única, UX adaptada ao *role* (Cliente/Prestador) depois
-/// do login. Nesta ronda: o Cliente arranca o fluxo "criar pedido → ver
-/// propostas"; o Prestador vê um marcador de posição — a caixa de entrada
-/// de pedidos elegíveis fica para a ronda seguinte.
+/// Separador inicial, adaptado ao *role* (ADR-0008): o Cliente publica
+/// pedidos (CTA fixo ao alcance do polegar); o Prestador vê o estado da
+/// subscrição. A lista "Pedidos ativos" do web espera por
+/// `listMyRequests` no cliente gerado (lacuna no relatório).
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
-    final authState = ref.watch(authControllerProvider);
-    final user = switch (authState) {
+    final user = switch (ref.watch(authControllerProvider)) {
       AuthStateAuthenticated(:final user) => user,
       _ => null,
     };
+    return user != null && user.isProvider && !user.isCustomer
+        ? _ProviderHome(user: user)
+        : _CustomerHome(user: user);
+  }
+}
+
+/// Primeiro nome, como a saudação do web ("Olá, Ana").
+String _firstName(AppUser? user) =>
+    (user?.displayName ?? user?.email ?? '').split(' ').first;
+
+class _CustomerHome extends StatelessWidget {
+  const _CustomerHome({required this.user});
+
+  final AppUser? user;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = AppColors.of(context);
+    final text = Theme.of(context).textTheme;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.appTitle),
-        actions: [
-          IconButton(
-            key: const Key('logoutButton'),
-            icon: const Icon(Icons.logout),
-            tooltip: l10n.authLogout,
-            onPressed: () =>
-                ref.read(authControllerProvider.notifier).logout(),
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          const OfflineBanner(),
-          Expanded(
-            child: Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      l10n.homeCustomerGreeting(
-                        user?.displayName ?? user?.email ?? '',
-                      ),
-                      style: Theme.of(context).textTheme.headlineSmall,
-                      textAlign: TextAlign.center,
+      body: SafeArea(
+        child: Column(
+          children: [
+            const OfflineBanner(),
+            Expanded(
+              child: ListView(
+                // Espaço para o FAB não tapar o último cartão.
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  AppSpacing.xl,
+                  AppSpacing.lg,
+                  AppSpacing.xxxl * 2,
+                ),
+                children: [
+                  EyebrowText(l10n.homeCustomerEyebrow, accent: true),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    l10n.homeCustomerGreeting(_firstName(user)),
+                    style: text.headlineSmall,
+                  ),
+                  const SizedBox(height: AppSpacing.xl),
+                  AppCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: colors.toneBackground(AppTone.accent),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(AppSpacing.md),
+                            child: Icon(
+                              Icons.handyman_outlined,
+                              color: colors.accent,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
+                        Text(l10n.homeCustomerIntroTitle, style: text.titleLarge),
+                        const SizedBox(height: AppSpacing.sm),
+                        Text(
+                          l10n.homeCustomerIntroMessage,
+                          style: text.bodyMedium?.copyWith(color: colors.muted),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 24),
-                    if (user == null || user.isCustomer)
-                      FilledButton.icon(
-                        key: const Key('createRequestButton'),
-                        icon: const Icon(Icons.add_circle_outline),
-                        label: Text(l10n.homeCreateRequestCta),
-                        onPressed: () => context.push('/requests/new'),
-                      )
-                    else if (user.isProvider)
-                      Column(
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      // CTA principal ao alcance do polegar, com o gradiente do web.
+      floatingActionButton: AppButton(
+        key: const Key('createRequestButton'),
+        icon: Icons.add_rounded,
+        label: l10n.homeCreateRequestCta,
+        onPressed: () => context.push('/requests/new'),
+      ),
+    );
+  }
+}
+
+/// A Home do prestador lê a subscrição pela camada de dados (uma feature
+/// não importa `presentation` de outra).
+final _homeSubscriptionProvider = FutureProvider.autoDispose<Subscription?>(
+  (ref) => ref.watch(subscriptionRepositoryProvider).getMine(),
+);
+
+class _ProviderHome extends ConsumerWidget {
+  const _ProviderHome({required this.user});
+
+  final AppUser user;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final colors = AppColors.of(context);
+    final text = Theme.of(context).textTheme;
+    final subscription = ref.watch(_homeSubscriptionProvider);
+
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          children: [
+            const OfflineBanner(),
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: () => ref.refresh(_homeSubscriptionProvider.future),
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    AppSpacing.xl,
+                    AppSpacing.lg,
+                    AppSpacing.xl,
+                  ),
+                  children: [
+                    EyebrowText(l10n.homeProviderEyebrow, accent: true),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      l10n.homeCustomerGreeting(_firstName(user)),
+                      style: text.headlineSmall,
+                    ),
+                    const SizedBox(height: AppSpacing.xl),
+                    AppCard(
+                      key: const Key('subscriptionButton'),
+                      onTap: () => context.push('/subscription'),
+                      child: Row(
                         children: [
-                          const Icon(Icons.inbox_outlined, size: 48),
-                          const SizedBox(height: 12),
-                          Text(
-                            l10n.homeProviderComingSoonTitle,
-                            style: Theme.of(context).textTheme.titleMedium,
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  l10n.homeProviderSubscriptionLabel,
+                                  style: text.bodySmall,
+                                ),
+                                const SizedBox(height: AppSpacing.sm),
+                                switch (subscription) {
+                                  AsyncData(:final value) when value == null =>
+                                    StatusBadge(label: l10n.subscriptionNoneTitle),
+                                  AsyncData(:final value?) => Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      StatusBadge.subscription(l10n, value.status),
+                                      if (value.currentPeriodEnd != null) ...[
+                                        const SizedBox(height: AppSpacing.sm),
+                                        Text(
+                                          l10n.homeProviderPeriodEnd(
+                                            formatDateTime(value.currentPeriodEnd!),
+                                          ),
+                                          style: text.bodySmall,
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                  AsyncError() => StatusBadge(
+                                    label: l10n.commonGenericErrorTitle,
+                                    tone: AppTone.warning,
+                                  ),
+                                  _ => const SizedBox(
+                                    width: AppSpacing.xxxl * 2,
+                                    child: LinearProgressIndicator(),
+                                  ),
+                                },
+                              ],
+                            ),
                           ),
-                          const SizedBox(height: 8),
-                          Text(
-                            l10n.homeProviderComingSoonMessage,
-                            textAlign: TextAlign.center,
-                          ),
-                          const SizedBox(height: 16),
-                          FilledButton.icon(
-                            key: const Key('subscriptionButton'),
-                            icon: const Icon(Icons.receipt_long_outlined),
-                            label: Text(l10n.homeProviderSubscriptionCta),
-                            onPressed: () => context.push('/subscription'),
-                          ),
+                          Icon(Icons.chevron_right_rounded, color: colors.muted),
                         ],
                       ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    InlineNotice(
+                      tone: AppTone.signal,
+                      icon: Icons.inbox_outlined,
+                      title: l10n.homeProviderComingSoonTitle,
+                      message: l10n.homeProviderComingSoonMessage,
+                    ),
                   ],
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

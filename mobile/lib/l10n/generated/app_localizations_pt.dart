@@ -85,7 +85,7 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get homeCreateRequestCta => 'Criar um pedido';
+  String get homeCreateRequestCta => 'Publicar pedido';
 
   @override
   String get homeProviderComingSoonTitle => 'Área do prestador';
@@ -95,19 +95,19 @@ class AppLocalizationsPt extends AppLocalizations {
       'A caixa de entrada de pedidos para prestadores chega numa próxima versão.';
 
   @override
-  String get requestFormTitle => 'Novo pedido';
+  String get requestFormTitle => 'Publicar um pedido';
 
   @override
   String get requestFormCategoryLabel => 'Categoria';
 
   @override
-  String get requestFormTitleLabel => 'Título';
+  String get requestFormTitleLabel => 'Título do pedido';
 
   @override
   String get requestFormDescriptionLabel => 'Descrição';
 
   @override
-  String get requestFormCityLabel => 'Cidade';
+  String get requestFormCityLabel => 'Localidade';
 
   @override
   String get requestFormProvinceLabel => 'Província';
@@ -153,11 +153,11 @@ class AppLocalizationsPt extends AppLocalizations {
   String get urgencyUrgent => 'Urgente';
 
   @override
-  String get proposalsTitle => 'Propostas recebidas';
+  String get proposalsTitle => 'Orçamentos';
 
   @override
   String get proposalsEmptyMessage =>
-      'Ainda não há propostas para este pedido.';
+      'Assim que um prestador enviar um orçamento, aparece aqui.';
 
   @override
   String proposalsCountLabel(int count) {
@@ -176,7 +176,13 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String proposalLeadTimeLabel(int days) {
-    return 'Prazo: $days dias';
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'Prazo: $days dias',
+      one: 'Prazo: 1 dia',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -203,7 +209,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get subscriptionStatusLabel => 'Estado';
 
   @override
-  String get subscriptionStatusPending => 'Pendente de pagamento';
+  String get subscriptionStatusPending => 'Pendente';
 
   @override
   String get subscriptionStatusActive => 'Ativa';
@@ -348,4 +354,257 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get checkoutNothingToPayMessage =>
       'Não há nada para pagar neste momento.';
+
+  @override
+  String get commonConfirm => 'Confirmar';
+
+  @override
+  String get commonStatusUnknown => 'Estado desconhecido';
+
+  @override
+  String get requestStatusDraft => 'Rascunho';
+
+  @override
+  String get requestStatusPublished => 'Publicado';
+
+  @override
+  String get requestStatusInNegotiation => 'Em negociação';
+
+  @override
+  String get requestStatusConfirmed => 'Confirmado';
+
+  @override
+  String get requestStatusInProgress => 'Em curso';
+
+  @override
+  String get requestStatusCompleted => 'Concluído';
+
+  @override
+  String get requestStatusCancelled => 'Cancelado';
+
+  @override
+  String get requestCancelledNotice => 'Pedido cancelado';
+
+  @override
+  String get proposalStatusSent => 'Enviada';
+
+  @override
+  String get proposalStatusAccepted => 'Aceite';
+
+  @override
+  String get proposalStatusRejected => 'Rejeitada';
+
+  @override
+  String get proposalStatusCancelled => 'Cancelada';
+
+  @override
+  String get proposalStatusExpired => 'Expirada';
+
+  @override
+  String get proposalStatusSuperseded => 'Substituída';
+
+  @override
+  String requestStepperSemantics(String label, int step, int total) {
+    return 'Estado do pedido: $label, passo $step de $total';
+  }
+
+  @override
+  String requestStepperProgress(int step, int total) {
+    return '$step de $total';
+  }
+
+  @override
+  String errorReference(String id) {
+    return 'REF $id';
+  }
+
+  @override
+  String ratingSemantics(String value) {
+    return '$value de 5 estrelas';
+  }
+
+  @override
+  String get pickerSearchHint => 'Pesquisar';
+
+  @override
+  String get pickerNoResults => 'Sem resultados para esta pesquisa.';
+
+  @override
+  String get navHome => 'Início';
+
+  @override
+  String get navDashboard => 'Painel';
+
+  @override
+  String get navAccount => 'Conta';
+
+  @override
+  String get accountTitle => 'Conta';
+
+  @override
+  String get accountRoleCustomer => 'Cliente';
+
+  @override
+  String get accountRoleProvider => 'Prestador';
+
+  @override
+  String get accountAppearance => 'Aparência';
+
+  @override
+  String get themeSystem => 'Sistema';
+
+  @override
+  String get themeLight => 'Claro';
+
+  @override
+  String get themeDark => 'Escuro';
+
+  @override
+  String get accountSubscription => 'Subscrição';
+
+  @override
+  String get accountSubscriptionHint => 'Estado, pagador e pagamentos';
+
+  @override
+  String get versionUpdateLater => 'Agora não';
+
+  @override
+  String get versionUpdateShort => 'Atualizar';
+
+  @override
+  String get homeCustomerEyebrow => 'O meu painel';
+
+  @override
+  String get homeCustomerIntroTitle =>
+      'Recebe orçamentos de profissionais verificados';
+
+  @override
+  String get homeCustomerIntroMessage =>
+      'Publica o teu pedido e começa a receber orçamentos. Comparas e escolhes o que te convém.';
+
+  @override
+  String get homeProviderEyebrow => 'Painel do prestador';
+
+  @override
+  String get homeProviderSubscriptionLabel => 'Estado da subscrição';
+
+  @override
+  String homeProviderPeriodEnd(String date) {
+    return 'Período até $date';
+  }
+
+  @override
+  String get commonNext => 'Seguinte';
+
+  @override
+  String get commonBack => 'Voltar';
+
+  @override
+  String get commonClose => 'Fechar';
+
+  @override
+  String get commonEdit => 'Editar';
+
+  @override
+  String get commonChoose => 'Escolher';
+
+  @override
+  String get requestWizardEyebrow => 'Novo pedido';
+
+  @override
+  String requestWizardProgress(int step, int total, String label) {
+    return 'Passo $step de $total · $label';
+  }
+
+  @override
+  String get requestStepCategory => 'Categoria';
+
+  @override
+  String get requestStepDetails => 'Descrição';
+
+  @override
+  String get requestStepAddress => 'Morada';
+
+  @override
+  String get requestStepReview => 'Rever';
+
+  @override
+  String get requestFormTitleHint =>
+      'Ex.: Fuga de água por baixo do lava-loiça';
+
+  @override
+  String get requestFormDescriptionHelper =>
+      'Opcional, mas ajuda a receber orçamentos mais precisos.';
+
+  @override
+  String get requestFormLine1Hint => 'Av. Julius Nyerere, bairro da Polana';
+
+  @override
+  String get requestFormLine2Helper => 'Opcional. Ex.: junto à farmácia.';
+
+  @override
+  String get requestFormDistrictNeedsProvince =>
+      'Escolhe primeiro a província.';
+
+  @override
+  String get requestFormOfflineDisabled =>
+      'Sem ligação à internet. Liga-te para publicar o pedido; o rascunho fica guardado.';
+
+  @override
+  String get requestReviewNotProvided => 'Não indicado';
+
+  @override
+  String get proposalsEmptyTitle => 'Ainda sem propostas';
+
+  @override
+  String get proposalsRequestEyebrow => 'Pedido';
+
+  @override
+  String proposalsRequestCategory(String name) {
+    return 'Categoria: $name';
+  }
+
+  @override
+  String proposalsRequestAddress(String address) {
+    return 'Morada: $address';
+  }
+
+  @override
+  String get proposalProviderFallback => 'Prestador';
+
+  @override
+  String proposalReceivedAt(String date) {
+    return 'Recebida $date';
+  }
+
+  @override
+  String get providerVerified => 'Verificado';
+
+  @override
+  String get providerPremium => 'Premium';
+
+  @override
+  String get subscriptionPlanEyebrow => 'Plano';
+
+  @override
+  String get subscriptionPriceMonthly => 'por mês';
+
+  @override
+  String subscriptionPeriodEnd(String date) {
+    return 'Período até $date';
+  }
+
+  @override
+  String get subscriptionOpenWeb => 'Abrir no site';
+
+  @override
+  String get subscriptionSeePlans => 'Ver planos no site';
+
+  @override
+  String get payerConfirmTitle => 'Alterar o número pagador?';
+
+  @override
+  String payerConfirmMessage(String phone, String wallet) {
+    return 'Os próximos pedidos de pagamento vão para $phone ($wallet).';
+  }
 }

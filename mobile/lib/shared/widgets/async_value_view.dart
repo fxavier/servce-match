@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/network/app_exception.dart';
-import '../../l10n/generated/app_localizations.dart';
+import '../../core/theme/app_tokens.dart';
+import 'error_state.dart';
+import 'skeleton_list.dart';
 
 /// Trata de forma uniforme os quatro estados de um ecrã com I/O —
-/// carregamento, dados (com vazio opcional) e erro (incluindo offline) —
-/// para não repetir a lógica em cada *feature* (skill flutter-feature-slice
-/// e CLAUDE.md §Qualidade).
+/// carregamento (esqueleto), dados (com vazio opcional) e erro (incluindo
+/// offline) — para não repetir a lógica em cada *feature* (skill
+/// flutter-feature-slice e CLAUDE.md §Qualidade).
 class AsyncValueView<T> extends StatelessWidget {
   const AsyncValueView({
     required this.value,
@@ -15,6 +16,7 @@ class AsyncValueView<T> extends StatelessWidget {
     this.onRetry,
     this.isEmpty,
     this.emptyBuilder,
+    this.loadingBuilder,
     super.key,
   });
 
@@ -23,6 +25,10 @@ class AsyncValueView<T> extends StatelessWidget {
   final VoidCallback? onRetry;
   final bool Function(T data)? isEmpty;
   final WidgetBuilder? emptyBuilder;
+
+  /// Omissão: `SkeletonList`. Passar outro quando a forma do conteúdo não
+  /// for uma lista de cartões.
+  final WidgetBuilder? loadingBuilder;
 
   @override
   Widget build(BuildContext context) {
@@ -33,64 +39,12 @@ class AsyncValueView<T> extends StatelessWidget {
         }
         return dataBuilder(context, data);
       },
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (error, stackTrace) => _ErrorState(error: error, onRetry: onRetry),
-    );
-  }
-}
-
-class _ErrorState extends StatelessWidget {
-  const _ErrorState({required this.error, this.onRetry});
-
-  final Object error;
-  final VoidCallback? onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final (icon, title, message) = switch (error) {
-      OfflineException() => (
-          Icons.wifi_off,
-          l10n.commonOfflineTitle,
-          l10n.commonOfflineMessage,
-        ),
-      ServerProblemException(:final problem) => (
-          Icons.error_outline,
-          problem.title,
-          problem.detail ?? l10n.commonGenericErrorMessage,
-        ),
-      _ => (
-          Icons.error_outline,
-          l10n.commonGenericErrorTitle,
-          l10n.commonGenericErrorMessage,
-        ),
-    };
-
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 48, color: Theme.of(context).colorScheme.error),
-            const SizedBox(height: 12),
-            Text(
-              title,
-              style: Theme.of(context).textTheme.titleMedium,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              message,
-              style: Theme.of(context).textTheme.bodyMedium,
-              textAlign: TextAlign.center,
-            ),
-            if (onRetry != null) ...[
-              const SizedBox(height: 16),
-              FilledButton(onPressed: onRetry, child: Text(l10n.commonRetry)),
-            ],
-          ],
-        ),
+      loading: () => loadingBuilder?.call(context) ?? const SkeletonList(),
+      error: (error, _) => ListView(
+        // Rolável para o pull-to-refresh funcionar também no erro.
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        shrinkWrap: true,
+        children: [ErrorState(error: error, onRetry: onRetry)],
       ),
     );
   }

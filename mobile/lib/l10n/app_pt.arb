@@ -30,14 +30,14 @@
       }
     }
   },
-  "homeCreateRequestCta": "Criar um pedido",
+  "homeCreateRequestCta": "Publicar pedido",
   "homeProviderComingSoonTitle": "Área do prestador",
   "homeProviderComingSoonMessage": "A caixa de entrada de pedidos para prestadores chega numa próxima versão.",
-  "requestFormTitle": "Novo pedido",
+  "requestFormTitle": "Publicar um pedido",
   "requestFormCategoryLabel": "Categoria",
-  "requestFormTitleLabel": "Título",
+  "requestFormTitleLabel": "Título do pedido",
   "requestFormDescriptionLabel": "Descrição",
-  "requestFormCityLabel": "Cidade",
+  "requestFormCityLabel": "Localidade",
   "requestFormProvinceLabel": "Província",
   "requestFormDistrictLabel": "Distrito",
   "requestFormLine1Label": "Rua/avenida e bairro",
@@ -52,8 +52,8 @@
   "urgencyNormal": "Normal",
   "urgencyHigh": "Alta",
   "urgencyUrgent": "Urgente",
-  "proposalsTitle": "Propostas recebidas",
-  "proposalsEmptyMessage": "Ainda não há propostas para este pedido.",
+  "proposalsTitle": "Orçamentos",
+  "proposalsEmptyMessage": "Assim que um prestador enviar um orçamento, aparece aqui.",
   "proposalsCountLabel": "{count, plural, =0{Sem propostas} one{1 proposta} other{{count} propostas}}",
   "@proposalsCountLabel": {
     "placeholders": {
@@ -63,7 +63,7 @@
     }
   },
   "proposalPriceLabel": "Preço",
-  "proposalLeadTimeLabel": "Prazo: {days} dias",
+  "proposalLeadTimeLabel": "{days, plural, one{Prazo: 1 dia} other{Prazo: {days} dias}}",
   "@proposalLeadTimeLabel": {
     "placeholders": {
       "days": {
@@ -78,7 +78,7 @@
   "subscriptionNoneTitle": "Sem subscrição",
   "subscriptionNoneMessage": "Ainda não tens uma subscrição. Escolhe um plano no site do ServiMatch.",
   "subscriptionStatusLabel": "Estado",
-  "subscriptionStatusPending": "Pendente de pagamento",
+  "subscriptionStatusPending": "Pendente",
   "subscriptionStatusActive": "Ativa",
   "subscriptionStatusPastDue": "Pagamento em atraso",
   "subscriptionStatusCancelled": "Cancelada",
@@ -149,5 +149,175 @@
     }
   },
   "checkoutRateLimitedNoWait": "Atingiste o limite de pedidos de pagamento. Tenta novamente mais tarde.",
-  "checkoutNothingToPayMessage": "Não há nada para pagar neste momento."
+  "checkoutNothingToPayMessage": "Não há nada para pagar neste momento.",
+  "commonConfirm": "Confirmar",
+  "commonStatusUnknown": "Estado desconhecido",
+  "requestStatusDraft": "Rascunho",
+  "requestStatusPublished": "Publicado",
+  "requestStatusInNegotiation": "Em negociação",
+  "requestStatusConfirmed": "Confirmado",
+  "requestStatusInProgress": "Em curso",
+  "requestStatusCompleted": "Concluído",
+  "requestStatusCancelled": "Cancelado",
+  "requestCancelledNotice": "Pedido cancelado",
+  "proposalStatusSent": "Enviada",
+  "proposalStatusAccepted": "Aceite",
+  "proposalStatusRejected": "Rejeitada",
+  "proposalStatusCancelled": "Cancelada",
+  "proposalStatusExpired": "Expirada",
+  "proposalStatusSuperseded": "Substituída",
+  "requestStepperSemantics": "Estado do pedido: {label}, passo {step} de {total}",
+  "@requestStepperSemantics": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "step": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "requestStepperProgress": "{step} de {total}",
+  "@requestStepperProgress": {
+    "placeholders": {
+      "step": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "errorReference": "REF {id}",
+  "@errorReference": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "ratingSemantics": "{value} de 5 estrelas",
+  "@ratingSemantics": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "pickerSearchHint": "Pesquisar",
+  "pickerNoResults": "Sem resultados para esta pesquisa.",
+  "navHome": "Início",
+  "navDashboard": "Painel",
+  "navAccount": "Conta",
+  "accountTitle": "Conta",
+  "accountRoleCustomer": "Cliente",
+  "accountRoleProvider": "Prestador",
+  "accountAppearance": "Aparência",
+  "themeSystem": "Sistema",
+  "themeLight": "Claro",
+  "themeDark": "Escuro",
+  "accountSubscription": "Subscrição",
+  "accountSubscriptionHint": "Estado, pagador e pagamentos",
+  "versionUpdateLater": "Agora não",
+  "versionUpdateShort": "Atualizar",
+  "homeCustomerEyebrow": "O meu painel",
+  "homeCustomerIntroTitle": "Recebe orçamentos de profissionais verificados",
+  "homeCustomerIntroMessage": "Publica o teu pedido e começa a receber orçamentos. Comparas e escolhes o que te convém.",
+  "homeProviderEyebrow": "Painel do prestador",
+  "homeProviderSubscriptionLabel": "Estado da subscrição",
+  "homeProviderPeriodEnd": "Período até {date}",
+  "@homeProviderPeriodEnd": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "commonNext": "Seguinte",
+  "commonBack": "Voltar",
+  "commonClose": "Fechar",
+  "commonEdit": "Editar",
+  "commonChoose": "Escolher",
+  "requestWizardEyebrow": "Novo pedido",
+  "requestWizardProgress": "Passo {step} de {total} · {label}",
+  "@requestWizardProgress": {
+    "placeholders": {
+      "step": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "requestStepCategory": "Categoria",
+  "requestStepDetails": "Descrição",
+  "requestStepAddress": "Morada",
+  "requestStepReview": "Rever",
+  "requestFormTitleHint": "Ex.: Fuga de água por baixo do lava-loiça",
+  "requestFormDescriptionHelper": "Opcional, mas ajuda a receber orçamentos mais precisos.",
+  "requestFormLine1Hint": "Av. Julius Nyerere, bairro da Polana",
+  "requestFormLine2Helper": "Opcional. Ex.: junto à farmácia.",
+  "requestFormDistrictNeedsProvince": "Escolhe primeiro a província.",
+  "requestFormOfflineDisabled": "Sem ligação à internet. Liga-te para publicar o pedido; o rascunho fica guardado.",
+  "requestReviewNotProvided": "Não indicado",
+  "proposalsEmptyTitle": "Ainda sem propostas",
+  "proposalsRequestEyebrow": "Pedido",
+  "proposalsRequestCategory": "Categoria: {name}",
+  "@proposalsRequestCategory": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "proposalsRequestAddress": "Morada: {address}",
+  "@proposalsRequestAddress": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "proposalProviderFallback": "Prestador",
+  "proposalReceivedAt": "Recebida {date}",
+  "@proposalReceivedAt": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "providerVerified": "Verificado",
+  "providerPremium": "Premium",
+  "subscriptionPlanEyebrow": "Plano",
+  "subscriptionPriceMonthly": "por mês",
+  "subscriptionPeriodEnd": "Período até {date}",
+  "@subscriptionPeriodEnd": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "subscriptionOpenWeb": "Abrir no site",
+  "subscriptionSeePlans": "Ver planos no site",
+  "payerConfirmTitle": "Alterar o número pagador?",
+  "payerConfirmMessage": "Os próximos pedidos de pagamento vão para {phone} ({wallet}).",
+  "@payerConfirmMessage": {
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      },
+      "wallet": {
+        "type": "String"
+      }
+    }
+  }
 }
