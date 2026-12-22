@@ -219,7 +219,7 @@
       "credentials": [
         { "type": "password", "value": "DevLocal#2026", "temporary": false }
       ],
-      "realmRoles": ["CUSTOMER"]
+      "realmRoles": ["CUSTOMER", "offline_access"]
     },
     {
       "id": "d3d6d736-c434-41eb-b3dc-2201a3f69c4a",
@@ -232,7 +232,7 @@
       "credentials": [
         { "type": "password", "value": "DevLocal#2026", "temporary": false }
       ],
-      "realmRoles": ["PROVIDER"]
+      "realmRoles": ["PROVIDER", "offline_access"]
     },
     {
       "id": "35295b6c-a788-4f2b-bc22-8edc292aaf81",
@@ -258,7 +258,7 @@
       "credentials": [
         { "type": "password", "value": "DevLocal#2026", "temporary": false }
       ],
-      "realmRoles": ["PROVIDER"]
+      "realmRoles": ["PROVIDER", "offline_access"]
     },
     {
       "id": "65d60604-b03b-4a20-8c55-f141bde0e122",
