@@ -64,5 +64,11 @@
 			</array>
 		</dict>
 	</array>
+	<!-- image_picker (portefólio do prestador e anexos): textos que o iOS
+	     mostra ao pedir acesso às fotos e à câmara. -->
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>O ServiMatch precisa de aceder às tuas fotos para anexares imagens ao teu perfil, pedidos e mensagens.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>O ServiMatch precisa da câmara para tirares fotos que anexas ao teu perfil, pedidos e mensagens.</string>
 </dict>
 </plist>
