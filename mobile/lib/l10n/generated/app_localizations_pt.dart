@@ -203,7 +203,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get subscriptionStatusLabel => 'Estado';
 
   @override
-  String get subscriptionStatusPending => 'Pendente de pagamento';
+  String get subscriptionStatusPending => 'Pendente';
 
   @override
   String get subscriptionStatusActive => 'Ativa';
@@ -348,4 +348,78 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get checkoutNothingToPayMessage =>
       'Não há nada para pagar neste momento.';
+
+  @override
+  String get commonConfirm => 'Confirmar';
+
+  @override
+  String get commonStatusUnknown => 'Estado desconhecido';
+
+  @override
+  String get requestStatusDraft => 'Rascunho';
+
+  @override
+  String get requestStatusPublished => 'Publicado';
+
+  @override
+  String get requestStatusInNegotiation => 'Em negociação';
+
+  @override
+  String get requestStatusConfirmed => 'Confirmado';
+
+  @override
+  String get requestStatusInProgress => 'Em curso';
+
+  @override
+  String get requestStatusCompleted => 'Concluído';
+
+  @override
+  String get requestStatusCancelled => 'Cancelado';
+
+  @override
+  String get requestCancelledNotice => 'Pedido cancelado';
+
+  @override
+  String get proposalStatusSent => 'Enviada';
+
+  @override
+  String get proposalStatusAccepted => 'Aceite';
+
+  @override
+  String get proposalStatusRejected => 'Rejeitada';
+
+  @override
+  String get proposalStatusCancelled => 'Cancelada';
+
+  @override
+  String get proposalStatusExpired => 'Expirada';
+
+  @override
+  String get proposalStatusSuperseded => 'Substituída';
+
+  @override
+  String requestStepperSemantics(String label, int step, int total) {
+    return 'Estado do pedido: $label, passo $step de $total';
+  }
+
+  @override
+  String requestStepperProgress(int step, int total) {
+    return '$step de $total';
+  }
+
+  @override
+  String errorReference(String id) {
+    return 'REF $id';
+  }
+
+  @override
+  String ratingSemantics(String value) {
+    return '$value de 5 estrelas';
+  }
+
+  @override
+  String get pickerSearchHint => 'Pesquisar';
+
+  @override
+  String get pickerNoResults => 'Sem resultados para esta pesquisa.';
 }

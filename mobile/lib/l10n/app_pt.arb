@@ -78,7 +78,7 @@
   "subscriptionNoneTitle": "Sem subscrição",
   "subscriptionNoneMessage": "Ainda não tens uma subscrição. Escolhe um plano no site do ServiMatch.",
   "subscriptionStatusLabel": "Estado",
-  "subscriptionStatusPending": "Pendente de pagamento",
+  "subscriptionStatusPending": "Pendente",
   "subscriptionStatusActive": "Ativa",
   "subscriptionStatusPastDue": "Pagamento em atraso",
   "subscriptionStatusCancelled": "Cancelada",
@@ -149,5 +149,50 @@
     }
   },
   "checkoutRateLimitedNoWait": "Atingiste o limite de pedidos de pagamento. Tenta novamente mais tarde.",
-  "checkoutNothingToPayMessage": "Não há nada para pagar neste momento."
+  "checkoutNothingToPayMessage": "Não há nada para pagar neste momento.",
+  "commonConfirm": "Confirmar",
+  "commonStatusUnknown": "Estado desconhecido",
+  "requestStatusDraft": "Rascunho",
+  "requestStatusPublished": "Publicado",
+  "requestStatusInNegotiation": "Em negociação",
+  "requestStatusConfirmed": "Confirmado",
+  "requestStatusInProgress": "Em curso",
+  "requestStatusCompleted": "Concluído",
+  "requestStatusCancelled": "Cancelado",
+  "requestCancelledNotice": "Pedido cancelado",
+  "proposalStatusSent": "Enviada",
+  "proposalStatusAccepted": "Aceite",
+  "proposalStatusRejected": "Rejeitada",
+  "proposalStatusCancelled": "Cancelada",
+  "proposalStatusExpired": "Expirada",
+  "proposalStatusSuperseded": "Substituída",
+  "requestStepperSemantics": "Estado do pedido: {label}, passo {step} de {total}",
+  "@requestStepperSemantics": {
+    "placeholders": {
+      "label": {"type": "String"},
+      "step": {"type": "int"},
+      "total": {"type": "int"}
+    }
+  },
+  "requestStepperProgress": "{step} de {total}",
+  "@requestStepperProgress": {
+    "placeholders": {
+      "step": {"type": "int"},
+      "total": {"type": "int"}
+    }
+  },
+  "errorReference": "REF {id}",
+  "@errorReference": {
+    "placeholders": {
+      "id": {"type": "String"}
+    }
+  },
+  "ratingSemantics": "{value} de 5 estrelas",
+  "@ratingSemantics": {
+    "placeholders": {
+      "value": {"type": "String"}
+    }
+  },
+  "pickerSearchHint": "Pesquisar",
+  "pickerNoResults": "Sem resultados para esta pesquisa."
 }

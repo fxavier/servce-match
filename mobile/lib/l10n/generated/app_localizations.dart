@@ -439,7 +439,7 @@ abstract class AppLocalizations {
   /// No description provided for @subscriptionStatusPending.
   ///
   /// In pt, this message translates to:
-  /// **'Pendente de pagamento'**
+  /// **'Pendente'**
   String get subscriptionStatusPending;
 
   /// No description provided for @subscriptionStatusActive.
@@ -681,6 +681,138 @@ abstract class AppLocalizations {
   /// In pt, this message translates to:
   /// **'Não há nada para pagar neste momento.'**
   String get checkoutNothingToPayMessage;
+
+  /// No description provided for @commonConfirm.
+  ///
+  /// In pt, this message translates to:
+  /// **'Confirmar'**
+  String get commonConfirm;
+
+  /// No description provided for @commonStatusUnknown.
+  ///
+  /// In pt, this message translates to:
+  /// **'Estado desconhecido'**
+  String get commonStatusUnknown;
+
+  /// No description provided for @requestStatusDraft.
+  ///
+  /// In pt, this message translates to:
+  /// **'Rascunho'**
+  String get requestStatusDraft;
+
+  /// No description provided for @requestStatusPublished.
+  ///
+  /// In pt, this message translates to:
+  /// **'Publicado'**
+  String get requestStatusPublished;
+
+  /// No description provided for @requestStatusInNegotiation.
+  ///
+  /// In pt, this message translates to:
+  /// **'Em negociação'**
+  String get requestStatusInNegotiation;
+
+  /// No description provided for @requestStatusConfirmed.
+  ///
+  /// In pt, this message translates to:
+  /// **'Confirmado'**
+  String get requestStatusConfirmed;
+
+  /// No description provided for @requestStatusInProgress.
+  ///
+  /// In pt, this message translates to:
+  /// **'Em curso'**
+  String get requestStatusInProgress;
+
+  /// No description provided for @requestStatusCompleted.
+  ///
+  /// In pt, this message translates to:
+  /// **'Concluído'**
+  String get requestStatusCompleted;
+
+  /// No description provided for @requestStatusCancelled.
+  ///
+  /// In pt, this message translates to:
+  /// **'Cancelado'**
+  String get requestStatusCancelled;
+
+  /// No description provided for @requestCancelledNotice.
+  ///
+  /// In pt, this message translates to:
+  /// **'Pedido cancelado'**
+  String get requestCancelledNotice;
+
+  /// No description provided for @proposalStatusSent.
+  ///
+  /// In pt, this message translates to:
+  /// **'Enviada'**
+  String get proposalStatusSent;
+
+  /// No description provided for @proposalStatusAccepted.
+  ///
+  /// In pt, this message translates to:
+  /// **'Aceite'**
+  String get proposalStatusAccepted;
+
+  /// No description provided for @proposalStatusRejected.
+  ///
+  /// In pt, this message translates to:
+  /// **'Rejeitada'**
+  String get proposalStatusRejected;
+
+  /// No description provided for @proposalStatusCancelled.
+  ///
+  /// In pt, this message translates to:
+  /// **'Cancelada'**
+  String get proposalStatusCancelled;
+
+  /// No description provided for @proposalStatusExpired.
+  ///
+  /// In pt, this message translates to:
+  /// **'Expirada'**
+  String get proposalStatusExpired;
+
+  /// No description provided for @proposalStatusSuperseded.
+  ///
+  /// In pt, this message translates to:
+  /// **'Substituída'**
+  String get proposalStatusSuperseded;
+
+  /// No description provided for @requestStepperSemantics.
+  ///
+  /// In pt, this message translates to:
+  /// **'Estado do pedido: {label}, passo {step} de {total}'**
+  String requestStepperSemantics(String label, int step, int total);
+
+  /// No description provided for @requestStepperProgress.
+  ///
+  /// In pt, this message translates to:
+  /// **'{step} de {total}'**
+  String requestStepperProgress(int step, int total);
+
+  /// No description provided for @errorReference.
+  ///
+  /// In pt, this message translates to:
+  /// **'REF {id}'**
+  String errorReference(String id);
+
+  /// No description provided for @ratingSemantics.
+  ///
+  /// In pt, this message translates to:
+  /// **'{value} de 5 estrelas'**
+  String ratingSemantics(String value);
+
+  /// No description provided for @pickerSearchHint.
+  ///
+  /// In pt, this message translates to:
+  /// **'Pesquisar'**
+  String get pickerSearchHint;
+
+  /// No description provided for @pickerNoResults.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sem resultados para esta pesquisa.'**
+  String get pickerNoResults;
 }
 
 class _AppLocalizationsDelegate

@@ -4,11 +4,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/core/network/app_exception.dart';
 import 'package:mobile/core/network/generated/models/models.dart';
 import 'package:mobile/shared/widgets/async_value_view.dart';
+import 'package:mobile/shared/widgets/skeleton_list.dart';
 
 import '../../widget_helpers/pump_app.dart';
 
 void main() {
-  testWidgets('carregamento mostra indicador de progresso', (tester) async {
+  testWidgets('carregamento mostra o esqueleto, não um spinner', (tester) async {
     await pumpApp(
       tester,
       AsyncValueView<int>(
@@ -17,7 +18,9 @@ void main() {
       ),
     );
 
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(SkeletonList), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.bySemanticsLabel('A carregar...'), findsOneWidget);
   });
 
   testWidgets('dados mostram o conteúdo (caminho principal)', (tester) async {
@@ -61,8 +64,8 @@ void main() {
         ),
       );
 
-      expect(find.byIcon(Icons.wifi_off), findsOneWidget);
-      await tester.tap(find.byType(FilledButton));
+      expect(find.text('Sem ligação à internet'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('errorRetryButton')));
       expect(retried, isTrue);
     },
   );
@@ -89,6 +92,27 @@ void main() {
 
       expect(find.text('Subscrição necessária'), findsOneWidget);
       expect(find.text('É preciso ativar a subscrição.'), findsOneWidget);
+      // Sem correlationId não há linha de referência.
+      expect(find.textContaining('REF '), findsNothing);
     },
   );
+
+  testWidgets('erro do servidor mostra o correlationId como referência',
+      (tester) async {
+    await pumpApp(
+      tester,
+      AsyncValueView<int>(
+        value: AsyncError<int>(
+          const ServerProblemException(
+            ProblemDetails(title: 'Erro', status: 500),
+            correlationId: 'c0ffee-42',
+          ),
+          StackTrace.empty,
+        ),
+        dataBuilder: (context, data) => Text('$data'),
+      ),
+    );
+
+    expect(find.text('REF c0ffee-42'), findsOneWidget);
+  });
 }
