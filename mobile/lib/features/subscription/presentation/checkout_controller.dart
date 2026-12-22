@@ -91,15 +91,12 @@ final checkoutClockProvider = Provider<DateTime Function()>(
 class CheckoutController extends AutoDisposeNotifier<CheckoutState> {
   AppPoller? _poller;
 
-  /// Pedido de subscrição em curso (para repetir a mesma intenção após uma
-  /// falha sem resposta definitiva). Só em memória, nunca registado nem
-  /// persistido; limpa-se em qualquer resposta definitiva ou `reset`.
-  CreateSubscription? _pendingSubscribe;
-
-  /// Chave da tentativa em curso. Mantém-se enquanto não houver resposta
-  /// definitiva do servidor (para que um retry não duplique o push) e
-  /// renova-se depois de qualquer resposta.
-  String? _idempotencyKey;
+  /// Intenção em curso (subscrever ou pagar agora) com a sua
+  /// `Idempotency-Key`. Mantém-se enquanto não houver resposta definitiva
+  /// (rede, timeout, 5xx), para que um retry não duplique o push; descarta-se
+  /// numa resposta definitiva (sucesso ou 4xx) e em `reset`. Só em memória,
+  /// nunca registada nem persistida (o corpo de subscrever tem o número).
+  _Intent? _intent;
 
   @override
   CheckoutState build() {
@@ -109,24 +106,23 @@ class CheckoutController extends AutoDisposeNotifier<CheckoutState> {
 
   DateTime _now() => ref.read(checkoutClockProvider)();
 
+  /// "Pagar agora": uma intenção nova (chave nova), ou a mesma se a anterior
+  /// foi um pagar agora que falhou sem resposta definitiva.
   Future<void> pay() async {
     if (state is CheckoutSubmitting) return;
+    final current = _intent;
+    final intent =
+        current is _PayIntent ? current : _PayIntent(const Uuid().v4());
+    _intent = intent;
     state = const CheckoutSubmitting();
-    final key = _idempotencyKey ??= const Uuid().v4();
     try {
       final attempt = await ref
           .read(subscriptionRepositoryProvider)
-          .payNow(idempotencyKey: key);
-      _idempotencyKey = null; // resposta definitiva: próxima tentativa é nova
+          .payNow(idempotencyKey: intent.key);
+      _intent = null; // resposta definitiva: próxima tentativa é nova
       _onAttempt(attempt);
     } on Object catch (e) {
-      final error = unwrapAppException(e);
-      if (error is ServerProblemException) {
-        _idempotencyKey = null;
-        _onConflictOrProblem(error);
-      } else {
-        state = CheckoutFailed(error);
-      }
+      _onFailure(unwrapAppException(e), subscribing: false);
     }
   }
 
@@ -134,16 +130,18 @@ class CheckoutController extends AutoDisposeNotifier<CheckoutState> {
   /// enquanto não houver resposta definitiva e enquanto o pedido for igual.
   Future<void> subscribe(CreateSubscription body) async {
     if (state is CheckoutSubmitting) return;
-    if (_pendingSubscribe != body) _idempotencyKey = null;
-    _pendingSubscribe = body;
+    final current = _intent;
+    final intent =
+        current is _SubscribeIntent && current.body == body
+            ? current
+            : _SubscribeIntent(body, const Uuid().v4());
+    _intent = intent;
     state = const CheckoutSubmitting();
-    final key = _idempotencyKey ??= const Uuid().v4();
     try {
       final result = await ref
           .read(subscriptionRepositoryProvider)
-          .subscribe(body, idempotencyKey: key);
-      _idempotencyKey = null;
-      _pendingSubscribe = null;
+          .subscribe(body, idempotencyKey: intent.key);
+      _intent = null;
       _onAttempt(
         ChargeAttempt(
           chargeStatus: result.chargeStatus,
@@ -152,22 +150,31 @@ class CheckoutController extends AutoDisposeNotifier<CheckoutState> {
         ),
       );
     } on Object catch (e) {
-      final error = unwrapAppException(e);
-      if (error is ServerProblemException) {
-        _idempotencyKey = null;
-        _pendingSubscribe = null;
-        _onConflictOrProblem(error, subscribing: true);
+      _onFailure(unwrapAppException(e), subscribing: true);
+    }
+  }
+
+  /// Falha: 5xx e falhas sem resposta mantêm a intenção (e a chave) para
+  /// repetir; um 4xx é definitivo e descarta-a.
+  void _onFailure(Object error, {required bool subscribing}) {
+    if (error is ServerProblemException) {
+      final code = error.statusCode ?? error.problem.status;
+      if (code < 500) {
+        _intent = null;
+        _onConflictOrProblem(error, subscribing: subscribing);
       } else {
         state = CheckoutFailed(error);
       }
+    } else {
+      state = CheckoutFailed(error);
     }
   }
 
   /// Repete a última intenção que falhou sem resposta (mesma chave).
-  Future<void> retry() {
-    final pending = _pendingSubscribe;
-    return pending != null ? subscribe(pending) : pay();
-  }
+  Future<void> retry() => switch (_intent) {
+    _SubscribeIntent(:final body) => subscribe(body),
+    _ => pay(),
+  };
 
   /// Depois de um push expirado: nova intenção (chave nova) de cobrança.
   Future<void> requestNewPayment() {
@@ -194,7 +201,11 @@ class CheckoutController extends AutoDisposeNotifier<CheckoutState> {
     ServerProblemException e, {
     bool subscribing = false,
   }) {
-    if (e.problem.status == 409) {
+    final conflict = (e.statusCode ?? e.problem.status) == 409;
+    if (conflict && e.type.endsWith('/idempotency-key-conflict')) {
+      // A chave já serviu para outro pedido: não é "push em curso".
+      state = CheckoutFailed(e);
+    } else if (conflict) {
       final wait = e.retryAfter;
       if (wait != null) {
         state = CheckoutRateLimited(_now().add(wait));
@@ -256,8 +267,7 @@ class CheckoutController extends AutoDisposeNotifier<CheckoutState> {
   /// tentativa nova, com chave nova.
   void reset() {
     _stopPolling();
-    _idempotencyKey = null;
-    _pendingSubscribe = null;
+    _intent = null;
     state = const CheckoutIdle();
   }
 }
@@ -266,3 +276,17 @@ final checkoutControllerProvider =
     AutoDisposeNotifierProvider<CheckoutController, CheckoutState>(
       CheckoutController.new,
     );
+
+sealed class _Intent {
+  const _Intent(this.key);
+  final String key;
+}
+
+class _PayIntent extends _Intent {
+  const _PayIntent(super.key);
+}
+
+class _SubscribeIntent extends _Intent {
+  const _SubscribeIntent(this.body, super.key);
+  final CreateSubscription body;
+}

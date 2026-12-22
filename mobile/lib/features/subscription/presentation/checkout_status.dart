@@ -140,10 +140,12 @@ class CheckoutStatusView extends ConsumerWidget {
                 : error is OfflineException
                 ? l10n.commonOfflineMessage
                 : l10n.commonGenericErrorMessage,
-        // Erro definitivo do servidor (422, 5xx…): não há "mesma tentativa" a
-        // repetir; o utilizador recomeça pelo botão da página.
+        // Erro definitivo do servidor (4xx): não há "mesma tentativa" a
+        // repetir; o utilizador recomeça pelo botão da página. Em 5xx e
+        // offline a intenção mantém-se e repete-se com a mesma chave.
         child:
-            error is ServerProblemException
+            error is ServerProblemException &&
+                    (error.statusCode ?? error.problem.status) < 500
                 ? null
                 : Align(
                   alignment: AlignmentDirectional.centerStart,

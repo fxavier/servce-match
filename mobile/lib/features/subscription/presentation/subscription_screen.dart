@@ -301,10 +301,10 @@ class _RenewalSection extends ConsumerWidget {
       final ok = await action();
       if (!context.mounted) return;
       final error = ref.read(nonRenewalControllerProvider).error;
+      // `false` sem erro = pedido ignorado (já em curso): nada a anunciar.
+      if (!ok && error == null) return;
       final message =
-          ok || error == null
-              ? doneMessage
-              : problemMessage(l10n, mapProblem(error));
+          ok ? doneMessage : problemMessage(l10n, mapProblem(error!));
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(message)));

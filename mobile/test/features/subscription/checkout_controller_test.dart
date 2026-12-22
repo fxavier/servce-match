@@ -10,6 +10,8 @@ import 'package:mocktail/mocktail.dart';
 
 class _MockApi extends Mock implements ServiMatchApi {}
 
+class _FakeCreate extends Fake implements CreateSubscription {}
+
 const _attempt = ChargeAttempt(
   chargeStatus: ChargeAttemptStatus.pushSent,
   wallet: PaymentWallet.mpesa,
@@ -39,6 +41,8 @@ void main() {
   late _MockApi api;
   late DateTime now;
   late ProviderContainer container;
+
+  setUpAll(() => registerFallbackValue(_FakeCreate()));
 
   setUp(() {
     api = _MockApi();
@@ -209,5 +213,137 @@ void main() {
     );
     await ctrl().pay();
     expect(state(), isA<CheckoutOutcomeUnknown>());
+  });
+
+  group('intenções (subscrever / pagar agora)', () {
+    const body = CreateSubscription(
+      payerMsisdn: '+258840000012',
+      wallet: PaymentWallet.mpesa,
+      planId: 'plan-basic',
+    );
+    const checkout = SubscriptionCheckout(
+      subscriptionId: 's1',
+      status: SubscriptionStatus.pending,
+      wallet: PaymentWallet.mpesa,
+      maskedMsisdn: '+258 84 ••• ••12',
+      chargeStatus: ChargeAttemptStatus.pushSent,
+    );
+    final offline = _dioError(const OfflineException());
+
+    test('subscrever offline -> pagar offline -> retry repete o PAGAR, com '
+        'chave diferente da de subscrever', () async {
+      final subscribeKeys = <String>[];
+      when(
+        () => api.createSubscription(
+          any(),
+          idempotencyKey: any(named: 'idempotencyKey'),
+        ),
+      ).thenAnswer((inv) async {
+        subscribeKeys.add(inv.namedArguments[#idempotencyKey] as String);
+        throw offline;
+      });
+      final payKeys = <String?>[];
+      when(
+        () => api.payMySubscriptionNow(
+          idempotencyKey: any(named: 'idempotencyKey'),
+        ),
+      ).thenAnswer((inv) async {
+        payKeys.add(inv.namedArguments[#idempotencyKey] as String?);
+        if (payKeys.length == 1) throw offline;
+        return _attempt;
+      });
+
+      await ctrl().subscribe(body);
+      expect(state(), isA<CheckoutFailed>());
+      await ctrl().pay();
+      expect(state(), isA<CheckoutFailed>());
+      await ctrl().retry();
+
+      expect(state(), isA<CheckoutWaiting>());
+      verify(
+        () => api.createSubscription(
+          any(),
+          idempotencyKey: any(named: 'idempotencyKey'),
+        ),
+      ).called(1);
+      expect(payKeys, hasLength(2));
+      expect(payKeys[1], payKeys[0]);
+      expect(payKeys[0], isNot(subscribeKeys.single));
+    });
+
+    test('5xx mantém a intenção: retry reutiliza a chave', () async {
+      final keys = <String>[];
+      when(
+        () => api.createSubscription(
+          any(),
+          idempotencyKey: any(named: 'idempotencyKey'),
+        ),
+      ).thenAnswer((inv) async {
+        keys.add(inv.namedArguments[#idempotencyKey] as String);
+        if (keys.length == 1) {
+          throw _dioError(
+            ServerProblemException(
+              ProblemDetails(title: 'Erro', status: 503),
+              statusCode: 503,
+            ),
+          );
+        }
+        return checkout;
+      });
+
+      await ctrl().subscribe(body);
+      expect(state(), isA<CheckoutFailed>());
+      await ctrl().retry();
+
+      expect(state(), isA<CheckoutWaiting>());
+      expect(keys[1], keys[0]);
+    });
+
+    test('4xx é definitivo: a chave seguinte é nova', () async {
+      final keys = <String>[];
+      when(
+        () => api.createSubscription(
+          any(),
+          idempotencyKey: any(named: 'idempotencyKey'),
+        ),
+      ).thenAnswer((inv) async {
+        keys.add(inv.namedArguments[#idempotencyKey] as String);
+        throw _dioError(
+          ServerProblemException(
+            ProblemDetails(title: 'Inválido', status: 422),
+            statusCode: 422,
+          ),
+        );
+      });
+
+      await ctrl().subscribe(body);
+      await ctrl().subscribe(body);
+
+      expect(keys[1], isNot(keys[0]));
+    });
+
+    test('409 idempotency-key-conflict não é "push em curso"', () async {
+      when(
+        () => api.createSubscription(
+          any(),
+          idempotencyKey: any(named: 'idempotencyKey'),
+        ),
+      ).thenThrow(
+        _dioError(
+          ServerProblemException(
+            ProblemDetails(
+              title: 'Conflito',
+              status: 409,
+              type: 'https://errors.servimatch.pt/idempotency-key-conflict',
+            ),
+            statusCode: 409,
+          ),
+        ),
+      );
+
+      await ctrl().subscribe(body);
+
+      expect(state(), isA<CheckoutFailed>());
+    });
   });
 }
