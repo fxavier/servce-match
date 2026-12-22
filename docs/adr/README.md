@@ -23,6 +23,7 @@ Registo de decisões arquiteturais no formato [MADR](https://adr.github.io/madr/
 | [ADR-0017](0017-mercado-mocambique.md) | Mercado Moçambique — moradas por distrito, MZN e `pt-MZ`, com uma quebra de contrato única | Aceite (adenda 2026-12-20: fonte dos distritos confirmada; D10 no mobile com dados `pt_PT`) |
 | [ADR-0018](0018-pagamentos-imaliway-e-renovacao-por-push.md) | Pagamentos iMaliWay e renovação por push | Aceite (adenda 2026-12-20: D27–D31; adenda 2: `EXPIRED` removido, preço acordado obrigatório, redação de D3 corrigida, endurecimento A8: guarda de preço, limite de pushes, quarentena só com hash; adenda 3: D34 cancelamento da graça guardado por estado, D35 janela de cobrança de renovação) |
 | [ADR-0019](0019-gestao-de-planos-pelo-administrador.md) | Gestão de planos de subscrição pelo administrador | Aceite (adenda 2026-12-20: D20, D32; D33 provisória) |
+| [ADR-0020](0020-administracao-fora-da-app-movel.md) | Administração na app móvel — as consolas de administração ficam no web | Proposto (decisão pendente do dono do produto; recomendação: só web, com `ADMIN` retirado dos tokens do `servimatch-mobile`) |
 
 ## Estados possíveis
 
