@@ -65,6 +65,29 @@ void main() {
     expect(find.text('Item 15'), findsOneWidget);
   });
 
+  testWidgets('página vazia com cursor seguinte volta a pedir a seguinte', (
+    tester,
+  ) async {
+    final cursors = <String?>[];
+    await pumpApp(
+      tester,
+      _list((cursor) async {
+        cursors.add(cursor);
+        return switch (cursor) {
+          null => _page(1, 12, next: 'c2'),
+          'c2' => _page(13, 0, next: 'c3'), // vazia, mas há mais
+          _ => _page(13, 2),
+        };
+      }),
+    );
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Item 14'), 200);
+    await tester.pumpAndSettle();
+
+    expect(cursors, [null, 'c2', 'c3']);
+    expect(find.text('Item 14'), findsOneWidget);
+  });
+
   testWidgets('primeira página vazia mostra o slot de vazio', (tester) async {
     await pumpApp(tester, _list((_) async => _page(1, 0)));
     await tester.pumpAndSettle();

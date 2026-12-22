@@ -59,6 +59,10 @@ class PaginatedController<T> extends ChangeNotifier {
   Object? get error => _error;
 
   bool get hasMore => _nextCursor != null;
+
+  /// Cursor da página seguinte (`null` = fim). Identifica a "posição" da
+  /// lista junto com `items.length`.
+  String? get nextCursor => _nextCursor;
   bool get isLoadingMore => _loadingMore;
 
   /// A página seguinte falhou: a UI oferece "Tentar novamente" no rodapé.

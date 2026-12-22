@@ -157,7 +157,9 @@ class _PaginatedListViewState<T> extends State<PaginatedListView<T>> {
           if (index == c.items.length) {
             // Construído (lazy) só quando chega perto do fim do ecrã.
             return _LoadMoreFooter(
-              key: ValueKey(index),
+              // Nova posição = novo rodapé: uma página vazia com cursor
+              // seguinte (itens iguais, cursor diferente) volta a pedir.
+              key: ValueKey((index, c.nextCursor)),
               failed: c.loadMoreFailed,
               onShown: c.loadMore,
             );
