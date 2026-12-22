@@ -8,6 +8,7 @@ import 'package:mobile/core/auth/models/user_role.dart';
 import 'package:mobile/core/network/dio_provider.dart';
 import 'package:mobile/core/network/generated/servimatch_api.dart';
 import 'package:mobile/features/home/presentation/home_screen.dart';
+import 'package:mobile/features/proposals/presentation/proposals_screen.dart';
 import 'package:mobile/features/regions/data/regions_repository.dart';
 import 'package:mobile/features/requests/data/request_repository.dart';
 import 'package:mobile/features/requests/presentation/create_request_draft.dart';
@@ -54,6 +55,64 @@ class _FakeApi extends Mock implements ServiMatchApi {
         currentPeriodEnd: DateTime.utc(2026, 12, 25),
       ),
     );
+    when(() => getRequest(any())).thenAnswer(
+      (_) async => ServiceRequest(
+        id: 'r1',
+        customerId: 'c1',
+        title: 'Fuga de água na cozinha',
+        description: 'A torneira pinga desde ontem.',
+        category: _category,
+        address: const Address(line1: 'Av. Julius Nyerere', city: 'Maputo'),
+        status: RequestStatus.inNegotiation,
+        proposalCount: 2,
+        createdAt: DateTime.utc(2026, 12, 20),
+      ),
+    );
+    when(
+      () => listRequestProposals('r1', cursor: any(named: 'cursor')),
+    ).thenAnswer(
+      (_) async => ProposalPage(
+        items: [
+          Proposal(
+            id: 'p1',
+            requestId: 'r1',
+            providerId: 'v1',
+            providerSummary: const ProviderSummary(
+              id: 'v1',
+              displayName: 'Canalizações Matola',
+              ratingAvg: 4.7,
+              ratingCount: 38,
+              verified: true,
+              premiumBadge: true,
+            ),
+            price: const Money(amountCents: 120000, currency: 'MZN'),
+            description: 'Substituo a torneira e o vedante no mesmo dia.',
+            leadTimeDays: 1,
+            status: ProposalStatus.sent,
+            createdAt: DateTime.utc(2026, 12, 21, 9),
+          ),
+          Proposal(
+            id: 'p2',
+            requestId: 'r1',
+            providerId: 'v2',
+            providerSummary: const ProviderSummary(
+              id: 'v2',
+              displayName: 'João Sitoe',
+              ratingAvg: 4.1,
+              ratingCount: 7,
+            ),
+            price: const Money(amountCents: 1234550, currency: 'MZN'),
+            leadTimeDays: 3,
+            status: ProposalStatus.expired,
+            createdAt: DateTime.utc(2026, 12, 21, 14),
+          ),
+        ],
+        page: const PageMeta(),
+      ),
+    );
+    when(
+      () => listRequestProposals('empty', cursor: any(named: 'cursor')),
+    ).thenAnswer((_) async => const ProposalPage(items: [], page: PageMeta()));
   }
 }
 
@@ -157,4 +216,18 @@ void main() {
       overrides: wizardAt(step),
     );
   }
+
+  goldenMatrix(
+    'screen_proposals',
+    () => const ProposalsScreen(requestId: 'r1'),
+    scrollable: false,
+    overrides: signedIn({UserRole.customer}),
+  );
+
+  goldenMatrix(
+    'screen_proposals_empty',
+    () => const ProposalsScreen(requestId: 'empty'),
+    scrollable: false,
+    overrides: signedIn({UserRole.customer}),
+  );
 }

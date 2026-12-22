@@ -153,11 +153,11 @@ class AppLocalizationsPt extends AppLocalizations {
   String get urgencyUrgent => 'Urgente';
 
   @override
-  String get proposalsTitle => 'Propostas recebidas';
+  String get proposalsTitle => 'Orçamentos';
 
   @override
   String get proposalsEmptyMessage =>
-      'Ainda não há propostas para este pedido.';
+      'Assim que um prestador enviar um orçamento, aparece aqui.';
 
   @override
   String proposalsCountLabel(int count) {
@@ -176,7 +176,13 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String proposalLeadTimeLabel(int days) {
-    return 'Prazo: $days dias';
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'Prazo: $days dias',
+      one: 'Prazo: 1 dia',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -546,4 +552,39 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get requestReviewNotProvided => 'Não indicado';
+
+  @override
+  String get proposalsEmptyTitle => 'Ainda sem propostas';
+
+  @override
+  String get proposalsRequestEyebrow => 'Pedido';
+
+  @override
+  String proposalsRequestCategory(String name) {
+    return 'Categoria: $name';
+  }
+
+  @override
+  String proposalsRequestAddress(String address) {
+    return 'Morada: $address';
+  }
+
+  @override
+  String proposalsReceivedCount(int count) {
+    return 'Propostas recebidas: $count';
+  }
+
+  @override
+  String get proposalProviderFallback => 'Prestador';
+
+  @override
+  String proposalReceivedAt(String date) {
+    return 'Recebida $date';
+  }
+
+  @override
+  String get providerVerified => 'Verificado';
+
+  @override
+  String get providerPremium => 'Premium';
 }

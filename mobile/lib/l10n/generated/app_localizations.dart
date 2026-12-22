@@ -367,13 +367,13 @@ abstract class AppLocalizations {
   /// No description provided for @proposalsTitle.
   ///
   /// In pt, this message translates to:
-  /// **'Propostas recebidas'**
+  /// **'Orçamentos'**
   String get proposalsTitle;
 
   /// No description provided for @proposalsEmptyMessage.
   ///
   /// In pt, this message translates to:
-  /// **'Ainda não há propostas para este pedido.'**
+  /// **'Assim que um prestador enviar um orçamento, aparece aqui.'**
   String get proposalsEmptyMessage;
 
   /// No description provided for @proposalsCountLabel.
@@ -391,7 +391,7 @@ abstract class AppLocalizations {
   /// No description provided for @proposalLeadTimeLabel.
   ///
   /// In pt, this message translates to:
-  /// **'Prazo: {days} dias'**
+  /// **'{days, plural, one{Prazo: 1 dia} other{Prazo: {days} dias}}'**
   String proposalLeadTimeLabel(int days);
 
   /// No description provided for @subscriptionRequiredTitle.
@@ -1041,6 +1041,60 @@ abstract class AppLocalizations {
   /// In pt, this message translates to:
   /// **'Não indicado'**
   String get requestReviewNotProvided;
+
+  /// No description provided for @proposalsEmptyTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ainda sem propostas'**
+  String get proposalsEmptyTitle;
+
+  /// No description provided for @proposalsRequestEyebrow.
+  ///
+  /// In pt, this message translates to:
+  /// **'Pedido'**
+  String get proposalsRequestEyebrow;
+
+  /// No description provided for @proposalsRequestCategory.
+  ///
+  /// In pt, this message translates to:
+  /// **'Categoria: {name}'**
+  String proposalsRequestCategory(String name);
+
+  /// No description provided for @proposalsRequestAddress.
+  ///
+  /// In pt, this message translates to:
+  /// **'Morada: {address}'**
+  String proposalsRequestAddress(String address);
+
+  /// No description provided for @proposalsReceivedCount.
+  ///
+  /// In pt, this message translates to:
+  /// **'Propostas recebidas: {count}'**
+  String proposalsReceivedCount(int count);
+
+  /// No description provided for @proposalProviderFallback.
+  ///
+  /// In pt, this message translates to:
+  /// **'Prestador'**
+  String get proposalProviderFallback;
+
+  /// No description provided for @proposalReceivedAt.
+  ///
+  /// In pt, this message translates to:
+  /// **'Recebida {date}'**
+  String proposalReceivedAt(String date);
+
+  /// No description provided for @providerVerified.
+  ///
+  /// In pt, this message translates to:
+  /// **'Verificado'**
+  String get providerVerified;
+
+  /// No description provided for @providerPremium.
+  ///
+  /// In pt, this message translates to:
+  /// **'Premium'**
+  String get providerPremium;
 }
 
 class _AppLocalizationsDelegate

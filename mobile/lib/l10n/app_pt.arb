@@ -52,8 +52,8 @@
   "urgencyNormal": "Normal",
   "urgencyHigh": "Alta",
   "urgencyUrgent": "Urgente",
-  "proposalsTitle": "Propostas recebidas",
-  "proposalsEmptyMessage": "Ainda não há propostas para este pedido.",
+  "proposalsTitle": "Orçamentos",
+  "proposalsEmptyMessage": "Assim que um prestador enviar um orçamento, aparece aqui.",
   "proposalsCountLabel": "{count, plural, =0{Sem propostas} one{1 proposta} other{{count} propostas}}",
   "@proposalsCountLabel": {
     "placeholders": {
@@ -63,7 +63,7 @@
     }
   },
   "proposalPriceLabel": "Preço",
-  "proposalLeadTimeLabel": "Prazo: {days} dias",
+  "proposalLeadTimeLabel": "{days, plural, one{Prazo: 1 dia} other{Prazo: {days} dias}}",
   "@proposalLeadTimeLabel": {
     "placeholders": {
       "days": {
@@ -169,28 +169,42 @@
   "requestStepperSemantics": "Estado do pedido: {label}, passo {step} de {total}",
   "@requestStepperSemantics": {
     "placeholders": {
-      "label": {"type": "String"},
-      "step": {"type": "int"},
-      "total": {"type": "int"}
+      "label": {
+        "type": "String"
+      },
+      "step": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
     }
   },
   "requestStepperProgress": "{step} de {total}",
   "@requestStepperProgress": {
     "placeholders": {
-      "step": {"type": "int"},
-      "total": {"type": "int"}
+      "step": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
     }
   },
   "errorReference": "REF {id}",
   "@errorReference": {
     "placeholders": {
-      "id": {"type": "String"}
+      "id": {
+        "type": "String"
+      }
     }
   },
   "ratingSemantics": "{value} de 5 estrelas",
   "@ratingSemantics": {
     "placeholders": {
-      "value": {"type": "String"}
+      "value": {
+        "type": "String"
+      }
     }
   },
   "pickerSearchHint": "Pesquisar",
@@ -217,7 +231,9 @@
   "homeProviderPeriodEnd": "Período até {date}",
   "@homeProviderPeriodEnd": {
     "placeholders": {
-      "date": {"type": "String"}
+      "date": {
+        "type": "String"
+      }
     }
   },
   "commonNext": "Seguinte",
@@ -229,9 +245,15 @@
   "requestWizardProgress": "Passo {step} de {total} · {label}",
   "@requestWizardProgress": {
     "placeholders": {
-      "step": {"type": "int"},
-      "total": {"type": "int"},
-      "label": {"type": "String"}
+      "step": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "label": {
+        "type": "String"
+      }
     }
   },
   "requestStepCategory": "Categoria",
@@ -244,5 +266,34 @@
   "requestFormLine2Helper": "Opcional. Ex.: junto à farmácia.",
   "requestFormDistrictNeedsProvince": "Escolhe primeiro a província.",
   "requestFormOfflineDisabled": "Sem ligação à internet. Liga-te para publicar o pedido; o rascunho fica guardado.",
-  "requestReviewNotProvided": "Não indicado"
+  "requestReviewNotProvided": "Não indicado",
+  "proposalsEmptyTitle": "Ainda sem propostas",
+  "proposalsRequestEyebrow": "Pedido",
+  "proposalsRequestCategory": "Categoria: {name}",
+  "@proposalsRequestCategory": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "proposalsRequestAddress": "Morada: {address}",
+  "@proposalsRequestAddress": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "proposalProviderFallback": "Prestador",
+  "proposalReceivedAt": "Recebida {date}",
+  "@proposalReceivedAt": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "providerVerified": "Verificado",
+  "providerPremium": "Premium"
 }
