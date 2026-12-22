@@ -429,6 +429,68 @@
       }
     }
   },
+  "provider_profile_title": "O meu perfil",
+  "provider_profile_verified": "Perfil verificado",
+  "provider_profile_not_verified": "Perfil ainda não verificado",
+  "provider_profile_headline_label": "Frase de destaque",
+  "provider_profile_headline_hint": "Ex.: Canalizador com 10 anos de experiência",
+  "provider_profile_headline_required": "Escreve uma frase de destaque.",
+  "provider_profile_bio_label": "Sobre o teu trabalho",
+  "provider_profile_bio_helper": "Visível no teu perfil público.",
+  "provider_profile_categories_title": "Categorias",
+  "provider_profile_categories_empty": "Ainda não escolheste categorias.",
+  "provider_profile_categories_choose": "Escolher categorias",
+  "provider_profile_categories_edit": "Alterar categorias",
+  "provider_profile_districts_title": "Distritos de atuação",
+  "provider_profile_districts_empty": "Ainda não escolheste distritos.",
+  "provider_profile_districts_choose": "Escolher distritos",
+  "provider_profile_districts_edit": "Alterar distritos",
+  "provider_profile_plan_hint": "Categorias, distritos e fotos estão limitados pelo teu plano.",
+  "provider_profile_picker_done": "Concluir",
+  "provider_profile_picker_selected": "{count, plural, =0{Nenhuma selecionada} =1{1 selecionada} other{{count} selecionadas}}",
+  "@provider_profile_picker_selected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "provider_profile_remove_item": "Remover {name}",
+  "@provider_profile_remove_item": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "provider_profile_portfolio_title": "Portefólio",
+  "provider_profile_portfolio_empty": "Ainda não tens fotos. Mostra o teu trabalho aos clientes.",
+  "provider_profile_portfolio_add": "Adicionar foto",
+  "provider_profile_portfolio_uploading": "A enviar foto",
+  "provider_profile_portfolio_failed": "Falhou o envio. Toca para tentar novamente.",
+  "provider_profile_portfolio_retry": "Tentar enviar de novo",
+  "provider_profile_portfolio_remove": "Remover foto",
+  "provider_profile_portfolio_photo": "Foto do portefólio",
+  "provider_profile_portfolio_pick_failed": "Não foi possível abrir a galeria.",
+  "provider_profile_portfolio_pending": "Aguarda o fim do envio das fotos ou remove as que falharam para guardar.",
+  "provider_profile_save": "Guardar alterações",
+  "provider_profile_saving": "A guardar",
+  "provider_profile_saved": "Alterações guardadas.",
+  "provider_profile_save_error_title": "Não foi possível guardar",
+  "provider_profile_save_confirm_title": "Substituir as fotos atuais?",
+  "provider_profile_save_confirm_message": "{count, plural, =1{A foto que já tens no portefólio não pode ser mantida individualmente} other{As {count} fotos que já tens no portefólio não podem ser mantidas individualmente}}. Ao guardar, o portefólio fica só com as fotos novas desta edição.",
+  "@provider_profile_save_confirm_message": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "provider_profile_save_confirm_action": "Guardar e substituir",
+  "provider_profile_discard_title": "Descartar alterações?",
+  "provider_profile_discard_message": "Tens alterações por guardar. Se saíres, perdem-se.",
+  "provider_profile_discard_action": "Descartar",
+  "provider_profile_reload_message": "Tens alterações por guardar. Ao recarregar, perdem-se.",
   "search_title": "Encontrar prestadores",
   "search_hint": "Pesquisar por serviço ou nome",
   "search_filtersButton": "Filtros",

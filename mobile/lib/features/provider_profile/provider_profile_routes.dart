@@ -1,5 +1,18 @@
-import '../../app/feature_routes.dart';
+import 'package:go_router/go_router.dart';
 
-/// Ainda sem rotas nem separadores: a lane preenche este valor (e só este
-/// ficheiro) quando implementar a feature. Ver mobile/docs/parity-lanes.md.
-const providerProfileRoutes = FeatureRoutes.empty;
+import '../../app/feature_routes.dart';
+import '../../app/route_paths.dart';
+import 'presentation/provider_profile_screen.dart';
+
+/// Editor do perfil do próprio prestador, por cima do shell. Sem separador:
+/// a entrada (Conta/Painel) pede-se à base — ver o relatório da lane.
+final providerProfileRoutes = FeatureRoutes(
+  routes:
+      (rootKey) => [
+        GoRoute(
+          parentNavigatorKey: rootKey,
+          path: myProviderProfilePath,
+          builder: (context, state) => const ProviderProfileScreen(),
+        ),
+      ],
+);
