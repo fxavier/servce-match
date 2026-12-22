@@ -9,6 +9,7 @@ part 'address.g.dart';
 /// `regionCode` = distrito (P-code), `provinceCode` = ISO 3166-2:MZ.
 @freezed
 class Address with _$Address {
+  @JsonSerializable(includeIfNull: false)
   const factory Address({
     String? line1,
     String? line2,

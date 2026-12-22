@@ -6,6 +6,7 @@ part 'create_message.g.dart';
 /// Espelha o schema `CreateMessage` (body de `POST .../messages`).
 @freezed
 class CreateMessage with _$CreateMessage {
+  @JsonSerializable(includeIfNull: false)
   const factory CreateMessage({
     required String body,
     @Default(<String>[]) List<String> attachmentIds,

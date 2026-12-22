@@ -9,6 +9,7 @@ part 'create_service_request.g.dart';
 /// Espelha o schema `CreateServiceRequest` (body de `POST /v1/requests`).
 @freezed
 class CreateServiceRequest with _$CreateServiceRequest {
+  @JsonSerializable(includeIfNull: false)
   const factory CreateServiceRequest({
     required String categoryId,
     required String title,

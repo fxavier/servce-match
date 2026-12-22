@@ -223,7 +223,8 @@ class __$$AddressImplCopyWithImpl<$Res>
 }
 
 /// @nodoc
-@JsonSerializable()
+
+@JsonSerializable(includeIfNull: false)
 class _$AddressImpl implements _Address {
   const _$AddressImpl({
     this.line1,

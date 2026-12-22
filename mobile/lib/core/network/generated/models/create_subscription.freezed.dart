@@ -22,7 +22,10 @@ CreateSubscription _$CreateSubscriptionFromJson(Map<String, dynamic> json) {
 /// @nodoc
 mixin _$CreateSubscription {
   String get payerMsisdn => throw _privateConstructorUsedError;
-  @JsonKey(unknownEnumValue: PaymentWallet.unknown)
+  @JsonKey(
+    unknownEnumValue: PaymentWallet.unknown,
+    toJson: PaymentWallet.toWire,
+  )
   PaymentWallet get wallet => throw _privateConstructorUsedError;
   String get planId => throw _privateConstructorUsedError;
 
@@ -45,7 +48,11 @@ abstract class $CreateSubscriptionCopyWith<$Res> {
   @useResult
   $Res call({
     String payerMsisdn,
-    @JsonKey(unknownEnumValue: PaymentWallet.unknown) PaymentWallet wallet,
+    @JsonKey(
+      unknownEnumValue: PaymentWallet.unknown,
+      toJson: PaymentWallet.toWire,
+    )
+    PaymentWallet wallet,
     String planId,
   });
 }
@@ -103,7 +110,11 @@ abstract class _$$CreateSubscriptionImplCopyWith<$Res>
   @useResult
   $Res call({
     String payerMsisdn,
-    @JsonKey(unknownEnumValue: PaymentWallet.unknown) PaymentWallet wallet,
+    @JsonKey(
+      unknownEnumValue: PaymentWallet.unknown,
+      toJson: PaymentWallet.toWire,
+    )
+    PaymentWallet wallet,
     String planId,
   });
 }
@@ -149,11 +160,16 @@ class __$$CreateSubscriptionImplCopyWithImpl<$Res>
 }
 
 /// @nodoc
-@JsonSerializable()
+
+@JsonSerializable(includeIfNull: false)
 class _$CreateSubscriptionImpl implements _CreateSubscription {
   const _$CreateSubscriptionImpl({
     required this.payerMsisdn,
-    @JsonKey(unknownEnumValue: PaymentWallet.unknown) required this.wallet,
+    @JsonKey(
+      unknownEnumValue: PaymentWallet.unknown,
+      toJson: PaymentWallet.toWire,
+    )
+    required this.wallet,
     required this.planId,
   });
 
@@ -163,7 +179,10 @@ class _$CreateSubscriptionImpl implements _CreateSubscription {
   @override
   final String payerMsisdn;
   @override
-  @JsonKey(unknownEnumValue: PaymentWallet.unknown)
+  @JsonKey(
+    unknownEnumValue: PaymentWallet.unknown,
+    toJson: PaymentWallet.toWire,
+  )
   final PaymentWallet wallet;
   @override
   final String planId;
@@ -208,7 +227,10 @@ class _$CreateSubscriptionImpl implements _CreateSubscription {
 abstract class _CreateSubscription implements CreateSubscription {
   const factory _CreateSubscription({
     required final String payerMsisdn,
-    @JsonKey(unknownEnumValue: PaymentWallet.unknown)
+    @JsonKey(
+      unknownEnumValue: PaymentWallet.unknown,
+      toJson: PaymentWallet.toWire,
+    )
     required final PaymentWallet wallet,
     required final String planId,
   }) = _$CreateSubscriptionImpl;
@@ -219,7 +241,10 @@ abstract class _CreateSubscription implements CreateSubscription {
   @override
   String get payerMsisdn;
   @override
-  @JsonKey(unknownEnumValue: PaymentWallet.unknown)
+  @JsonKey(
+    unknownEnumValue: PaymentWallet.unknown,
+    toJson: PaymentWallet.toWire,
+  )
   PaymentWallet get wallet;
   @override
   String get planId;

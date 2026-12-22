@@ -25,7 +25,7 @@ Map<String, dynamic> _$$UpdateProviderProfileImplToJson(
   _$UpdateProviderProfileImpl instance,
 ) => <String, dynamic>{
   'headline': instance.headline,
-  'bio': instance.bio,
+  if (instance.bio case final value?) 'bio': value,
   'categoryIds': instance.categoryIds,
   'regionCodes': instance.regionCodes,
   'portfolioImageIds': instance.portfolioImageIds,

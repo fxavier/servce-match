@@ -7,6 +7,7 @@ part 'update_provider_profile.g.dart';
 /// Substituicao **total**: as listas descrevem o estado final.
 @freezed
 class UpdateProviderProfile with _$UpdateProviderProfile {
+  @JsonSerializable(includeIfNull: false)
   const factory UpdateProviderProfile({
     required String headline,
     String? bio,

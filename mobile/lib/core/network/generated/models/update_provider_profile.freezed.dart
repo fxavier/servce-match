@@ -184,7 +184,8 @@ class __$$UpdateProviderProfileImplCopyWithImpl<$Res>
 }
 
 /// @nodoc
-@JsonSerializable()
+
+@JsonSerializable(includeIfNull: false)
 class _$UpdateProviderProfileImpl implements _UpdateProviderProfile {
   const _$UpdateProviderProfileImpl({
     required this.headline,

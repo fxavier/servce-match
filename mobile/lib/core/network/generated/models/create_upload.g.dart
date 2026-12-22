@@ -20,8 +20,8 @@ _$CreateUploadImpl _$$CreateUploadImplFromJson(Map<String, dynamic> json) =>
 
 Map<String, dynamic> _$$CreateUploadImplToJson(_$CreateUploadImpl instance) =>
     <String, dynamic>{
-      'purpose': _$UploadPurposeEnumMap[instance.purpose]!,
-      'fileName': instance.fileName,
+      'purpose': UploadPurpose.toWire(instance.purpose),
+      if (instance.fileName case final value?) 'fileName': value,
       'contentType': instance.contentType,
       'contentLength': instance.contentLength,
     };

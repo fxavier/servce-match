@@ -121,7 +121,8 @@ class __$$CreateMessageImplCopyWithImpl<$Res>
 }
 
 /// @nodoc
-@JsonSerializable()
+
+@JsonSerializable(includeIfNull: false)
 class _$CreateMessageImpl implements _CreateMessage {
   const _$CreateMessageImpl({
     required this.body,

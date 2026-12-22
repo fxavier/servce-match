@@ -153,7 +153,8 @@ class __$$CreateReviewImplCopyWithImpl<$Res>
 }
 
 /// @nodoc
-@JsonSerializable()
+
+@JsonSerializable(includeIfNull: false)
 class _$CreateReviewImpl implements _CreateReview {
   const _$CreateReviewImpl({
     required this.bookingId,

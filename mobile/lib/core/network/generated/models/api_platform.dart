@@ -4,17 +4,14 @@ import 'package:json_annotation/json_annotation.dart';
 ///
 /// Chama-se `ApiPlatform` (e não `Platform`) para não colidir com
 /// `dart:io`'s `Platform`.
+@JsonEnum(valueField: 'wireValue')
 enum ApiPlatform {
-  @JsonValue('IOS')
-  ios,
-  @JsonValue('ANDROID')
-  android,
-  @JsonValue('WEB')
-  web;
+  ios('IOS'),
+  android('ANDROID'),
+  web('WEB');
 
-  String get wireValue => switch (this) {
-        ApiPlatform.ios => 'IOS',
-        ApiPlatform.android => 'ANDROID',
-        ApiPlatform.web => 'WEB',
-      };
+  const ApiPlatform(this.wireValue);
+
+  /// Valor de fio do contrato (fonte única: serialização JSON e `@Query`).
+  final String wireValue;
 }

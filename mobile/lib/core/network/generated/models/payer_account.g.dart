@@ -19,7 +19,7 @@ _$PayerAccountImpl _$$PayerAccountImplFromJson(Map<String, dynamic> json) =>
 Map<String, dynamic> _$$PayerAccountImplToJson(_$PayerAccountImpl instance) =>
     <String, dynamic>{
       'payerMsisdn': instance.payerMsisdn,
-      'wallet': _$PaymentWalletEnumMap[instance.wallet]!,
+      'wallet': PaymentWallet.toWire(instance.wallet),
     };
 
 const _$PaymentWalletEnumMap = {

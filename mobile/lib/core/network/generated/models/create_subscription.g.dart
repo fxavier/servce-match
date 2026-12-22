@@ -22,7 +22,7 @@ Map<String, dynamic> _$$CreateSubscriptionImplToJson(
   _$CreateSubscriptionImpl instance,
 ) => <String, dynamic>{
   'payerMsisdn': instance.payerMsisdn,
-  'wallet': _$PaymentWalletEnumMap[instance.wallet]!,
+  'wallet': PaymentWallet.toWire(instance.wallet),
   'planId': instance.planId,
 };
 

@@ -5,36 +5,25 @@ import 'package:json_annotation/json_annotation.dart';
 /// Inclui [unknown] como rede de segurança: o servidor evolui de forma
 /// aditiva (novos valores de enum) e uma app instalada há meses não pode
 /// rebentar o parse por causa de um valor que ainda não conhece.
+@JsonEnum(valueField: 'wireValue')
 enum RequestStatus {
-  @JsonValue('DRAFT')
-  draft,
-  @JsonValue('PUBLISHED')
-  published,
-  @JsonValue('IN_NEGOTIATION')
-  inNegotiation,
-  @JsonValue('CONFIRMED')
-  confirmed,
-  @JsonValue('IN_PROGRESS')
-  inProgress,
-  @JsonValue('COMPLETED')
-  completed,
-  @JsonValue('CANCELLED')
-  cancelled,
-  @JsonValue('__unknown__')
-  unknown,
-}
+  draft('DRAFT'),
+  published('PUBLISHED'),
+  inNegotiation('IN_NEGOTIATION'),
+  confirmed('CONFIRMED'),
+  inProgress('IN_PROGRESS'),
+  completed('COMPLETED'),
+  cancelled('CANCELLED'),
+  unknown('__unknown__');
 
-/// Valor de fio de [RequestStatus], para os parâmetros de query `status`
-/// (o retrofit não aplica `@JsonValue` a enums em `@Query`).
-extension RequestStatusWire on RequestStatus {
-  String get wireValue => switch (this) {
-    RequestStatus.draft => 'DRAFT',
-    RequestStatus.published => 'PUBLISHED',
-    RequestStatus.inNegotiation => 'IN_NEGOTIATION',
-    RequestStatus.confirmed => 'CONFIRMED',
-    RequestStatus.inProgress => 'IN_PROGRESS',
-    RequestStatus.completed => 'COMPLETED',
-    RequestStatus.cancelled => 'CANCELLED',
-    RequestStatus.unknown => '__unknown__',
-  };
+  const RequestStatus(this.wireValue);
+
+  /// Valor de fio do contrato (fonte única: serialização JSON e `@Query`).
+  final String wireValue;
+
+  /// Valor para enviar ao servidor (corpo ou query). Um `unknown` só existe
+  /// ao ler respostas: enviá-lo é um erro de programação.
+  String get outboundValue => this == RequestStatus.unknown
+      ? throw ArgumentError.value(this, 'RequestStatus', 'valor desconhecido não se envia')
+      : wireValue;
 }

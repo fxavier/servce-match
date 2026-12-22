@@ -24,6 +24,7 @@ mixin _$CreateProposal {
   Money get price => throw _privateConstructorUsedError;
   String get description => throw _privateConstructorUsedError;
   int? get leadTimeDays => throw _privateConstructorUsedError;
+  @UtcIso8601Converter()
   DateTime? get validUntil => throw _privateConstructorUsedError;
 
   /// Serializes this CreateProposal to a JSON map.
@@ -47,7 +48,7 @@ abstract class $CreateProposalCopyWith<$Res> {
     Money price,
     String description,
     int? leadTimeDays,
-    DateTime? validUntil,
+    @UtcIso8601Converter() DateTime? validUntil,
   });
 
   $MoneyCopyWith<$Res> get price;
@@ -124,7 +125,7 @@ abstract class _$$CreateProposalImplCopyWith<$Res>
     Money price,
     String description,
     int? leadTimeDays,
-    DateTime? validUntil,
+    @UtcIso8601Converter() DateTime? validUntil,
   });
 
   @override
@@ -178,13 +179,14 @@ class __$$CreateProposalImplCopyWithImpl<$Res>
 }
 
 /// @nodoc
-@JsonSerializable()
+
+@JsonSerializable(includeIfNull: false)
 class _$CreateProposalImpl implements _CreateProposal {
   const _$CreateProposalImpl({
     required this.price,
     required this.description,
     this.leadTimeDays,
-    this.validUntil,
+    @UtcIso8601Converter() this.validUntil,
   });
 
   factory _$CreateProposalImpl.fromJson(Map<String, dynamic> json) =>
@@ -197,6 +199,7 @@ class _$CreateProposalImpl implements _CreateProposal {
   @override
   final int? leadTimeDays;
   @override
+  @UtcIso8601Converter()
   final DateTime? validUntil;
 
   @override
@@ -245,7 +248,7 @@ abstract class _CreateProposal implements CreateProposal {
     required final Money price,
     required final String description,
     final int? leadTimeDays,
-    final DateTime? validUntil,
+    @UtcIso8601Converter() final DateTime? validUntil,
   }) = _$CreateProposalImpl;
 
   factory _CreateProposal.fromJson(Map<String, dynamic> json) =
@@ -258,6 +261,7 @@ abstract class _CreateProposal implements CreateProposal {
   @override
   int? get leadTimeDays;
   @override
+  @UtcIso8601Converter()
   DateTime? get validUntil;
 
   /// Create a copy of CreateProposal

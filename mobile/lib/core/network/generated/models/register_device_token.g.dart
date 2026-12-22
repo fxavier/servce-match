@@ -19,7 +19,7 @@ Map<String, dynamic> _$$RegisterDeviceTokenImplToJson(
 ) => <String, dynamic>{
   'token': instance.token,
   'platform': _$ApiPlatformEnumMap[instance.platform]!,
-  'appVersion': instance.appVersion,
+  if (instance.appVersion case final value?) 'appVersion': value,
 };
 
 const _$ApiPlatformEnumMap = {

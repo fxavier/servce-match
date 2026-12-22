@@ -9,9 +9,10 @@ part 'create_subscription.g.dart';
 /// achatado. Contem o numero completo: nunca em logs (CLAUDE.md §4).
 @freezed
 class CreateSubscription with _$CreateSubscription {
+  @JsonSerializable(includeIfNull: false)
   const factory CreateSubscription({
     required String payerMsisdn,
-    @JsonKey(unknownEnumValue: PaymentWallet.unknown)
+    @JsonKey(unknownEnumValue: PaymentWallet.unknown, toJson: PaymentWallet.toWire)
     required PaymentWallet wallet,
     required String planId,
   }) = _CreateSubscription;

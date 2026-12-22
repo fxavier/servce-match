@@ -83,6 +83,45 @@ void main() {
     });
   });
 
+  group('datas de pedido', () {
+    test('CreateProposal.validUntil sai em UTC com offset (Z)', () {
+      final local = DateTime(2026, 3, 1, 10, 30); // hora local, não UTC
+      expect(local.isUtc, isFalse);
+      final wire = roundTrip(
+        CreateProposal(
+          price: const Money(amountCents: 1, currency: 'MZN'),
+          description: 'd',
+          validUntil: local,
+        ),
+      )['validUntil'] as String;
+      expect(wire, local.toUtc().toIso8601String());
+      expect(wire, endsWith('Z'));
+      expect(DateTime.parse(wire).isAtSameMomentAs(local), isTrue);
+    });
+
+    test('um instante com offset +02:00 sai normalizado para UTC', () {
+      final instant = DateTime.parse('2026-03-01T10:00:00+02:00');
+      final wire = roundTrip(
+        CreateProposal(
+          price: const Money(amountCents: 1, currency: 'MZN'),
+          description: 'd',
+          validUntil: instant,
+        ),
+      )['validUntil'];
+      expect(wire, '2026-03-01T08:00:00.000Z');
+    });
+
+    test('sem validUntil o campo é omitido', () {
+      final json = roundTrip(
+        const CreateProposal(
+          price: Money(amountCents: 1, currency: 'MZN'),
+          description: 'd',
+        ),
+      );
+      expect(json.containsKey('validUntil'), isFalse);
+    });
+  });
+
   group('perfil do prestador', () {
     final profileJson = {
       ..._providerSummary,

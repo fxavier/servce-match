@@ -21,7 +21,10 @@ CreateUpload _$CreateUploadFromJson(Map<String, dynamic> json) {
 
 /// @nodoc
 mixin _$CreateUpload {
-  @JsonKey(unknownEnumValue: UploadPurpose.unknown)
+  @JsonKey(
+    unknownEnumValue: UploadPurpose.unknown,
+    toJson: UploadPurpose.toWire,
+  )
   UploadPurpose get purpose => throw _privateConstructorUsedError;
   String? get fileName => throw _privateConstructorUsedError;
   String get contentType => throw _privateConstructorUsedError;
@@ -45,7 +48,11 @@ abstract class $CreateUploadCopyWith<$Res> {
   ) = _$CreateUploadCopyWithImpl<$Res, CreateUpload>;
   @useResult
   $Res call({
-    @JsonKey(unknownEnumValue: UploadPurpose.unknown) UploadPurpose purpose,
+    @JsonKey(
+      unknownEnumValue: UploadPurpose.unknown,
+      toJson: UploadPurpose.toWire,
+    )
+    UploadPurpose purpose,
     String? fileName,
     String contentType,
     int contentLength,
@@ -110,7 +117,11 @@ abstract class _$$CreateUploadImplCopyWith<$Res>
   @override
   @useResult
   $Res call({
-    @JsonKey(unknownEnumValue: UploadPurpose.unknown) UploadPurpose purpose,
+    @JsonKey(
+      unknownEnumValue: UploadPurpose.unknown,
+      toJson: UploadPurpose.toWire,
+    )
+    UploadPurpose purpose,
     String? fileName,
     String contentType,
     int contentLength,
@@ -164,10 +175,15 @@ class __$$CreateUploadImplCopyWithImpl<$Res>
 }
 
 /// @nodoc
-@JsonSerializable()
+
+@JsonSerializable(includeIfNull: false)
 class _$CreateUploadImpl implements _CreateUpload {
   const _$CreateUploadImpl({
-    @JsonKey(unknownEnumValue: UploadPurpose.unknown) required this.purpose,
+    @JsonKey(
+      unknownEnumValue: UploadPurpose.unknown,
+      toJson: UploadPurpose.toWire,
+    )
+    required this.purpose,
     this.fileName,
     required this.contentType,
     required this.contentLength,
@@ -177,7 +193,10 @@ class _$CreateUploadImpl implements _CreateUpload {
       _$$CreateUploadImplFromJson(json);
 
   @override
-  @JsonKey(unknownEnumValue: UploadPurpose.unknown)
+  @JsonKey(
+    unknownEnumValue: UploadPurpose.unknown,
+    toJson: UploadPurpose.toWire,
+  )
   final UploadPurpose purpose;
   @override
   final String? fileName;
@@ -226,7 +245,10 @@ class _$CreateUploadImpl implements _CreateUpload {
 
 abstract class _CreateUpload implements CreateUpload {
   const factory _CreateUpload({
-    @JsonKey(unknownEnumValue: UploadPurpose.unknown)
+    @JsonKey(
+      unknownEnumValue: UploadPurpose.unknown,
+      toJson: UploadPurpose.toWire,
+    )
     required final UploadPurpose purpose,
     final String? fileName,
     required final String contentType,
@@ -237,7 +259,10 @@ abstract class _CreateUpload implements CreateUpload {
       _$CreateUploadImpl.fromJson;
 
   @override
-  @JsonKey(unknownEnumValue: UploadPurpose.unknown)
+  @JsonKey(
+    unknownEnumValue: UploadPurpose.unknown,
+    toJson: UploadPurpose.toWire,
+  )
   UploadPurpose get purpose;
   @override
   String? get fileName;

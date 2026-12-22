@@ -66,7 +66,7 @@ abstract class ServiMatchApi {
   });
 
   /// `listMyRequests` — role `CUSTOMER`. `status` é o valor de fio de
-  /// [RequestStatus] (ver `RequestStatusWire.wireValue`).
+  /// [RequestStatus] (usar `RequestStatus.outboundValue`, que recusa `unknown`).
   @GET('/v1/requests')
   Future<ServiceRequestPage> listMyRequests({
     @Query('status') String? status,

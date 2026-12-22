@@ -11,8 +11,9 @@ part 'create_upload.g.dart';
 /// `contentLength` e o tamanho exato em bytes e faz parte da assinatura.
 @freezed
 class CreateUpload with _$CreateUpload {
+  @JsonSerializable(includeIfNull: false)
   const factory CreateUpload({
-    @JsonKey(unknownEnumValue: UploadPurpose.unknown)
+    @JsonKey(unknownEnumValue: UploadPurpose.unknown, toJson: UploadPurpose.toWire)
     required UploadPurpose purpose,
     String? fileName,
     required String contentType,

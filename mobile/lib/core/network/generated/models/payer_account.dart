@@ -11,9 +11,10 @@ part 'payer_account.g.dart';
 /// pode ser registado em logs (CLAUDE.md §4).
 @freezed
 class PayerAccount with _$PayerAccount {
+  @JsonSerializable(includeIfNull: false)
   const factory PayerAccount({
     required String payerMsisdn,
-    @JsonKey(unknownEnumValue: PaymentWallet.unknown)
+    @JsonKey(unknownEnumValue: PaymentWallet.unknown, toJson: PaymentWallet.toWire)
     required PaymentWallet wallet,
   }) = _PayerAccount;
 

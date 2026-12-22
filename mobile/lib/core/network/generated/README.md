@@ -57,7 +57,7 @@ e prestadores), **exceto as de administração** (`decideProviderApproval`,
   `withdrawNonRenewal`
 
 Notas de forma: parâmetros `status` (enum em query) são `String` — usar
-`RequestStatus.wireValue`; os `allOf` do contrato (`ProviderProfile`,
+`RequestStatus.outboundValue`; os `allOf` do contrato (`ProviderProfile`,
 `BookingDetail`, `CreateSubscription`) estão achatados num único modelo;
 `RatingDistribution` mapeia as chaves JSON `"5"`…`"1"` para
 `fiveStars`…`oneStar`. O `Idempotency-Key` é obrigatório em todos os

@@ -19,5 +19,5 @@ Map<String, dynamic> _$$CreateReviewImplToJson(_$CreateReviewImpl instance) =>
       'bookingId': instance.bookingId,
       'targetId': instance.targetId,
       'rating': instance.rating,
-      'comment': instance.comment,
+      if (instance.comment case final value?) 'comment': value,
     };
