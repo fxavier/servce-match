@@ -20,6 +20,7 @@ class CreateRequestDraft {
     this.line1 = '',
     this.line2 = '',
     this.idempotencyKey,
+    this.createdRequestId,
   });
 
   final int step;
@@ -37,6 +38,11 @@ class CreateRequestDraft {
   /// envio, repete-se nos retries e morre com o rascunho (sucesso ou
   /// alteração do conteúdo).
   final String? idempotencyKey;
+
+  /// Id do pedido já criado (`DRAFT`) cuja publicação falhou: o retry só
+  /// volta a publicar este id, não cria outro. Só vale para o conteúdo com
+  /// que foi criado.
+  final String? createdRequestId;
 
   /// Mesmo conteúdo (ignora o passo do assistente e a chave).
   bool sameContentAs(CreateRequestDraft other) =>
@@ -63,6 +69,7 @@ class CreateRequestDraft {
     String? line1,
     String? line2,
     String? idempotencyKey,
+    String? createdRequestId,
     bool clearKey = false,
   }) => CreateRequestDraft(
     step: step ?? this.step,
@@ -76,6 +83,9 @@ class CreateRequestDraft {
     line1: line1 ?? this.line1,
     line2: line2 ?? this.line2,
     idempotencyKey: clearKey ? null : idempotencyKey ?? this.idempotencyKey,
+    createdRequestId: clearKey
+        ? null
+        : createdRequestId ?? this.createdRequestId,
   );
 
   /// Corpo de `POST /v1/requests`. Só chamar com o rascunho validado.
@@ -103,8 +113,12 @@ class CreateRequestDraftController extends Notifier<CreateRequestDraft> {
   @override
   CreateRequestDraft build() => const CreateRequestDraft();
 
-  /// Mudar o conteúdo é outra intenção: a chave anterior deixa de valer
-  /// (mudar só de passo não a altera).
+  /// Mudar o conteúdo é outra intenção: a chave e o pedido já criado deixam de
+  /// valer (mudar só de passo não os altera).
+  // ponytail: limitação conhecida — se o conteúdo muda depois de o pedido ter
+  // sido criado mas não publicado, o `DRAFT` antigo fica no servidor (o
+  // contrato admite pedidos em DRAFT) e cria-se outro com chave nova. Apagar
+  // o rascunho antigo só se o contrato ganhar essa operação.
   void update(CreateRequestDraft Function(CreateRequestDraft) change) {
     final next = change(state);
     state = next.sameContentAs(state) ? next : next.copyWith(clearKey: true);
@@ -118,6 +132,13 @@ class CreateRequestDraftController extends Notifier<CreateRequestDraft> {
     final key = const Uuid().v4();
     state = state.copyWith(idempotencyKey: key);
     return key;
+  }
+
+  /// Regista o pedido criado para o envio que foi feito com [content]; ignora
+  /// se o utilizador já alterou o conteúdo entretanto.
+  void markCreated(String requestId, CreateRequestDraft content) {
+    if (!state.sameContentAs(content)) return;
+    state = state.copyWith(createdRequestId: requestId);
   }
 
   /// Mudar de província limpa o distrito (pode não pertencer à nova).

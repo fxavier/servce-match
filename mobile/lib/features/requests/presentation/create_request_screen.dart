@@ -121,7 +121,12 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
     unawaited(
       ref
           .read(createRequestControllerProvider.notifier)
-          .submit(draft.toInput(), idempotencyKey: _draft.keyForSubmit()),
+          .submit(
+            draft.toInput(),
+            idempotencyKey: _draft.keyForSubmit(),
+            createdRequestId: draft.createdRequestId,
+            onCreated: (id) => _draft.markCreated(id, draft),
+          ),
     );
   }
 

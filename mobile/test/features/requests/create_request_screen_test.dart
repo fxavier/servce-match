@@ -221,6 +221,83 @@ void main() {
     },
   );
 
+  group('criado mas não publicado', () {
+    ServiceRequest created() => ServiceRequest(
+      id: 'req-1',
+      customerId: 'c',
+      title: 'Fuga de água',
+      status: RequestStatus.draft,
+      createdAt: DateTime.utc(2026, 1, 1),
+    );
+
+    Future<void> toReview(WidgetTester tester) async {
+      when(
+        () => api.createRequest(
+          any(),
+          idempotencyKey: any(named: 'idempotencyKey'),
+        ),
+      ).thenAnswer((_) async => created());
+      when(
+        () => api.publishRequest(any()),
+      ).thenThrow(Exception('publish falhou'));
+      await pump(tester);
+      await pick(tester, 'categoryField', 'Canalização');
+      await next(tester);
+      await tester.enterText(
+        find.byKey(const Key('titleField')),
+        'Fuga de água',
+      );
+      await next(tester);
+      await fillAddressText(tester);
+      await pick(tester, 'provinceField', 'Gaza');
+      await pick(tester, 'districtField', 'Bilene');
+      await next(tester);
+    }
+
+    Future<void> submit(WidgetTester tester) async {
+      await tester.tap(find.byKey(const Key('submitRequestButton')));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('conteúdo igual: o retry só volta a publicar o mesmo id', (
+      tester,
+    ) async {
+      await toReview(tester);
+      await submit(tester);
+      await submit(tester);
+
+      verify(
+        () => api.createRequest(
+          any(),
+          idempotencyKey: any(named: 'idempotencyKey'),
+        ),
+      ).called(1);
+      verify(() => api.publishRequest('req-1')).called(2);
+    });
+
+    testWidgets('conteúdo alterado: cria outro pedido com chave nova', (
+      tester,
+    ) async {
+      await toReview(tester);
+      await submit(tester);
+
+      await tester.binding.handlePopRoute(); // recua para a morada
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('cityField')), 'Matola');
+      await next(tester);
+      await submit(tester);
+
+      final keys = verify(
+        () => api.createRequest(
+          any(),
+          idempotencyKey: captureAny(named: 'idempotencyKey'),
+        ),
+      ).captured;
+      expect(keys, hasLength(2));
+      expect(keys[0], isNot(keys[1]));
+    });
+  });
+
   testWidgets(
     'caminho principal: rever e publicar envia regionCode, provinceCode e MZ',
     (tester) async {

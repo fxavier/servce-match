@@ -12,15 +12,23 @@ class CreateRequestController
 
   /// [idempotencyKey]: a chave do rascunho (ver
   /// `CreateRequestDraftController.keyForSubmit`), igual em cada retry.
+  /// [createdRequestId] / [onCreated]: ver `RequestRepository.createAndPublish`.
   Future<void> submit(
     CreateServiceRequest input, {
     required String idempotencyKey,
+    String? createdRequestId,
+    void Function(String requestId)? onCreated,
   }) async {
     state = const AsyncValue.loading();
     state = await AsyncValue.guard(
       () => ref
           .read(requestRepositoryProvider)
-          .createAndPublish(input, idempotencyKey: idempotencyKey),
+          .createAndPublish(
+            input,
+            idempotencyKey: idempotencyKey,
+            createdRequestId: createdRequestId,
+            onCreated: onCreated,
+          ),
     );
   }
 }

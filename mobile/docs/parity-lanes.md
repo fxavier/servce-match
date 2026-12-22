@@ -155,3 +155,9 @@ resposta) e `CreateRequestDraft.idempotencyKey` (`keyForSubmit()`; mudar o
 conteúdo ou concluir limpa-a). `registerDeviceToken` e `payMySubscriptionNow`
 mantêm a chave opcional no cliente (compatibilidade); as restantes escritas
 exigem-na.
+
+Intenção em duas chamadas (criar + publicar): guarda também o id do que já foi
+criado (`CreateRequestDraft.createdRequestId`, via `onCreated`). Se a segunda
+falha, o retry com o mesmo conteúdo só repete a segunda chamada; se o conteúdo
+muda, é outra intenção (chave nova, novo pedido; o `DRAFT` antigo fica no
+servidor). Chave e id só vivem em memória.

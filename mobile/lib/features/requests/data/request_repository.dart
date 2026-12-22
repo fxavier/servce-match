@@ -22,15 +22,23 @@ class RequestRepository {
   /// A [idempotencyKey] é **uma por intenção** (a do rascunho): o chamador
   /// reutiliza-a em cada nova tentativa, para que um retry depois de uma
   /// falha de rede não crie pedidos duplicados.
+  ///
+  /// Se um envio anterior criou o pedido mas falhou a publicar,
+  /// [createdRequestId] é o seu id: só se volta a publicar (sem criar outro).
+  /// [onCreated] anuncia o id logo depois de criar, antes de publicar.
   Future<ServiceRequest> createAndPublish(
     CreateServiceRequest input, {
     required String idempotencyKey,
+    String? createdRequestId,
+    void Function(String requestId)? onCreated,
   }) async {
     final api = _ref.read(serviMatchApiProvider);
+    if (createdRequestId != null) return api.publishRequest(createdRequestId);
     final draft = await api.createRequest(
       input,
       idempotencyKey: idempotencyKey,
     );
+    onCreated?.call(draft.id);
     return api.publishRequest(draft.id);
   }
 }
