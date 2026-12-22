@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:mobile/core/locale/market_locale.dart';
 import 'package:mobile/core/network/app_exception.dart';
 import 'package:mobile/features/search/presentation/search_screen.dart';
+import 'package:mobile/shared/widgets/skeleton_list.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:mobile/core/network/generated/models/models.dart';
@@ -20,6 +23,7 @@ void main() {
     WidgetTester tester,
     MockServiMatchApi api, {
     String? categoryId,
+    bool settle = true,
   }) async {
     tester.view.physicalSize = const Size(412, 915);
     tester.view.devicePixelRatio = 1;
@@ -29,7 +33,11 @@ void main() {
       SearchScreen(initialCategoryId: categoryId),
       overrides: apiOverrides(api),
     );
-    await tester.pumpAndSettle();
+    if (settle) {
+      await tester.pumpAndSettle();
+    } else {
+      await tester.pump(const Duration(milliseconds: 500));
+    }
   }
 
   testWidgets('mostra os prestadores com nome, avaliação e selos', (
@@ -270,5 +278,123 @@ void main() {
       find.text('NOVO /requests/new?categoryId=cat-electric'),
       findsOneWidget,
     );
+  });
+
+  group('filtros do cliente a esconder a primeira página', () {
+    void stubPages(
+      MockServiMatchApi api, {
+      required Future<ProviderSummaryPage> Function() second,
+    }) {
+      ProviderSummaryPage first() =>
+          page([searchResults[1]], next: 'c2'); // 3,9 estrelas
+      when(
+        () => api.searchProviders(
+          categoryId: any(named: 'categoryId'),
+          lat: any(named: 'lat'),
+          lon: any(named: 'lon'),
+          regionCode: any(named: 'regionCode'),
+          q: any(named: 'q'),
+          limit: any(named: 'limit'),
+          cursor: null,
+        ),
+      ).thenAnswer((_) async => first());
+      when(
+        () => api.searchProviders(
+          categoryId: any(named: 'categoryId'),
+          lat: any(named: 'lat'),
+          lon: any(named: 'lon'),
+          regionCode: any(named: 'regionCode'),
+          q: any(named: 'q'),
+          limit: any(named: 'limit'),
+          cursor: 'c2',
+        ),
+      ).thenAnswer((_) => second());
+    }
+
+    Future<void> applyVerified(WidgetTester tester) async {
+      await tester.tap(find.byKey(const Key('searchFiltersButton')));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('searchVerified')),
+        200,
+        scrollable:
+            find
+                .descendant(
+                  of: find.byType(BottomSheet),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+      );
+      await tester.tap(find.byKey(const Key('searchVerified')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('searchFiltersApply')));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    testWidgets('página 2 tem resultados: não mostra "vazio"', (tester) async {
+      final api = defaultApi();
+      stubPages(api, second: () async => page([searchResults.first]));
+      await pumpScreen(tester, api);
+      await applyVerified(tester);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Mariana Cossa'), findsOneWidget);
+      expect(find.text('Sem prestadores para estes filtros'), findsNothing);
+    });
+
+    testWidgets('enquanto carrega a página 2 mostra esqueleto, não vazio', (
+      tester,
+    ) async {
+      final api = defaultApi();
+      final gate = Completer<ProviderSummaryPage>();
+      stubPages(api, second: () => gate.future);
+      await pumpScreen(tester, api, settle: false);
+      await applyVerified(tester);
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.text('Sem prestadores para estes filtros'), findsNothing);
+      expect(find.byType(SkeletonList), findsOneWidget);
+      gate.complete(page([searchResults.first]));
+      await tester.pumpAndSettle();
+      expect(find.text('Mariana Cossa'), findsOneWidget);
+    });
+
+    testWidgets('página 2 offline: mostra erro com retry, não "vazio"', (
+      tester,
+    ) async {
+      final api = defaultApi();
+      var calls = 0;
+      stubPages(
+        api,
+        second: () async {
+          if (calls++ == 0) throw const OfflineException();
+          return page([searchResults.first]);
+        },
+      );
+      await pumpScreen(tester, api);
+      await applyVerified(tester);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Sem prestadores para estes filtros'), findsNothing);
+      expect(find.byKey(const Key('errorRetryButton')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('errorRetryButton')));
+      await tester.pumpAndSettle();
+      expect(find.text('Mariana Cossa'), findsOneWidget);
+    });
+
+    testWidgets('sem mais páginas e tudo filtrado: aí sim "vazio"', (
+      tester,
+    ) async {
+      final api = defaultApi();
+      stubPages(api, second: () async => page([searchResults[1]]));
+      await pumpScreen(tester, api);
+      await applyVerified(tester);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Sem prestadores para estes filtros'), findsOneWidget);
+    });
   });
 }

@@ -64,32 +64,49 @@ class _ProviderProfileScreenState extends ConsumerState<ProviderProfileScreen> {
     await _reviews.refresh();
   }
 
+  bool _requesting = false;
+
   /// A categoria do pedido: a da pesquisa; senão a que o perfil indica pelo
-  /// nome (o contrato só devolve nomes), perguntando se forem várias.
+  /// nome (o contrato só devolve nomes), perguntando se forem várias. As
+  /// categorias esperam-se (não se descarta a escolha por ainda carregarem);
+  /// se não for possível obtê-las, o assistente abre sem categoria e o
+  /// utilizador escolhe-a lá. Um segundo toque enquanto decorre é ignorado.
   Future<void> _requestQuote(ProviderProfile profile) async {
-    var categoryId = widget.categoryId;
-    if (categoryId == null) {
-      final all =
-          ref.read(searchCategoriesProvider).valueOrNull ?? const <Category>[];
-      final matches = [
-        for (final c in all)
-          if (profile.categoryNames.contains(c.name)) c,
-      ];
-      if (matches.length == 1) {
-        categoryId = matches.single.id;
-      } else if (matches.length > 1) {
-        final picked = await SearchablePickerSheet.show<Category>(
-          context,
-          title: AppLocalizations.of(context).search_chooseCategoryTitle,
-          items: matches,
-          labelOf: (c) => c.name,
-        );
-        if (picked == null || !mounted) return;
-        categoryId = picked.id;
+    if (_requesting) return;
+    _requesting = true;
+    try {
+      var categoryId = widget.categoryId;
+      if (categoryId == null) {
+        List<Category> all;
+        try {
+          all = await ref.read(searchCategoriesProvider.future);
+        } catch (_) {
+          all = const [];
+        }
+        if (!mounted) return;
+        final matches = [
+          for (final c in all)
+            if (c.active && profile.categoryNames.contains(c.name)) c,
+        ];
+        if (matches.length == 1) {
+          categoryId = matches.single.id;
+        } else if (matches.length > 1) {
+          final picked = await SearchablePickerSheet.show<Category>(
+            context,
+            title: AppLocalizations.of(context).search_chooseCategoryTitle,
+            items: matches,
+            labelOf: (c) => c.name,
+          );
+          if (picked == null || !mounted) return;
+          categoryId = picked.id;
+        }
       }
+      if (!mounted) return;
+      // Só volta a aceitar toques quando o utilizador regressa do assistente.
+      await context.push<void>(newRequestPath(categoryId: categoryId));
+    } finally {
+      _requesting = false;
     }
-    if (!mounted) return;
-    context.push(newRequestPath(categoryId: categoryId));
   }
 
   @override

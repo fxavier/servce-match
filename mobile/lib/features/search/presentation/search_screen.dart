@@ -2,12 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../app/route_paths.dart';
+import '../../../core/network/app_exception.dart';
 import '../../../core/network/generated/models/models.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../shared/pagination/paginated_controller.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/empty_state.dart';
+import '../../../shared/widgets/error_state.dart';
+import '../../../shared/widgets/skeleton_list.dart';
 import '../../../shared/widgets/offline_banner.dart';
 import '../../../shared/widgets/paginated_list_view.dart';
 import '../../regions/data/regions_repository.dart';
@@ -50,19 +54,28 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   );
   final _queryController = TextEditingController();
   late SearchResultsController _results = _newResults();
+  Object? _loadMoreError;
 
   SearchResultsController _newResults() {
     final filters = _filters;
     return SearchResultsController(
-      fetchPage:
-          (cursor) => ref
+      fetchPage: (cursor) async {
+        try {
+          return await ref
               .read(searchRepositoryProvider)
               .searchProviders(
                 categoryId: filters.categoryId,
                 regionCode: filters.regionCode,
                 query: filters.query,
                 cursor: cursor,
-              ),
+              );
+        } catch (e) {
+          // O controlador engole o erro das páginas seguintes; guarda-se para
+          // o mostrar (e repetir) quando os filtros escondem tudo.
+          if (cursor != null) _loadMoreError = unwrapAppException(e);
+          rethrow;
+        }
+      },
       filters: filters,
     )..addListener(_loadMoreWhenFilteredEmpty);
   }
@@ -134,7 +147,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             key: const Key('searchCategoriesAction'),
             tooltip: l10n.search_categoriesAction,
             icon: const Icon(Icons.category_outlined),
-            onPressed: () => context.push(searchCategoriesPath),
+            onPressed: () => context.push(searchCategoriesRoutePath),
           ),
         ],
       ),
@@ -189,25 +202,42 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                             ),
                           ),
                     ),
-                empty: EmptyState(
-                  icon: Icons.search_off_rounded,
-                  title: l10n.search_emptyTitle,
-                  description:
-                      count > 0 || _filters.query.isNotEmpty
-                          ? l10n.search_emptyFiltered
-                          : l10n.search_emptyNone,
-                  action:
-                      count > 0 || _filters.query.isNotEmpty
-                          ? AppButton(
-                            key: const Key('searchEmptyClear'),
-                            label: l10n.search_filtersClear,
-                            variant: AppButtonVariant.outline,
-                            onPressed: () {
-                              _queryController.clear();
-                              _apply(const SearchFilters());
-                            },
-                          )
-                          : null,
+                empty: ListenableBuilder(
+                  listenable: _results,
+                  builder: (context, _) {
+                    final c = _results;
+                    // Os filtros do cliente escondem o que já veio mas há mais
+                    // páginas: não é "vazio" (nem se esconde um erro de rede).
+                    if (c.hasMore) {
+                      if (c.loadMoreFailed) {
+                        return ErrorState(
+                          error: _loadMoreError ?? const OfflineException(),
+                          onRetry: c.loadMore,
+                        );
+                      }
+                      return const SkeletonList();
+                    }
+                    return EmptyState(
+                      icon: Icons.search_off_rounded,
+                      title: l10n.search_emptyTitle,
+                      description:
+                          count > 0 || _filters.query.isNotEmpty
+                              ? l10n.search_emptyFiltered
+                              : l10n.search_emptyNone,
+                      action:
+                          count > 0 || _filters.query.isNotEmpty
+                              ? AppButton(
+                                key: const Key('searchEmptyClear'),
+                                label: l10n.search_filtersClear,
+                                variant: AppButtonVariant.outline,
+                                onPressed: () {
+                                  _queryController.clear();
+                                  _apply(const SearchFilters());
+                                },
+                              )
+                              : null,
+                    );
+                  },
                 ),
               ),
             ),

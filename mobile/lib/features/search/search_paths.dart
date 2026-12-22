@@ -1,13 +1,12 @@
 import '../../app/route_paths.dart';
 
-/// Caminhos próprios da feature `search` (a base só reserva o do perfil).
-const searchPath = '/search';
-const searchCategoriesPath = '/search/categories';
+// Os caminhos `/search` e `/search/categories` vêm da base
+// (`searchRoutePath`, `searchCategoriesRoutePath`).
 
 /// Pesquisa já filtrada por categoria (`/search?categoryId=…`).
 String searchByCategoryPath(String categoryId) =>
     Uri(
-      path: searchPath,
+      path: searchRoutePath,
       queryParameters: {'categoryId': categoryId},
     ).toString();
 

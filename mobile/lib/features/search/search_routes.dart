@@ -5,7 +5,6 @@ import '../../app/route_paths.dart';
 import 'presentation/categories_screen.dart';
 import 'presentation/provider_profile_screen.dart';
 import 'presentation/search_screen.dart';
-import 'search_paths.dart';
 
 /// Pesquisa de prestadores, categorias e perfil público (ecrãs por cima do
 /// shell; esta feature não tem separador). `?categoryId=` pré-filtra a
@@ -15,12 +14,12 @@ final searchRoutes = FeatureRoutes(
       (rootKey) => [
         GoRoute(
           parentNavigatorKey: rootKey,
-          path: searchCategoriesPath,
+          path: searchCategoriesRoutePath,
           builder: (context, state) => const CategoriesScreen(),
         ),
         GoRoute(
           parentNavigatorKey: rootKey,
-          path: searchPath,
+          path: searchRoutePath,
           builder:
               (context, state) => SearchScreen(
                 initialCategoryId: state.uri.queryParameters['categoryId'],
