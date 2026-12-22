@@ -687,4 +687,155 @@ class AppLocalizationsPt extends AppLocalizations {
   String problemUploadTooLargeLimit(String limit) {
     return 'O ficheiro é demasiado grande (máximo $limit MB). Escolhe um mais pequeno.';
   }
+
+  @override
+  String get search_title => 'Encontrar prestadores';
+
+  @override
+  String get search_hint => 'Pesquisar por serviço ou nome';
+
+  @override
+  String get search_filtersButton => 'Filtros';
+
+  @override
+  String search_filtersButtonCount(int count) {
+    return 'Filtros ($count)';
+  }
+
+  @override
+  String get search_filtersTitle => 'Filtros';
+
+  @override
+  String get search_filtersApply => 'Ver resultados';
+
+  @override
+  String get search_filtersClear => 'Limpar filtros';
+
+  @override
+  String get search_categoriesAction => 'Categorias';
+
+  @override
+  String get search_filterCategory => 'Categoria';
+
+  @override
+  String get search_filterProvince => 'Província';
+
+  @override
+  String get search_filterDistrict => 'Distrito';
+
+  @override
+  String get search_filterDistrictHint => 'Escolha primeiro a província';
+
+  @override
+  String get search_filterMinRating => 'Avaliação mínima';
+
+  @override
+  String get search_ratingAny => 'Qualquer';
+
+  @override
+  String get search_rating4 => '4,0 ou mais';
+
+  @override
+  String get search_rating45 => '4,5 ou mais';
+
+  @override
+  String get search_filterBadges => 'Selos';
+
+  @override
+  String get search_verified => 'Verificado';
+
+  @override
+  String get search_premium => 'Premium';
+
+  @override
+  String get search_sortLabel => 'Ordenar por';
+
+  @override
+  String get search_sortRelevance => 'Relevância';
+
+  @override
+  String get search_sortRating => 'Melhor avaliação';
+
+  @override
+  String search_removeFilter(String name) {
+    return 'Remover filtro $name';
+  }
+
+  @override
+  String get search_emptyTitle => 'Sem prestadores para estes filtros';
+
+  @override
+  String get search_emptyFiltered => 'Tente alargar os filtros escolhidos.';
+
+  @override
+  String get search_emptyNone => 'Ainda não há prestadores disponíveis.';
+
+  @override
+  String get search_noReviewsYet => 'Ainda sem avaliações';
+
+  @override
+  String get search_categoriesTitle => 'Todas as categorias';
+
+  @override
+  String get search_categoriesIntro =>
+      'Escolha uma categoria para ver os prestadores disponíveis.';
+
+  @override
+  String get search_categoriesEmptyTitle => 'Sem categorias disponíveis';
+
+  @override
+  String get search_categoriesEmptyDescription =>
+      'Volte a tentar dentro de momentos.';
+
+  @override
+  String search_categoriesSeeProviders(String name) {
+    return 'Ver prestadores de $name';
+  }
+
+  @override
+  String get search_providerTitle => 'Prestador';
+
+  @override
+  String get search_aboutTitle => 'Sobre';
+
+  @override
+  String get search_noBio =>
+      'Este prestador ainda não adicionou uma descrição.';
+
+  @override
+  String get search_zonesTitle => 'Zonas de atuação';
+
+  @override
+  String get search_portfolioTitle => 'Trabalhos realizados';
+
+  @override
+  String search_reviewsTitle(int count) {
+    return 'Avaliações ($count)';
+  }
+
+  @override
+  String get search_reviewsEmptyTitle => 'Ainda sem avaliações';
+
+  @override
+  String get search_reviewsEmptyDescription =>
+      'Este prestador ainda não tem avaliações.';
+
+  @override
+  String search_distributionRow(int stars, int count) {
+    return '$stars estrelas: $count';
+  }
+
+  @override
+  String get search_providerResponse => 'Resposta do prestador';
+
+  @override
+  String search_memberSince(String date) {
+    return 'No ServiMatch desde $date';
+  }
+
+  @override
+  String get search_requestQuote => 'Pedir orçamento';
+
+  @override
+  String get search_chooseCategoryTitle => 'Para que serviço?';
 }
