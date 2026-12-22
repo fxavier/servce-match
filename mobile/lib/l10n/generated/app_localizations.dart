@@ -1131,6 +1131,114 @@ abstract class AppLocalizations {
   /// In pt, this message translates to:
   /// **'Os próximos pedidos de pagamento vão para {phone} ({wallet}).'**
   String payerConfirmMessage(String phone, String wallet);
+
+  /// No description provided for @bookingStatusConfirmed.
+  ///
+  /// In pt, this message translates to:
+  /// **'Confirmada'**
+  String get bookingStatusConfirmed;
+
+  /// No description provided for @bookingStatusInProgress.
+  ///
+  /// In pt, this message translates to:
+  /// **'Em curso'**
+  String get bookingStatusInProgress;
+
+  /// No description provided for @bookingStatusCompleted.
+  ///
+  /// In pt, this message translates to:
+  /// **'Concluída'**
+  String get bookingStatusCompleted;
+
+  /// No description provided for @bookingStatusCancelled.
+  ///
+  /// In pt, this message translates to:
+  /// **'Cancelada'**
+  String get bookingStatusCancelled;
+
+  /// No description provided for @bookingStatusNoShow.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não compareceu'**
+  String get bookingStatusNoShow;
+
+  /// No description provided for @chargeStatusPushSent.
+  ///
+  /// In pt, this message translates to:
+  /// **'Pedido enviado'**
+  String get chargeStatusPushSent;
+
+  /// No description provided for @chargeStatusAlreadyPending.
+  ///
+  /// In pt, this message translates to:
+  /// **'Pedido em curso'**
+  String get chargeStatusAlreadyPending;
+
+  /// No description provided for @chargeStatusPayerRejected.
+  ///
+  /// In pt, this message translates to:
+  /// **'Pagamento recusado'**
+  String get chargeStatusPayerRejected;
+
+  /// No description provided for @chargeStatusOutcomeUnknown.
+  ///
+  /// In pt, this message translates to:
+  /// **'Por confirmar'**
+  String get chargeStatusOutcomeUnknown;
+
+  /// No description provided for @problemUnauthorized.
+  ///
+  /// In pt, this message translates to:
+  /// **'A tua sessão expirou. Entra novamente.'**
+  String get problemUnauthorized;
+
+  /// No description provided for @problemBadRequest.
+  ///
+  /// In pt, this message translates to:
+  /// **'Os dados enviados não são válidos. Verifica e tenta novamente.'**
+  String get problemBadRequest;
+
+  /// No description provided for @problemForbidden.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não tens permissão para fazer isto.'**
+  String get problemForbidden;
+
+  /// No description provided for @problemSubscriptionRequired.
+  ///
+  /// In pt, this message translates to:
+  /// **'Precisas de uma subscrição ativa para fazer isto.'**
+  String get problemSubscriptionRequired;
+
+  /// No description provided for @problemNotFound.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não encontrámos o que procuras. Pode já não existir.'**
+  String get problemNotFound;
+
+  /// No description provided for @problemConflict.
+  ///
+  /// In pt, this message translates to:
+  /// **'Isto já não é possível no estado atual. Atualiza e tenta novamente.'**
+  String get problemConflict;
+
+  /// No description provided for @problemUnprocessable.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não foi possível aceitar estes dados. Verifica e tenta novamente.'**
+  String get problemUnprocessable;
+
+  /// No description provided for @problemRateLimited.
+  ///
+  /// In pt, this message translates to:
+  /// **'Demasiados pedidos. Aguarda um pouco e tenta novamente.'**
+  String get problemRateLimited;
+
+  /// No description provided for @problemServer.
+  ///
+  /// In pt, this message translates to:
+  /// **'Algo correu mal do nosso lado. Tenta novamente daqui a pouco.'**
+  String get problemServer;
 }
 
 class _AppLocalizationsDelegate

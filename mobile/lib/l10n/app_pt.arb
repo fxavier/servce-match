@@ -319,5 +319,23 @@
         "type": "String"
       }
     }
-  }
+  },
+  "bookingStatusConfirmed": "Confirmada",
+  "bookingStatusInProgress": "Em curso",
+  "bookingStatusCompleted": "Concluída",
+  "bookingStatusCancelled": "Cancelada",
+  "bookingStatusNoShow": "Não compareceu",
+  "chargeStatusPushSent": "Pedido enviado",
+  "chargeStatusAlreadyPending": "Pedido em curso",
+  "chargeStatusPayerRejected": "Pagamento recusado",
+  "chargeStatusOutcomeUnknown": "Por confirmar",
+  "problemUnauthorized": "A tua sessão expirou. Entra novamente.",
+  "problemBadRequest": "Os dados enviados não são válidos. Verifica e tenta novamente.",
+  "problemForbidden": "Não tens permissão para fazer isto.",
+  "problemSubscriptionRequired": "Precisas de uma subscrição ativa para fazer isto.",
+  "problemNotFound": "Não encontrámos o que procuras. Pode já não existir.",
+  "problemConflict": "Isto já não é possível no estado atual. Atualiza e tenta novamente.",
+  "problemUnprocessable": "Não foi possível aceitar estes dados. Verifica e tenta novamente.",
+  "problemRateLimited": "Demasiados pedidos. Aguarda um pouco e tenta novamente.",
+  "problemServer": "Algo correu mal do nosso lado. Tenta novamente daqui a pouco."
 }

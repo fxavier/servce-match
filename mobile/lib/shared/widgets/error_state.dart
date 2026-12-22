@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../../core/network/app_exception.dart';
+import '../../core/network/problem_mapping.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/theme/app_typography.dart';
 import '../../l10n/generated/app_localizations.dart';
+import '../errors/problem_message.dart';
 import 'app_button.dart';
 import 'empty_state.dart';
 
@@ -22,7 +24,10 @@ class ErrorState extends StatelessWidget {
     final colors = AppColors.of(context);
     final text = Theme.of(context).textTheme;
 
-    final (icon, title, message, reference) = switch (error) {
+    // Um DioException por desembrulhar também chega aqui: o erro de domínio
+    // (offline, problem+json) vem anexado.
+    final cause = unwrapAppException(error);
+    final (icon, title, message, reference) = switch (cause) {
       OfflineException() => (
         Icons.wifi_off_rounded,
         l10n.commonOfflineTitle,
@@ -38,7 +43,13 @@ class ErrorState extends StatelessWidget {
       _ => (
         Icons.warning_amber_rounded,
         l10n.commonGenericErrorTitle,
-        l10n.commonGenericErrorMessage,
+        // 403/404/409/422/429 sem corpo problem+json ganham a mensagem
+        // própria; o resto mantém a genérica.
+        switch (mapProblem(cause)) {
+          MappedProblem(kind: ProblemKind.server) =>
+            l10n.commonGenericErrorMessage,
+          final mapped => problemMessage(l10n, mapped),
+        },
         null,
       ),
     };

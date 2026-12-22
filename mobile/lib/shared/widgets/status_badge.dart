@@ -62,6 +62,46 @@ class StatusBadge extends StatelessWidget {
     );
   }
 
+  /// Marcação (`Booking.status`).
+  factory StatusBadge.booking(AppLocalizations l10n, BookingStatus status) {
+    final (label, tone) = switch (status) {
+      BookingStatus.confirmed => (l10n.bookingStatusConfirmed, AppTone.signal),
+      BookingStatus.inProgress => (
+        l10n.bookingStatusInProgress,
+        AppTone.signal,
+      ),
+      BookingStatus.completed => (l10n.bookingStatusCompleted, AppTone.success),
+      BookingStatus.cancelled => (l10n.bookingStatusCancelled, AppTone.neutral),
+      BookingStatus.noShow => (l10n.bookingStatusNoShow, AppTone.warning),
+      BookingStatus.unknown => (l10n.commonStatusUnknown, AppTone.neutral),
+    };
+    return StatusBadge(label: label, tone: tone);
+  }
+
+  /// Resultado da tentativa de cobrança por *push* (`ChargeAttempt`).
+  factory StatusBadge.chargeAttempt(
+    AppLocalizations l10n,
+    ChargeAttemptStatus status,
+  ) {
+    final (label, tone) = switch (status) {
+      ChargeAttemptStatus.pushSent => (l10n.chargeStatusPushSent, AppTone.signal),
+      ChargeAttemptStatus.alreadyPending => (
+        l10n.chargeStatusAlreadyPending,
+        AppTone.accent,
+      ),
+      ChargeAttemptStatus.payerRejected => (
+        l10n.chargeStatusPayerRejected,
+        AppTone.warning,
+      ),
+      ChargeAttemptStatus.outcomeUnknown => (
+        l10n.chargeStatusOutcomeUnknown,
+        AppTone.neutral,
+      ),
+      ChargeAttemptStatus.unknown => (l10n.commonStatusUnknown, AppTone.neutral),
+    };
+    return StatusBadge(label: label, tone: tone);
+  }
+
   final String label;
   final AppTone tone;
 

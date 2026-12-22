@@ -607,4 +607,65 @@ class AppLocalizationsPt extends AppLocalizations {
   String payerConfirmMessage(String phone, String wallet) {
     return 'Os próximos pedidos de pagamento vão para $phone ($wallet).';
   }
+
+  @override
+  String get bookingStatusConfirmed => 'Confirmada';
+
+  @override
+  String get bookingStatusInProgress => 'Em curso';
+
+  @override
+  String get bookingStatusCompleted => 'Concluída';
+
+  @override
+  String get bookingStatusCancelled => 'Cancelada';
+
+  @override
+  String get bookingStatusNoShow => 'Não compareceu';
+
+  @override
+  String get chargeStatusPushSent => 'Pedido enviado';
+
+  @override
+  String get chargeStatusAlreadyPending => 'Pedido em curso';
+
+  @override
+  String get chargeStatusPayerRejected => 'Pagamento recusado';
+
+  @override
+  String get chargeStatusOutcomeUnknown => 'Por confirmar';
+
+  @override
+  String get problemUnauthorized => 'A tua sessão expirou. Entra novamente.';
+
+  @override
+  String get problemBadRequest =>
+      'Os dados enviados não são válidos. Verifica e tenta novamente.';
+
+  @override
+  String get problemForbidden => 'Não tens permissão para fazer isto.';
+
+  @override
+  String get problemSubscriptionRequired =>
+      'Precisas de uma subscrição ativa para fazer isto.';
+
+  @override
+  String get problemNotFound =>
+      'Não encontrámos o que procuras. Pode já não existir.';
+
+  @override
+  String get problemConflict =>
+      'Isto já não é possível no estado atual. Atualiza e tenta novamente.';
+
+  @override
+  String get problemUnprocessable =>
+      'Não foi possível aceitar estes dados. Verifica e tenta novamente.';
+
+  @override
+  String get problemRateLimited =>
+      'Demasiados pedidos. Aguarda um pouco e tenta novamente.';
+
+  @override
+  String get problemServer =>
+      'Algo correu mal do nosso lado. Tenta novamente daqui a pouco.';
 }
