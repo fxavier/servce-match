@@ -50,10 +50,11 @@ void main() {
     WidgetTester tester, {
     Future<List<Province>> Function()? regions,
     bool online = true,
+    String? initialCategoryId,
   }) async {
     await pumpApp(
       tester,
-      const CreateRequestScreen(),
+      CreateRequestScreen(initialCategoryId: initialCategoryId),
       overrides: [
         serviMatchApiProvider.overrideWithValue(api),
         isOnlineProvider.overrideWithValue(online),
@@ -123,6 +124,36 @@ void main() {
     tester,
   ) async {
     await pump(tester);
+    await next(tester);
+
+    expect(errorIn('categoryField'), findsOneWidget);
+    expect(find.textContaining('Passo 1 de 4'), findsOneWidget);
+  });
+
+  testWidgets(
+    '?categoryId pré-seleciona a categoria quando o catálogo carrega',
+    (tester) async {
+      await pump(tester, initialCategoryId: 'cat-1');
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('categoryField')),
+          matching: find.text('Canalização'),
+        ),
+        findsOneWidget,
+      );
+      await next(tester);
+      // Avançou: a categoria pré-selecionada passou a validação.
+      expect(find.textContaining('Passo 2 de 4'), findsOneWidget);
+    },
+  );
+
+  testWidgets('?categoryId desconhecido é ignorado (caso de erro)', (
+    tester,
+  ) async {
+    await pump(tester, initialCategoryId: 'nao-existe');
+    await tester.pumpAndSettle();
     await next(tester);
 
     expect(errorIn('categoryField'), findsOneWidget);

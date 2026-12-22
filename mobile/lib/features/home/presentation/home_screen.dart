@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../app/route_paths.dart';
 import '../../../core/auth/auth_controller.dart';
 import '../../../core/auth/models/app_user.dart';
 import '../../../core/auth/models/auth_state.dart';
@@ -111,7 +112,7 @@ class _CustomerHome extends StatelessWidget {
         key: const Key('createRequestButton'),
         icon: Icons.add_rounded,
         label: l10n.homeCreateRequestCta,
-        onPressed: () => context.push('/requests/new'),
+        onPressed: () => context.push(newRequestPath()),
       ),
     );
   }
@@ -160,7 +161,7 @@ class _ProviderHome extends ConsumerWidget {
                     const SizedBox(height: AppSpacing.xl),
                     AppCard(
                       key: const Key('subscriptionButton'),
-                      onTap: () => context.push('/subscription'),
+                      onTap: () => context.push(subscriptionPath),
                       child: Row(
                         children: [
                           Expanded(
