@@ -34,6 +34,9 @@ class _Recorder implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
+/// Antes do `expiresAt` dos alvos de teste (2026-03-01).
+DateTime _before() => DateTime.utc(2026, 2, 1);
+
 UploadTarget _target() => UploadTarget(
   imageId: 'img-1',
   uploadUrl: 'https://storage.example/bucket/obj?X-Sig=abc',
@@ -45,7 +48,7 @@ void main() {
   test('PUT ao URL assinado só com os cabeçalhos do alvo, sem Authorization',
       () async {
     final adapter = _Recorder();
-    final id = await SignedUploader(adapter: adapter).upload(
+    final id = await SignedUploader(adapter: adapter, now: _before).upload(
       _target(),
       Uint8List.fromList([1, 2, 3]),
     );
@@ -71,7 +74,10 @@ void main() {
   });
 
   test('storage recusa (403) -> UnexpectedApiException com o código', () async {
-    final uploader = SignedUploader(adapter: _Recorder(status: 403));
+    final uploader = SignedUploader(
+      adapter: _Recorder(status: 403),
+      now: _before,
+    );
     await expectLater(
       uploader.upload(_target(), Uint8List(3)),
       throwsA(
@@ -87,10 +93,64 @@ void main() {
   test('sem rede -> OfflineException', () async {
     final uploader = SignedUploader(
       adapter: _Recorder(error: DioExceptionType.connectionError),
+      now: _before,
     );
     await expectLater(
       uploader.upload(_target(), Uint8List(3)),
       throwsA(isA<OfflineException>()),
     );
+  });
+
+  UploadTarget target({DateTime? expiresAt, int? max}) => UploadTarget(
+    imageId: 'img-1',
+    uploadUrl: 'https://storage.example/o',
+    headers: const {'Content-Type': 'image/jpeg'},
+    expiresAt: expiresAt ?? DateTime.utc(2026, 3, 1, 12),
+    maxSizeBytes: max,
+  );
+  final now = DateTime.utc(2026, 3, 1, 10);
+
+  test('URL expirado: falha antes de qualquer pedido', () async {
+    final adapter = _Recorder();
+    final uploader = SignedUploader(adapter: adapter, now: () => now);
+    await expectLater(
+      uploader.upload(
+        target(expiresAt: now.subtract(const Duration(seconds: 1))),
+        Uint8List(3),
+      ),
+      throwsA(
+        isA<UploadRejectedException>().having(
+          (e) => e.reason,
+          'reason',
+          UploadRejection.expired,
+        ),
+      ),
+    );
+    expect(adapter.seen, isNull);
+  });
+
+  test('ficheiro acima de maxSizeBytes: falha antes de qualquer pedido', () async {
+    final adapter = _Recorder();
+    final uploader = SignedUploader(adapter: adapter, now: () => now);
+    await expectLater(
+      uploader.upload(target(max: 2), Uint8List(3)),
+      throwsA(
+        isA<UploadRejectedException>().having(
+          (e) => e.reason,
+          'reason',
+          UploadRejection.tooLarge,
+        ),
+      ),
+    );
+    expect(adapter.seen, isNull);
+  });
+
+  test('dentro do prazo e do limite: envia (e maxSizeBytes ausente não limita)',
+      () async {
+    final adapter = _Recorder();
+    final uploader = SignedUploader(adapter: adapter, now: () => now);
+    expect(await uploader.upload(target(max: 3), Uint8List(3)), 'img-1');
+    expect(await uploader.upload(target(), Uint8List(9999)), 'img-1');
+    expect(adapter.seen, isNotNull);
   });
 }

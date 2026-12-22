@@ -57,6 +57,23 @@ class UnexpectedApiException extends AppException {
   final int? statusCode;
 }
 
+/// Porque é que um upload nem chegou a sair (ver `SignedUploader`).
+enum UploadRejection {
+  /// O URL pré-assinado já expirou (`UploadTarget.expiresAt`).
+  expired,
+
+  /// O ficheiro excede `UploadTarget.maxSizeBytes`.
+  tooLarge,
+}
+
+/// Upload recusado **antes** de qualquer pedido: pedir um novo URL (expirado)
+/// ou escolher um ficheiro mais pequeno (grande demais).
+class UploadRejectedException extends AppException {
+  const UploadRejectedException(this.reason);
+
+  final UploadRejection reason;
+}
+
 /// Extrai o [AppException] que o `ErrorInterceptor` anexou a um
 /// [DioException]; os repositórios usam-no para a UI nunca ver `DioException`.
 Object unwrapAppException(Object error) {
