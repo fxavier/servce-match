@@ -111,7 +111,9 @@ ficheiros gerados, volta a correr o comando; nunca resolvas à mão.
   cursor.
 * `SignedUploader` (`lib/core/network/signed_upload.dart`): `PUT` ao URL
   pré-assinado sem token, devolve o `imageId`. `image_picker` já está no
-  `pubspec.yaml`.
+  `pubspec.yaml`. Antes de qualquer pedido lança `UploadRejectedException`
+  (`UploadRejection.expired` / `.tooLarge`) se o URL expirou ou o ficheiro
+  excede `maxSizeBytes`: mostra uma mensagem própria, não um erro de rede.
 * `ServiMatchApi` cobre todas as operações não-admin do contrato; parâmetros
   `status` em query são `String`: obtém-nos com `RequestStatus.outboundValue`
   (recusa `unknown` com `ArgumentError`). Os enums têm `wireValue` como fonte
