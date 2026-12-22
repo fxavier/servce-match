@@ -104,22 +104,27 @@ ficheiros gerados, volta a correr o comando; nunca resolvas à mão.
   `ProblemKind.server` mostra o `detail` do servidor quando existe (o `detail`
   dos 5xx do backend é seguro para o utilizador e está em pt-PT).
 * `StatusBadge.request/.proposal/.subscription/.booking/.chargeAttempt`.
+* `urgencyLabel(l10n, urgency)` (`lib/shared/widgets/urgency_label.dart`):
+  rótulo pt de `UrgencyLevel`; `unknown` mostra "Estado desconhecido".
 * `AppPoller` / `Polling` / `pollWhileAlive` (`lib/shared/polling/`): só com a
   app em primeiro plano; `Duration.zero` desativa nos testes. Para refrescar
-  uma lista paginada (chat, caixa de entrada) usa
+  uma lista paginada **ordenada por criação** (mensagens do chat) usa
   `controller.mergeFirstPage((item) => item.id)` — **não** `refresh()`, que
-  recomeça e descarta as páginas antigas já carregadas. O merge substitui no
-  sítio os itens com o mesmo id, põe os novos à frente e mantém o resto e o
-  cursor. Exceção: se a primeira página tem `nextCursor` e nenhum dos seus ids
-  estava carregado (chegou mais de uma página desde o último refresco), juntar
-  deixaria um buraco; nesse caso a lista é substituída pela primeira página
-  (como `refresh()`).
+  descarta as páginas antigas já carregadas. O merge só acontece se a primeira
+  página nova **se sobrepõe** ao que está carregado: então substitui no sítio
+  os itens com o mesmo id, põe os novos à frente e mantém o resto e o cursor.
+  Em qualquer outro caso (lista vazia, sem sobreposição) a lista é substituída
+  pela página e adota o seu cursor, como `refresh()`. **Listas reordenadas por
+  atividade (conversas, caixa de entrada) não usam `mergeFirstPage`: fazem poll
+  com `refresh()`.**
 * `SignedUploader` (`lib/core/network/signed_upload.dart`): `PUT` ao URL
   pré-assinado sem token, devolve o `imageId`. `image_picker` já está no
   `pubspec.yaml`. Se o ficheiro excede `maxSizeBytes`
   lança `UploadRejectedException` sem fazer pedido; **não** se verifica a
   expiração no dispositivo (o relógio pode estar errado; o storage decide e
-  responde com `UnexpectedApiException`). As lanes mostram o erro com
+  responde com `UnexpectedApiException`). Depois de qualquer falha de upload,
+  o retry pede um **novo** alvo (`POST /v1/uploads`); nunca reutiliza um alvo
+  expirado. As lanes mostram o erro com
   `problemMessage(l10n, mapProblem(e))` (`ProblemKind.uploadTooLarge`), nunca com
   texto próprio.
 * `ServiMatchApi` cobre todas as operações não-admin do contrato; parâmetros
@@ -157,7 +162,12 @@ mantêm a chave opcional no cliente (compatibilidade); as restantes escritas
 exigem-na.
 
 Intenção em duas chamadas (criar + publicar): guarda também o id do que já foi
-criado (`CreateRequestDraft.createdRequestId`, via `onCreated`). Se a segunda
+criado (`CreateRequestDraft.createdRequestId`, registado pelo próprio
+controlador, que apanha o notificador do rascunho antes do primeiro `await`). Se a segunda
 falha, o retry com o mesmo conteúdo só repete a segunda chamada; se o conteúdo
 muda, é outra intenção (chave nova, novo pedido; o `DRAFT` antigo fica no
-servidor). Chave e id só vivem em memória.
+servidor). Se a segunda chamada responde `409`, **lê o recurso** para confirmar:
+`getRequest(id)` com estado diferente de `DRAFT` é sucesso (a publicação anterior
+chegou ao servidor) e segue-se como uma publicação bem-sucedida. Chave e id só
+vivem em memória; "mesmo conteúdo" compara os valores aparados que `toInput()`
+envia.

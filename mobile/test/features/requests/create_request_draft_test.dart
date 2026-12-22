@@ -29,6 +29,19 @@ void main() {
     expect(draft.keyForSubmit(), isNot(first));
   });
 
+  test('espaços à volta não são mudança de conteúdo (toInput apara)', () {
+    draft.update((d) => d.copyWith(title: 'Fuga'));
+    final first = draft.keyForSubmit();
+    draft.markCreated('req-1', container.read(createRequestDraftProvider));
+
+    draft.update((d) => d.copyWith(title: '  Fuga '));
+    expect(draft.keyForSubmit(), first);
+    expect(container.read(createRequestDraftProvider).createdRequestId, 'req-1');
+
+    draft.update((d) => d.copyWith(title: 'Fuga grave'));
+    expect(container.read(createRequestDraftProvider).createdRequestId, isNull);
+  });
+
   test('reset (depois do sucesso) descarta a chave', () {
     final first = draft.keyForSubmit();
     draft.reset();

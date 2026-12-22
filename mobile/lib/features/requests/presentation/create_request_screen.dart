@@ -20,6 +20,7 @@ import '../../../shared/widgets/offline_banner.dart';
 import '../../../shared/widgets/picker_field.dart';
 import '../../../shared/widgets/segmented_choice.dart';
 import '../../../shared/widgets/skeleton_list.dart';
+import '../../../shared/widgets/urgency_label.dart';
 import '../../regions/data/regions_repository.dart';
 import '../data/request_repository.dart';
 import 'create_request_controller.dart';
@@ -125,7 +126,7 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
             draft.toInput(),
             idempotencyKey: _draft.keyForSubmit(),
             createdRequestId: draft.createdRequestId,
-            onCreated: (id) => _draft.markCreated(id, draft),
+            draft: draft,
           ),
     );
   }
@@ -307,7 +308,7 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
             UrgencyLevel.urgent,
           ],
           selected: draft.urgency,
-          labelOf: (u) => _urgencyLabel(l10n, u),
+          labelOf: (u) => urgencyLabel(l10n, u),
           optionKeyOf: (u) => Key('urgency_${u.name}'),
           onChanged: (u) => _draft.update((d) => d.copyWith(urgency: u)),
         ),
@@ -452,7 +453,7 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
         section(l10n.requestStepDetails, 1, [
           draft.title,
           orNone(draft.description),
-          '${l10n.requestFormUrgencyLabel}: ${_urgencyLabel(l10n, draft.urgency)}',
+          '${l10n.requestFormUrgencyLabel}: ${urgencyLabel(l10n, draft.urgency)}',
         ]),
         section(
           l10n.requestStepAddress,
@@ -474,13 +475,6 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
     );
   }
 
-  static String _urgencyLabel(AppLocalizations l10n, UrgencyLevel u) =>
-      switch (u) {
-        UrgencyLevel.low => l10n.urgencyLow,
-        UrgencyLevel.normal => l10n.urgencyNormal,
-        UrgencyLevel.high => l10n.urgencyHigh,
-        _ => l10n.urgencyUrgent,
-      };
 }
 
 class _WizardProgress extends StatelessWidget {

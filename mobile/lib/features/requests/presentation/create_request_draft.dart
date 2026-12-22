@@ -44,17 +44,18 @@ class CreateRequestDraft {
   /// que foi criado.
   final String? createdRequestId;
 
-  /// Mesmo conteúdo (ignora o passo do assistente e a chave).
+  /// Mesmo conteúdo **enviado** (ignora o passo e a chave; compara os valores
+  /// já aparados, como [toInput] os envia).
   bool sameContentAs(CreateRequestDraft other) =>
       category == other.category &&
       urgency == other.urgency &&
-      title == other.title &&
-      description == other.description &&
+      title.trim() == other.title.trim() &&
+      description.trim() == other.description.trim() &&
       province == other.province &&
       district == other.district &&
-      city == other.city &&
-      line1 == other.line1 &&
-      line2 == other.line2;
+      city.trim() == other.city.trim() &&
+      line1.trim() == other.line1.trim() &&
+      line2.trim() == other.line2.trim();
 
   CreateRequestDraft copyWith({
     int? step,
