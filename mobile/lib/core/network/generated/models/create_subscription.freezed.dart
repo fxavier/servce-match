@@ -162,7 +162,7 @@ class __$$CreateSubscriptionImplCopyWithImpl<$Res>
 /// @nodoc
 
 @JsonSerializable(includeIfNull: false)
-class _$CreateSubscriptionImpl implements _CreateSubscription {
+class _$CreateSubscriptionImpl extends _CreateSubscription {
   const _$CreateSubscriptionImpl({
     required this.payerMsisdn,
     @JsonKey(
@@ -171,7 +171,7 @@ class _$CreateSubscriptionImpl implements _CreateSubscription {
     )
     required this.wallet,
     required this.planId,
-  });
+  }) : super._();
 
   factory _$CreateSubscriptionImpl.fromJson(Map<String, dynamic> json) =>
       _$$CreateSubscriptionImplFromJson(json);
@@ -186,11 +186,6 @@ class _$CreateSubscriptionImpl implements _CreateSubscription {
   final PaymentWallet wallet;
   @override
   final String planId;
-
-  @override
-  String toString() {
-    return 'CreateSubscription(payerMsisdn: $payerMsisdn, wallet: $wallet, planId: $planId)';
-  }
 
   @override
   bool operator ==(Object other) {
@@ -224,7 +219,7 @@ class _$CreateSubscriptionImpl implements _CreateSubscription {
   }
 }
 
-abstract class _CreateSubscription implements CreateSubscription {
+abstract class _CreateSubscription extends CreateSubscription {
   const factory _CreateSubscription({
     required final String payerMsisdn,
     @JsonKey(
@@ -234,6 +229,7 @@ abstract class _CreateSubscription implements CreateSubscription {
     required final PaymentWallet wallet,
     required final String planId,
   }) = _$CreateSubscriptionImpl;
+  const _CreateSubscription._() : super._();
 
   factory _CreateSubscription.fromJson(Map<String, dynamic> json) =
       _$CreateSubscriptionImpl.fromJson;
