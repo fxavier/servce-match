@@ -131,3 +131,17 @@ Um *golden* de lane: `test_goldens/<feature>/<nome>_golden_test.dart` com
 `flutter test --update-goldens test_goldens/<feature>`, sempre em macOS.
 Sem cores/tamanhos literais fora de `lib/core/theme/`; todo o texto por
 `AppLocalizations`.
+
+## Idempotência
+
+Uma `Idempotency-Key` por **intenção do utilizador** (publicar este pedido,
+enviar esta mensagem, pagar agora): gera-se quando a intenção começa, **reutiliza-se**
+em cada retry (rede, timeout, toque repetido) e descarta-se quando há uma
+resposta definitiva (sucesso ou erro do servidor). Nunca uma chave nova por
+tentativa — é isso que anula a idempotência. A chave vive com o estado da
+intenção (rascunho/controlador), não no repositório. Exemplos:
+`checkout_controller.dart` (`_idempotencyKey ??= Uuid().v4()`, limpa após
+resposta) e `CreateRequestDraft.idempotencyKey` (`keyForSubmit()`; mudar o
+conteúdo ou concluir limpa-a). `registerDeviceToken` e `payMySubscriptionNow`
+mantêm a chave opcional no cliente (compatibilidade); as restantes escritas
+exigem-na.

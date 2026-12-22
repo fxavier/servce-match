@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../../core/network/generated/models/models.dart';
 
@@ -18,6 +19,7 @@ class CreateRequestDraft {
     this.city = '',
     this.line1 = '',
     this.line2 = '',
+    this.idempotencyKey,
   });
 
   final int step;
@@ -31,6 +33,23 @@ class CreateRequestDraft {
   final String line1;
   final String line2;
 
+  /// `Idempotency-Key` da intenção "publicar este pedido": nasce no primeiro
+  /// envio, repete-se nos retries e morre com o rascunho (sucesso ou
+  /// alteração do conteúdo).
+  final String? idempotencyKey;
+
+  /// Mesmo conteúdo (ignora o passo do assistente e a chave).
+  bool sameContentAs(CreateRequestDraft other) =>
+      category == other.category &&
+      urgency == other.urgency &&
+      title == other.title &&
+      description == other.description &&
+      province == other.province &&
+      district == other.district &&
+      city == other.city &&
+      line1 == other.line1 &&
+      line2 == other.line2;
+
   CreateRequestDraft copyWith({
     int? step,
     Category? category,
@@ -43,6 +62,8 @@ class CreateRequestDraft {
     String? city,
     String? line1,
     String? line2,
+    String? idempotencyKey,
+    bool clearKey = false,
   }) => CreateRequestDraft(
     step: step ?? this.step,
     category: category ?? this.category,
@@ -54,6 +75,7 @@ class CreateRequestDraft {
     city: city ?? this.city,
     line1: line1 ?? this.line1,
     line2: line2 ?? this.line2,
+    idempotencyKey: clearKey ? null : idempotencyKey ?? this.idempotencyKey,
   );
 
   /// Corpo de `POST /v1/requests`. Só chamar com o rascunho validado.
@@ -81,14 +103,30 @@ class CreateRequestDraftController extends Notifier<CreateRequestDraft> {
   @override
   CreateRequestDraft build() => const CreateRequestDraft();
 
-  void update(CreateRequestDraft Function(CreateRequestDraft) change) =>
-      state = change(state);
+  /// Mudar o conteúdo é outra intenção: a chave anterior deixa de valer
+  /// (mudar só de passo não a altera).
+  void update(CreateRequestDraft Function(CreateRequestDraft) change) {
+    final next = change(state);
+    state = next.sameContentAs(state) ? next : next.copyWith(clearKey: true);
+  }
+
+  /// A chave para o envio em curso: gera-a no primeiro envio e devolve a
+  /// mesma nos retries.
+  String keyForSubmit() {
+    final existing = state.idempotencyKey;
+    if (existing != null) return existing;
+    final key = const Uuid().v4();
+    state = state.copyWith(idempotencyKey: key);
+    return key;
+  }
 
   /// Mudar de província limpa o distrito (pode não pertencer à nova).
   void setProvince(Province province) =>
-      state = state.copyWith(
-        province: province,
-        clearDistrict: province != state.province,
+      update(
+        (d) => d.copyWith(
+          province: province,
+          clearDistrict: province != d.province,
+        ),
       );
 
   void reset() => state = const CreateRequestDraft();

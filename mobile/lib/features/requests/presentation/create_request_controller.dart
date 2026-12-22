@@ -10,10 +10,17 @@ class CreateRequestController
   @override
   FutureOr<ServiceRequest?> build() => null;
 
-  Future<void> submit(CreateServiceRequest input) async {
+  /// [idempotencyKey]: a chave do rascunho (ver
+  /// `CreateRequestDraftController.keyForSubmit`), igual em cada retry.
+  Future<void> submit(
+    CreateServiceRequest input, {
+    required String idempotencyKey,
+  }) async {
     state = const AsyncValue.loading();
     state = await AsyncValue.guard(
-      () => ref.read(requestRepositoryProvider).createAndPublish(input),
+      () => ref
+          .read(requestRepositoryProvider)
+          .createAndPublish(input, idempotencyKey: idempotencyKey),
     );
   }
 }

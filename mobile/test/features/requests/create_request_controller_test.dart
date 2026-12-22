@@ -70,7 +70,7 @@ void main() {
       final controller = container.read(
         createRequestControllerProvider.notifier,
       );
-      await controller.submit(_input());
+      await controller.submit(_input(), idempotencyKey: 'k1');
 
       final state = container.read(createRequestControllerProvider);
       expect(state.hasValue, isTrue);
@@ -92,7 +92,7 @@ void main() {
       final controller = container.read(
         createRequestControllerProvider.notifier,
       );
-      await controller.submit(_input());
+      await controller.submit(_input(), idempotencyKey: 'k1');
 
       final state = container.read(createRequestControllerProvider);
       expect(state.hasError, isTrue);

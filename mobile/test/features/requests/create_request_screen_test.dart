@@ -188,6 +188,40 @@ void main() {
   });
 
   testWidgets(
+    'dois envios depois de uma falha usam a mesma Idempotency-Key',
+    (tester) async {
+      await pump(tester);
+      await pick(tester, 'categoryField', 'Canalização');
+      await next(tester);
+      await tester.enterText(
+        find.byKey(const Key('titleField')),
+        'Fuga de água',
+      );
+      await next(tester);
+      await fillAddressText(tester);
+      await pick(tester, 'provinceField', 'Gaza');
+      await pick(tester, 'districtField', 'Bilene');
+      await next(tester);
+
+      // setUp faz createRequest falhar: é a falha de rede a repetir.
+      await tester.tap(find.byKey(const Key('submitRequestButton')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('submitRequestButton')));
+      await tester.pumpAndSettle();
+
+      final keys = verify(
+        () => api.createRequest(
+          any(),
+          idempotencyKey: captureAny(named: 'idempotencyKey'),
+        ),
+      ).captured;
+      expect(keys, hasLength(2));
+      expect(keys[0], isNotEmpty);
+      expect(keys[0], keys[1]);
+    },
+  );
+
+  testWidgets(
     'caminho principal: rever e publicar envia regionCode, provinceCode e MZ',
     (tester) async {
       await pump(tester);

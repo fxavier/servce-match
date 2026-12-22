@@ -1,5 +1,4 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:uuid/uuid.dart';
 
 import '../../../core/network/dio_provider.dart';
 import '../../../core/network/generated/models/models.dart';
@@ -20,14 +19,17 @@ class RequestRepository {
 
   /// Cria o pedido em `DRAFT` e publica-o de imediato — no MVP o Cliente
   /// não gere rascunhos, só pedidos publicados (dispara o *matching*).
-  /// `createRequest` usa uma `Idempotency-Key` própria por submissão para
-  /// que reenvios (ex. um duplo toque, ou um retry de rede) não criem
-  /// pedidos duplicados.
-  Future<ServiceRequest> createAndPublish(CreateServiceRequest input) async {
+  /// A [idempotencyKey] é **uma por intenção** (a do rascunho): o chamador
+  /// reutiliza-a em cada nova tentativa, para que um retry depois de uma
+  /// falha de rede não crie pedidos duplicados.
+  Future<ServiceRequest> createAndPublish(
+    CreateServiceRequest input, {
+    required String idempotencyKey,
+  }) async {
     final api = _ref.read(serviMatchApiProvider);
     final draft = await api.createRequest(
       input,
-      idempotencyKey: const Uuid().v4(),
+      idempotencyKey: idempotencyKey,
     );
     return api.publishRequest(draft.id);
   }
