@@ -194,5 +194,17 @@
     }
   },
   "pickerSearchHint": "Pesquisar",
-  "pickerNoResults": "Sem resultados para esta pesquisa."
+  "pickerNoResults": "Sem resultados para esta pesquisa.",
+  "navHome": "Início",
+  "navDashboard": "Painel",
+  "navAccount": "Conta",
+  "accountTitle": "Conta",
+  "accountRoleCustomer": "Cliente",
+  "accountRoleProvider": "Prestador",
+  "accountAppearance": "Aparência",
+  "themeSystem": "Sistema",
+  "themeLight": "Claro",
+  "themeDark": "Escuro",
+  "accountSubscription": "Subscrição",
+  "accountSubscriptionHint": "Estado, pagador e pagamentos"
 }

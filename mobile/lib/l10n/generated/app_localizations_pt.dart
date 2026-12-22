@@ -422,4 +422,40 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get pickerNoResults => 'Sem resultados para esta pesquisa.';
+
+  @override
+  String get navHome => 'Início';
+
+  @override
+  String get navDashboard => 'Painel';
+
+  @override
+  String get navAccount => 'Conta';
+
+  @override
+  String get accountTitle => 'Conta';
+
+  @override
+  String get accountRoleCustomer => 'Cliente';
+
+  @override
+  String get accountRoleProvider => 'Prestador';
+
+  @override
+  String get accountAppearance => 'Aparência';
+
+  @override
+  String get themeSystem => 'Sistema';
+
+  @override
+  String get themeLight => 'Claro';
+
+  @override
+  String get themeDark => 'Escuro';
+
+  @override
+  String get accountSubscription => 'Subscrição';
+
+  @override
+  String get accountSubscriptionHint => 'Estado, pagador e pagamentos';
 }

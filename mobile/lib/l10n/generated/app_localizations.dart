@@ -813,6 +813,78 @@ abstract class AppLocalizations {
   /// In pt, this message translates to:
   /// **'Sem resultados para esta pesquisa.'**
   String get pickerNoResults;
+
+  /// No description provided for @navHome.
+  ///
+  /// In pt, this message translates to:
+  /// **'Início'**
+  String get navHome;
+
+  /// No description provided for @navDashboard.
+  ///
+  /// In pt, this message translates to:
+  /// **'Painel'**
+  String get navDashboard;
+
+  /// No description provided for @navAccount.
+  ///
+  /// In pt, this message translates to:
+  /// **'Conta'**
+  String get navAccount;
+
+  /// No description provided for @accountTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Conta'**
+  String get accountTitle;
+
+  /// No description provided for @accountRoleCustomer.
+  ///
+  /// In pt, this message translates to:
+  /// **'Cliente'**
+  String get accountRoleCustomer;
+
+  /// No description provided for @accountRoleProvider.
+  ///
+  /// In pt, this message translates to:
+  /// **'Prestador'**
+  String get accountRoleProvider;
+
+  /// No description provided for @accountAppearance.
+  ///
+  /// In pt, this message translates to:
+  /// **'Aparência'**
+  String get accountAppearance;
+
+  /// No description provided for @themeSystem.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sistema'**
+  String get themeSystem;
+
+  /// No description provided for @themeLight.
+  ///
+  /// In pt, this message translates to:
+  /// **'Claro'**
+  String get themeLight;
+
+  /// No description provided for @themeDark.
+  ///
+  /// In pt, this message translates to:
+  /// **'Escuro'**
+  String get themeDark;
+
+  /// No description provided for @accountSubscription.
+  ///
+  /// In pt, this message translates to:
+  /// **'Subscrição'**
+  String get accountSubscription;
+
+  /// No description provided for @accountSubscriptionHint.
+  ///
+  /// In pt, this message translates to:
+  /// **'Estado, pagador e pagamentos'**
+  String get accountSubscriptionHint;
 }
 
 class _AppLocalizationsDelegate
