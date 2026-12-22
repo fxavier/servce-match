@@ -72,6 +72,44 @@ class PaginatedController<T> extends ChangeNotifier {
   /// offline); sem dados, passa a [PaginatedStatus.error].
   Future<void> refresh() => _loadFirst(showLoading: _items.isEmpty);
 
+  bool _merging = false;
+
+  /// Busca a primeira página e **junta-a** ao que já está carregado, sem
+  /// descartar páginas mais antigas nem o cursor: os itens com o mesmo
+  /// [idOf] são substituídos no sítio, os novos entram à frente (pela ordem
+  /// da página). É o refresco do polling (chat, caixa de entrada): quem já
+  /// carregou páginas antigas não perde a posição nem as páginas.
+  ///
+  /// Sem nada carregado equivale a [load]. Falhar, ou ser ultrapassado por um
+  /// [load]/[refresh], não altera nada. Idempotente enquanto corre. Só notifica
+  /// se algo mudou, comparando itens por `==` (modelos freezed: igualdade por
+  /// valor).
+  Future<void> mergeFirstPage(Object Function(T item) idOf) async {
+    if (_status != PaginatedStatus.data) return load();
+    if (_merging) return;
+    _merging = true;
+    final generation = _generation;
+    try {
+      final page = await fetchPage(null);
+      if (_stale(generation)) return;
+      final fresh = {for (final item in page.items) idOf(item): item};
+      final existing = {for (final item in _items) idOf(item)};
+      final merged = [
+        for (final item in page.items)
+          if (!existing.contains(idOf(item))) item,
+        for (final item in _items) fresh[idOf(item)] ?? item,
+      ];
+      if (!listEquals(merged, _items)) {
+        _items = List.unmodifiable(merged);
+        _notify();
+      }
+    } catch (_) {
+      // Refresco em segundo plano: falhar não incomoda nem apaga nada.
+    } finally {
+      _merging = false;
+    }
+  }
+
   Future<void> _loadFirst({required bool showLoading}) async {
     final generation = ++_generation;
     _loadingMore = false;

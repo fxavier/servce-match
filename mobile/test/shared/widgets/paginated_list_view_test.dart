@@ -192,6 +192,110 @@ void main() {
     expect(find.text('Versão 2'), findsOneWidget);
   });
 
+  group('mergeFirstPage', () {
+    PageResult<(String, String)> page(
+      List<List<String>> items, {
+      String? next,
+    }) => PageResult(
+      items: [
+        for (final i in items) (i[0], i[1]),
+      ],
+      nextCursor: next,
+    );
+
+    test(
+      'substitui por id, põe os novos à frente e mantém as páginas antigas',
+      () async {
+        var head = page([
+          ['m3', 'c'],
+          ['m2', 'b'],
+        ], next: 'older');
+        final c = PaginatedController<(String, String)>(
+          fetchPage: (cursor) async => cursor == null
+              ? head
+              : page([
+                  ['m1', 'a'],
+                ]),
+        );
+        await c.initialLoad;
+        await c.loadMore(); // página antiga carregada: m3 m2 m1
+        expect(c.items.map((m) => m.$1), ['m3', 'm2', 'm1']);
+
+        head = page([
+          ['m5', 'e'],
+          ['m4', 'd'],
+          ['m3', 'c!'], // editado
+        ], next: 'older');
+        var notified = 0;
+        c.addListener(() => notified++);
+        await c.mergeFirstPage((m) => m.$1);
+
+        expect(c.items.map((m) => '${m.$1}${m.$2}'), [
+          'm5e',
+          'm4d',
+          'm3c!',
+          'm2b',
+          'm1a',
+        ]);
+        expect(c.hasMore, isFalse, reason: 'o cursor da última página mantém-se');
+        expect(notified, 1);
+        c.dispose();
+      },
+    );
+
+    test('sem alterações não notifica; falha não apaga nada', () async {
+      var fail = false;
+      final c = PaginatedController<(String, String)>(
+        fetchPage: (_) async {
+          if (fail) throw const OfflineException();
+          return page([
+            ['m1', 'a'],
+          ], next: 'x');
+        },
+      );
+      await c.initialLoad;
+      var notified = 0;
+      c.addListener(() => notified++);
+
+      await c.mergeFirstPage((m) => m.$1);
+      expect(notified, 0);
+
+      fail = true;
+      await c.mergeFirstPage((m) => m.$1);
+      expect(c.items, hasLength(1));
+      expect(c.status, PaginatedStatus.data);
+      expect(c.hasMore, isTrue);
+      c.dispose();
+    });
+
+    testWidgets('na lista, as páginas antigas e a posição sobrevivem', (
+      tester,
+    ) async {
+      var head = 0;
+      final c = PaginatedController<String>(
+        fetchPage: (cursor) async => cursor == null
+            ? PageResult(
+                items: [for (var i = 12; i > 0; i--) 'Item ${i + head}'],
+                nextCursor: 'old',
+              )
+            : const PageResult(items: ['Antigo 1', 'Antigo 2']),
+      );
+      addTearDown(c.dispose);
+      await pumpApp(tester, _list((_) async => _page(0, 0), controller: c));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text('Antigo 2'), 200);
+      await tester.pumpAndSettle();
+
+      head = 1; // chega uma mensagem nova
+      await c.mergeFirstPage((s) => s);
+      await tester.pumpAndSettle();
+
+      expect(c.items, contains('Antigo 2'));
+      expect(c.items.first, 'Item 13');
+      expect(find.text('Antigo 2'), findsOneWidget, reason: 'continua à vista');
+    });
+  });
+
   group('PaginatedController', () {
     test('loadMore é idempotente enquanto há um pedido em curso', () async {
       final gate = Completer<PageResult<int>>();

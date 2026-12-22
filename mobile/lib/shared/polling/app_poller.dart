@@ -104,7 +104,13 @@ class AppPoller with WidgetsBindingObserver {
 /// final messagesProvider = ChangeNotifierProvider.autoDispose
 ///     .family<PaginatedController<Message>, String>((ref, id) {
 ///   final c = PaginatedController<Message>(fetchPage: ...);
-///   pollWhileAlive(ref, interval: pollInterval, callback: c.refresh);
+///   // mergeFirstPage (não refresh): junta as mensagens novas sem perder as
+///   // páginas antigas já carregadas nem a posição de scroll.
+///   pollWhileAlive(
+///     ref,
+///     interval: pollInterval,
+///     callback: () => c.mergeFirstPage((m) => m.id),
+///   );
 ///   return c;
 /// });
 /// ```

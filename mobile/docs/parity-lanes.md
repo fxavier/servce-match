@@ -103,12 +103,21 @@ ficheiros gerados, volta a correr o comando; nunca resolvas à mão.
   offline, server (`correlationId`). `ErrorState` já os usa.
 * `StatusBadge.request/.proposal/.subscription/.booking/.chargeAttempt`.
 * `AppPoller` / `Polling` / `pollWhileAlive` (`lib/shared/polling/`): só com a
-  app em primeiro plano; `Duration.zero` desativa nos testes.
+  app em primeiro plano; `Duration.zero` desativa nos testes. Para refrescar
+  uma lista paginada (chat, caixa de entrada) usa
+  `controller.mergeFirstPage((item) => item.id)` — **não** `refresh()`, que
+  recomeça e descarta as páginas antigas já carregadas. O merge substitui no
+  sítio os itens com o mesmo id, põe os novos à frente e mantém o resto e o
+  cursor.
 * `SignedUploader` (`lib/core/network/signed_upload.dart`): `PUT` ao URL
   pré-assinado sem token, devolve o `imageId`. `image_picker` já está no
   `pubspec.yaml`.
 * `ServiMatchApi` cobre todas as operações não-admin do contrato; parâmetros
-  `status` em query são `String` (`RequestStatus.wireValue`).
+  `status` em query são `String`: obtém-nos com `RequestStatus.outboundValue`
+  (recusa `unknown` com `ArgumentError`). Os enums têm `wireValue` como fonte
+  única (JSON e query); enviar um `unknown` num corpo também lança
+  `ArgumentError` (dentro de `DioException.error`). Corpos de pedido omitem
+  campos opcionais ausentes; datas de pedido saem em UTC com `Z`.
 
 ## Testes
 
