@@ -36,7 +36,11 @@ class MyProposalsScreen extends ConsumerWidget {
               itemBuilder:
                   (context, proposal, _) => MyProposalCard(proposal: proposal),
               errorBuilder:
-                  (context, error, retry) => providerErrorView(error, retry),
+                  (context, error, retry) => providerErrorView(
+                    error,
+                    retry,
+                    onGateReturn: () => ref.invalidate(myProposalsProvider),
+                  ),
               empty: EmptyState(
                 title: l10n.provider_work_mine_empty_title,
                 description: l10n.provider_work_mine_empty_message,
