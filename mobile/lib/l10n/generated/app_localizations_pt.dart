@@ -943,6 +943,169 @@ class AppLocalizationsPt extends AppLocalizations {
       'Tens alterações por guardar. Ao recarregar, perdem-se.';
 
   @override
+  String get provider_work_tab_requests => 'Pedidos';
+
+  @override
+  String get provider_work_tab_proposals => 'Propostas';
+
+  @override
+  String get provider_work_inbox_title => 'Pedidos elegíveis';
+
+  @override
+  String get provider_work_inbox_empty_title =>
+      'Sem pedidos elegíveis de momento';
+
+  @override
+  String get provider_work_inbox_empty_message =>
+      'Assim que houver um pedido novo na tua categoria e zona, aparece aqui.';
+
+  @override
+  String provider_work_published_at(String date) {
+    return 'Publicado $date';
+  }
+
+  @override
+  String provider_work_proposal_count(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count propostas',
+      one: '1 proposta',
+      zero: 'Sem propostas',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get provider_work_zone_unknown => 'Zona não indicada';
+
+  @override
+  String get provider_work_detail_title => 'Pedido';
+
+  @override
+  String get provider_work_detail_zone => 'Zona';
+
+  @override
+  String get provider_work_detail_zone_note =>
+      'Só mostramos a zona do pedido, não a morada exata.';
+
+  @override
+  String get provider_work_detail_description => 'Descrição';
+
+  @override
+  String get provider_work_detail_urgency => 'Urgência';
+
+  @override
+  String get provider_work_detail_photos => 'Fotografias';
+
+  @override
+  String get provider_work_detail_photo_label => 'Fotografia do pedido';
+
+  @override
+  String get provider_work_send_cta => 'Enviar orçamento';
+
+  @override
+  String get provider_work_send_title => 'Enviar orçamento';
+
+  @override
+  String provider_work_send_request_label(String title) {
+    return 'Pedido: $title';
+  }
+
+  @override
+  String get provider_work_send_price_label => 'Preço (MZN)';
+
+  @override
+  String get provider_work_send_price_hint => 'Ex.: 1500,00';
+
+  @override
+  String get provider_work_send_price_invalid =>
+      'Introduz um preço válido, por exemplo 1500,00.';
+
+  @override
+  String get provider_work_send_description_label => 'Descrição do orçamento';
+
+  @override
+  String get provider_work_send_description_required =>
+      'Descreve o que está incluído no orçamento.';
+
+  @override
+  String get provider_work_send_lead_time_label => 'Prazo estimado (dias)';
+
+  @override
+  String get provider_work_send_lead_time_invalid =>
+      'Indica um número de dias inteiro, por exemplo 3.';
+
+  @override
+  String get provider_work_send_valid_until_label => 'Válido até (opcional)';
+
+  @override
+  String get provider_work_send_valid_until_none => 'Sem data limite';
+
+  @override
+  String get provider_work_send_valid_until_clear => 'Remover data limite';
+
+  @override
+  String get provider_work_send_preview_action => 'Pré-visualizar';
+
+  @override
+  String get provider_work_send_preview_title => 'Assim vê o cliente';
+
+  @override
+  String get provider_work_send_preview_provider_fallback => 'O teu perfil';
+
+  @override
+  String provider_work_send_preview_valid_until(String date) {
+    return 'Válido até $date';
+  }
+
+  @override
+  String get provider_work_send_edit => 'Editar';
+
+  @override
+  String get provider_work_send_submit => 'Enviar orçamento';
+
+  @override
+  String get provider_work_send_sent => 'Orçamento enviado.';
+
+  @override
+  String get provider_work_mine_title => 'As minhas propostas';
+
+  @override
+  String get provider_work_mine_empty_title => 'Ainda sem propostas enviadas';
+
+  @override
+  String get provider_work_mine_empty_message =>
+      'As propostas que enviares aparecem aqui com o respetivo estado.';
+
+  @override
+  String get provider_work_mine_request_fallback => 'Pedido sem título';
+
+  @override
+  String provider_work_mine_sent_at(String date) {
+    return 'Enviada $date';
+  }
+
+  @override
+  String provider_work_mine_valid_until(String date) {
+    return 'Válida até $date';
+  }
+
+  @override
+  String get provider_work_gate_title =>
+      'Subscrição inativa ou perfil por aprovar';
+
+  @override
+  String get provider_work_gate_message =>
+      'Para ver pedidos e enviar orçamentos, o teu perfil tem de estar aprovado e a subscrição ativa.';
+
+  @override
+  String get provider_work_gate_subscription_action => 'Ver a subscrição';
+
+  @override
+  String get provider_work_gate_profile_action => 'Ver o meu perfil';
+
+  @override
   String get search_title => 'Encontrar prestadores';
 
   @override

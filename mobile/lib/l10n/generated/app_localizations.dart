@@ -1672,6 +1672,276 @@ abstract class AppLocalizations {
   /// **'Tens alterações por guardar. Ao recarregar, perdem-se.'**
   String get provider_profile_reload_message;
 
+  /// No description provided for @provider_work_tab_requests.
+  ///
+  /// In pt, this message translates to:
+  /// **'Pedidos'**
+  String get provider_work_tab_requests;
+
+  /// No description provided for @provider_work_tab_proposals.
+  ///
+  /// In pt, this message translates to:
+  /// **'Propostas'**
+  String get provider_work_tab_proposals;
+
+  /// No description provided for @provider_work_inbox_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Pedidos elegíveis'**
+  String get provider_work_inbox_title;
+
+  /// No description provided for @provider_work_inbox_empty_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sem pedidos elegíveis de momento'**
+  String get provider_work_inbox_empty_title;
+
+  /// No description provided for @provider_work_inbox_empty_message.
+  ///
+  /// In pt, this message translates to:
+  /// **'Assim que houver um pedido novo na tua categoria e zona, aparece aqui.'**
+  String get provider_work_inbox_empty_message;
+
+  /// No description provided for @provider_work_published_at.
+  ///
+  /// In pt, this message translates to:
+  /// **'Publicado {date}'**
+  String provider_work_published_at(String date);
+
+  /// No description provided for @provider_work_proposal_count.
+  ///
+  /// In pt, this message translates to:
+  /// **'{count, plural, =0{Sem propostas} one{1 proposta} other{{count} propostas}}'**
+  String provider_work_proposal_count(int count);
+
+  /// No description provided for @provider_work_zone_unknown.
+  ///
+  /// In pt, this message translates to:
+  /// **'Zona não indicada'**
+  String get provider_work_zone_unknown;
+
+  /// No description provided for @provider_work_detail_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Pedido'**
+  String get provider_work_detail_title;
+
+  /// No description provided for @provider_work_detail_zone.
+  ///
+  /// In pt, this message translates to:
+  /// **'Zona'**
+  String get provider_work_detail_zone;
+
+  /// No description provided for @provider_work_detail_zone_note.
+  ///
+  /// In pt, this message translates to:
+  /// **'Só mostramos a zona do pedido, não a morada exata.'**
+  String get provider_work_detail_zone_note;
+
+  /// No description provided for @provider_work_detail_description.
+  ///
+  /// In pt, this message translates to:
+  /// **'Descrição'**
+  String get provider_work_detail_description;
+
+  /// No description provided for @provider_work_detail_urgency.
+  ///
+  /// In pt, this message translates to:
+  /// **'Urgência'**
+  String get provider_work_detail_urgency;
+
+  /// No description provided for @provider_work_detail_photos.
+  ///
+  /// In pt, this message translates to:
+  /// **'Fotografias'**
+  String get provider_work_detail_photos;
+
+  /// No description provided for @provider_work_detail_photo_label.
+  ///
+  /// In pt, this message translates to:
+  /// **'Fotografia do pedido'**
+  String get provider_work_detail_photo_label;
+
+  /// No description provided for @provider_work_send_cta.
+  ///
+  /// In pt, this message translates to:
+  /// **'Enviar orçamento'**
+  String get provider_work_send_cta;
+
+  /// No description provided for @provider_work_send_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Enviar orçamento'**
+  String get provider_work_send_title;
+
+  /// No description provided for @provider_work_send_request_label.
+  ///
+  /// In pt, this message translates to:
+  /// **'Pedido: {title}'**
+  String provider_work_send_request_label(String title);
+
+  /// No description provided for @provider_work_send_price_label.
+  ///
+  /// In pt, this message translates to:
+  /// **'Preço (MZN)'**
+  String get provider_work_send_price_label;
+
+  /// No description provided for @provider_work_send_price_hint.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ex.: 1500,00'**
+  String get provider_work_send_price_hint;
+
+  /// No description provided for @provider_work_send_price_invalid.
+  ///
+  /// In pt, this message translates to:
+  /// **'Introduz um preço válido, por exemplo 1500,00.'**
+  String get provider_work_send_price_invalid;
+
+  /// No description provided for @provider_work_send_description_label.
+  ///
+  /// In pt, this message translates to:
+  /// **'Descrição do orçamento'**
+  String get provider_work_send_description_label;
+
+  /// No description provided for @provider_work_send_description_required.
+  ///
+  /// In pt, this message translates to:
+  /// **'Descreve o que está incluído no orçamento.'**
+  String get provider_work_send_description_required;
+
+  /// No description provided for @provider_work_send_lead_time_label.
+  ///
+  /// In pt, this message translates to:
+  /// **'Prazo estimado (dias)'**
+  String get provider_work_send_lead_time_label;
+
+  /// No description provided for @provider_work_send_lead_time_invalid.
+  ///
+  /// In pt, this message translates to:
+  /// **'Indica um número de dias inteiro, por exemplo 3.'**
+  String get provider_work_send_lead_time_invalid;
+
+  /// No description provided for @provider_work_send_valid_until_label.
+  ///
+  /// In pt, this message translates to:
+  /// **'Válido até (opcional)'**
+  String get provider_work_send_valid_until_label;
+
+  /// No description provided for @provider_work_send_valid_until_none.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sem data limite'**
+  String get provider_work_send_valid_until_none;
+
+  /// No description provided for @provider_work_send_valid_until_clear.
+  ///
+  /// In pt, this message translates to:
+  /// **'Remover data limite'**
+  String get provider_work_send_valid_until_clear;
+
+  /// No description provided for @provider_work_send_preview_action.
+  ///
+  /// In pt, this message translates to:
+  /// **'Pré-visualizar'**
+  String get provider_work_send_preview_action;
+
+  /// No description provided for @provider_work_send_preview_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Assim vê o cliente'**
+  String get provider_work_send_preview_title;
+
+  /// No description provided for @provider_work_send_preview_provider_fallback.
+  ///
+  /// In pt, this message translates to:
+  /// **'O teu perfil'**
+  String get provider_work_send_preview_provider_fallback;
+
+  /// No description provided for @provider_work_send_preview_valid_until.
+  ///
+  /// In pt, this message translates to:
+  /// **'Válido até {date}'**
+  String provider_work_send_preview_valid_until(String date);
+
+  /// No description provided for @provider_work_send_edit.
+  ///
+  /// In pt, this message translates to:
+  /// **'Editar'**
+  String get provider_work_send_edit;
+
+  /// No description provided for @provider_work_send_submit.
+  ///
+  /// In pt, this message translates to:
+  /// **'Enviar orçamento'**
+  String get provider_work_send_submit;
+
+  /// No description provided for @provider_work_send_sent.
+  ///
+  /// In pt, this message translates to:
+  /// **'Orçamento enviado.'**
+  String get provider_work_send_sent;
+
+  /// No description provided for @provider_work_mine_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'As minhas propostas'**
+  String get provider_work_mine_title;
+
+  /// No description provided for @provider_work_mine_empty_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ainda sem propostas enviadas'**
+  String get provider_work_mine_empty_title;
+
+  /// No description provided for @provider_work_mine_empty_message.
+  ///
+  /// In pt, this message translates to:
+  /// **'As propostas que enviares aparecem aqui com o respetivo estado.'**
+  String get provider_work_mine_empty_message;
+
+  /// No description provided for @provider_work_mine_request_fallback.
+  ///
+  /// In pt, this message translates to:
+  /// **'Pedido sem título'**
+  String get provider_work_mine_request_fallback;
+
+  /// No description provided for @provider_work_mine_sent_at.
+  ///
+  /// In pt, this message translates to:
+  /// **'Enviada {date}'**
+  String provider_work_mine_sent_at(String date);
+
+  /// No description provided for @provider_work_mine_valid_until.
+  ///
+  /// In pt, this message translates to:
+  /// **'Válida até {date}'**
+  String provider_work_mine_valid_until(String date);
+
+  /// No description provided for @provider_work_gate_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Subscrição inativa ou perfil por aprovar'**
+  String get provider_work_gate_title;
+
+  /// No description provided for @provider_work_gate_message.
+  ///
+  /// In pt, this message translates to:
+  /// **'Para ver pedidos e enviar orçamentos, o teu perfil tem de estar aprovado e a subscrição ativa.'**
+  String get provider_work_gate_message;
+
+  /// No description provided for @provider_work_gate_subscription_action.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ver a subscrição'**
+  String get provider_work_gate_subscription_action;
+
+  /// No description provided for @provider_work_gate_profile_action.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ver o meu perfil'**
+  String get provider_work_gate_profile_action;
+
   /// No description provided for @search_title.
   ///
   /// In pt, this message translates to:

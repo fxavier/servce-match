@@ -1,3 +1,95 @@
 {
-  "@@locale": "pt"
+  "@@locale": "pt",
+  "provider_work_tab_requests": "Pedidos",
+  "provider_work_tab_proposals": "Propostas",
+
+  "provider_work_inbox_title": "Pedidos elegíveis",
+  "provider_work_inbox_empty_title": "Sem pedidos elegíveis de momento",
+  "provider_work_inbox_empty_message": "Assim que houver um pedido novo na tua categoria e zona, aparece aqui.",
+  "provider_work_published_at": "Publicado {date}",
+  "@provider_work_published_at": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "provider_work_proposal_count": "{count, plural, =0{Sem propostas} one{1 proposta} other{{count} propostas}}",
+  "@provider_work_proposal_count": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "provider_work_zone_unknown": "Zona não indicada",
+
+  "provider_work_detail_title": "Pedido",
+  "provider_work_detail_zone": "Zona",
+  "provider_work_detail_zone_note": "Só mostramos a zona do pedido, não a morada exata.",
+  "provider_work_detail_description": "Descrição",
+  "provider_work_detail_urgency": "Urgência",
+  "provider_work_detail_photos": "Fotografias",
+  "provider_work_detail_photo_label": "Fotografia do pedido",
+  "provider_work_send_cta": "Enviar orçamento",
+
+  "provider_work_send_title": "Enviar orçamento",
+  "provider_work_send_request_label": "Pedido: {title}",
+  "@provider_work_send_request_label": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "provider_work_send_price_label": "Preço (MZN)",
+  "provider_work_send_price_hint": "Ex.: 1500,00",
+  "provider_work_send_price_invalid": "Introduz um preço válido, por exemplo 1500,00.",
+  "provider_work_send_description_label": "Descrição do orçamento",
+  "provider_work_send_description_required": "Descreve o que está incluído no orçamento.",
+  "provider_work_send_lead_time_label": "Prazo estimado (dias)",
+  "provider_work_send_lead_time_invalid": "Indica um número de dias inteiro, por exemplo 3.",
+  "provider_work_send_valid_until_label": "Válido até (opcional)",
+  "provider_work_send_valid_until_none": "Sem data limite",
+  "provider_work_send_valid_until_clear": "Remover data limite",
+  "provider_work_send_preview_action": "Pré-visualizar",
+  "provider_work_send_preview_title": "Assim vê o cliente",
+  "provider_work_send_preview_provider_fallback": "O teu perfil",
+  "provider_work_send_preview_valid_until": "Válido até {date}",
+  "@provider_work_send_preview_valid_until": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "provider_work_send_edit": "Editar",
+  "provider_work_send_submit": "Enviar orçamento",
+  "provider_work_send_sent": "Orçamento enviado.",
+
+  "provider_work_mine_title": "As minhas propostas",
+  "provider_work_mine_empty_title": "Ainda sem propostas enviadas",
+  "provider_work_mine_empty_message": "As propostas que enviares aparecem aqui com o respetivo estado.",
+  "provider_work_mine_request_fallback": "Pedido sem título",
+  "provider_work_mine_sent_at": "Enviada {date}",
+  "@provider_work_mine_sent_at": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "provider_work_mine_valid_until": "Válida até {date}",
+  "@provider_work_mine_valid_until": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+
+  "provider_work_gate_title": "Subscrição inativa ou perfil por aprovar",
+  "provider_work_gate_message": "Para ver pedidos e enviar orçamentos, o teu perfil tem de estar aprovado e a subscrição ativa.",
+  "provider_work_gate_subscription_action": "Ver a subscrição",
+  "provider_work_gate_profile_action": "Ver o meu perfil"
 }
