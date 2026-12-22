@@ -1,3 +1,102 @@
 {
-  "@@locale": "pt"
+  "@@locale": "pt",
+  "customer_flow_tab": "Pedidos",
+  "customer_flow_my_requests_title": "Os meus pedidos",
+  "customer_flow_new_request_action": "Publicar um pedido",
+  "customer_flow_filter_label": "Filtrar por estado",
+  "customer_flow_filter_all": "Todos",
+  "customer_flow_empty_title": "Ainda não tens pedidos",
+  "customer_flow_empty_message": "Publica o teu primeiro pedido e recebe orçamentos de prestadores.",
+  "customer_flow_empty_cta": "Publicar um pedido",
+  "customer_flow_empty_filtered_title": "Sem pedidos para este filtro",
+  "customer_flow_empty_filtered_message": "Experimenta outro estado ou volta a ver todos.",
+  "customer_flow_empty_filtered_cta": "Ver todos",
+  "customer_flow_request_created": "Criado {date}",
+  "@customer_flow_request_created": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "customer_flow_sort_label": "Ordenar por",
+  "customer_flow_sort_price": "Preço",
+  "customer_flow_sort_lead_time": "Prazo",
+  "customer_flow_sort_rating": "Avaliação",
+  "customer_flow_accept_action": "Aceitar",
+  "customer_flow_accept_title": "Aceitar esta proposta?",
+  "customer_flow_accept_message": "As restantes propostas deste pedido deixam de estar disponíveis.",
+  "customer_flow_accept_confirm": "Aceitar proposta",
+  "customer_flow_accept_success": "Proposta aceite. O prestador foi informado.",
+  "customer_flow_accept_summary_provider": "Prestador",
+  "customer_flow_accept_summary_price": "Preço",
+  "customer_flow_accept_summary_lead_time": "Prazo",
+  "customer_flow_accept_failed_title": "Não foi possível aceitar a proposta",
+  "customer_flow_booking_title": "Marcação",
+  "customer_flow_booking_eyebrow": "Serviço",
+  "customer_flow_booking_provider": "Com {name}",
+  "@customer_flow_booking_provider": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "customer_flow_booking_start": "Início previsto: {date}",
+  "@customer_flow_booking_start": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "customer_flow_booking_end": "Fim previsto: {date}",
+  "@customer_flow_booking_end": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "customer_flow_booking_completed_at": "Concluída em {date}",
+  "@customer_flow_booking_completed_at": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "customer_flow_complete_action": "Concluir serviço",
+  "customer_flow_complete_title": "Concluir o serviço?",
+  "customer_flow_complete_message": "Confirma que o serviço foi realizado. Depois podes avaliar o prestador.",
+  "customer_flow_complete_confirm": "Concluir",
+  "customer_flow_complete_success": "Serviço concluído.",
+  "customer_flow_complete_failed_title": "Não foi possível concluir o serviço",
+  "customer_flow_review_action": "Avaliar",
+  "customer_flow_review_title": "Avaliar prestador",
+  "customer_flow_review_heading": "Como correu com {name}?",
+  "@customer_flow_review_heading": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "customer_flow_review_rating_label": "Avaliação",
+  "customer_flow_review_star": "{count, plural, one{1 estrela} other{{count} estrelas}}",
+  "@customer_flow_review_star": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "customer_flow_review_comment_label": "Comentário (opcional)",
+  "customer_flow_review_submit": "Enviar avaliação",
+  "customer_flow_review_not_ready": "Esta marcação ainda não pode ser avaliada. Só é possível avaliar depois de concluída.",
+  "customer_flow_review_done_title": "Obrigado pela avaliação!",
+  "customer_flow_review_done_message": "A tua opinião ajuda outros clientes a escolher.",
+  "customer_flow_review_done_cta": "Voltar aos meus pedidos",
+  "customer_flow_review_already": "Já avaliaste esta marcação.",
+  "customer_flow_review_failed_title": "Não foi possível enviar a avaliação"
 }
