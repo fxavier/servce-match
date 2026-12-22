@@ -11,6 +11,18 @@ void main() {
     expect(text, contains('MTn'));
   });
 
+  // Mesmos casos de `web/site/src/lib/money.test.ts` (ADR-0017): só agrupa
+  // a partir de 5 dígitos inteiros.
+  test('formatMoney: agrupamento como o web e o CLDR pt', () {
+    String plain(int cents) =>
+        formatMoney(cents, 'MZN').replaceAll(RegExp('[  ]'), ' ');
+    expect(plain(50000), '500,00 MTn');
+    expect(plain(120000), '1200,00 MTn');
+    expect(plain(999999), '9999,99 MTn');
+    expect(plain(1234550), '12 345,50 MTn');
+    expect(plain(1), '0,01 MTn');
+  });
+
   test('formatMoney: outra moeda não usa o símbolo MTn', () {
     expect(formatMoney(100, 'USD'), isNot(contains('MTn')));
   });

@@ -18,11 +18,19 @@ const String kMarketTimeZone = 'Africa/Maputo';
 const Duration kMarketUtcOffset = Duration(hours: 2);
 
 /// Formata um valor em cêntimos (`amountCents`) na moeda [currency].
-String formatMoney(int amountCents, String currency) => NumberFormat.currency(
-  locale: kMarketLocale,
-  name: currency,
-  symbol: currency == kMarketCurrency ? kMarketCurrencySymbol : null,
-).format(amountCents / 100);
+///
+/// O CLDR de `pt` tem `minimumGroupingDigits = 2`: não agrupa milhares com
+/// 4 dígitos (`1200,00 MTn`, mas `12 345,50 MTn` — ADR-0017, igual ao web).
+/// Os dados do `intl` não aplicam essa regra, por isso aplica-se aqui.
+String formatMoney(int amountCents, String currency) {
+  final format = NumberFormat.currency(
+    locale: kMarketLocale,
+    name: currency,
+    symbol: currency == kMarketCurrency ? kMarketCurrencySymbol : null,
+  );
+  if (amountCents.abs() < 1000000) format.turnOffGrouping();
+  return format.format(amountCents / 100);
+}
 
 /// Formata um instante UTC na hora de Maputo. Requer
 /// `initializeDateFormatting(kMarketLocale)` prévio (feito em `main`).
