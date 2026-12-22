@@ -885,6 +885,18 @@ abstract class AppLocalizations {
   /// In pt, this message translates to:
   /// **'Estado, pagador e pagamentos'**
   String get accountSubscriptionHint;
+
+  /// No description provided for @versionUpdateLater.
+  ///
+  /// In pt, this message translates to:
+  /// **'Agora não'**
+  String get versionUpdateLater;
+
+  /// No description provided for @versionUpdateShort.
+  ///
+  /// In pt, this message translates to:
+  /// **'Atualizar'**
+  String get versionUpdateShort;
 }
 
 class _AppLocalizationsDelegate

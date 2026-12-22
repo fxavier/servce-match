@@ -458,4 +458,10 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get accountSubscriptionHint => 'Estado, pagador e pagamentos';
+
+  @override
+  String get versionUpdateLater => 'Agora não';
+
+  @override
+  String get versionUpdateShort => 'Atualizar';
 }

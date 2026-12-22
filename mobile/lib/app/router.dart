@@ -12,6 +12,7 @@ import '../features/home/presentation/home_screen.dart';
 import '../features/proposals/presentation/proposals_screen.dart';
 import '../features/requests/presentation/create_request_screen.dart';
 import '../features/subscription/presentation/subscription_screen.dart';
+import '../shared/widgets/brand_splash.dart';
 import 'app_shell.dart';
 
 /// Deep link para o ecrã de propostas de um pedido — reutilizável por um
@@ -52,7 +53,8 @@ final goRouterProvider = Provider<GoRouter>((ref) {
         ),
       GoRoute(
         path: '/splash',
-        builder: (context, state) => const _SplashPlaceholder(),
+        // Enquanto o AuthController restaura a sessão do secure storage.
+        builder: (context, state) => const BrandSplash(),
       ),
       GoRoute(
         path: '/login',
@@ -100,15 +102,3 @@ final goRouterProvider = Provider<GoRouter>((ref) {
     ],
   );
 });
-
-/// Enquanto `AuthController` restaura a sessão a partir do secure storage.
-/// A app já mostra este *splash* dentro do `VersionGate` (que tem o seu
-/// próprio *loading*); este cobre o intervalo seguinte, mais curto.
-class _SplashPlaceholder extends StatelessWidget {
-  const _SplashPlaceholder();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Scaffold(body: Center(child: CircularProgressIndicator()));
-  }
-}

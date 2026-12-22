@@ -206,5 +206,7 @@
   "themeLight": "Claro",
   "themeDark": "Escuro",
   "accountSubscription": "Subscrição",
-  "accountSubscriptionHint": "Estado, pagador e pagamentos"
+  "accountSubscriptionHint": "Estado, pagador e pagamentos",
+  "versionUpdateLater": "Agora não",
+  "versionUpdateShort": "Atualizar"
 }
