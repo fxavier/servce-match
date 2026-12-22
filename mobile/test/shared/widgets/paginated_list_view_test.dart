@@ -292,7 +292,26 @@ void main() {
       c.dispose();
     });
 
-    test('sem sobreposição mas sem mais páginas: junta', () async {
+    test('lista inicial vazia: adota a página e o seu cursor', () async {
+      var head = page([]);
+      final c = PaginatedController<(String, String)>(
+        fetchPage: (_) async => head,
+      );
+      await c.initialLoad;
+      expect(c.items, isEmpty);
+
+      head = page([
+        ['m2', 'b'],
+        ['m1', 'a'],
+      ], next: 'older');
+      await c.mergeFirstPage((m) => m.$1);
+
+      expect(c.items.map((m) => m.$1), ['m2', 'm1']);
+      expect(c.nextCursor, 'older');
+      c.dispose();
+    });
+
+    test('sem sobreposição mesmo sem mais páginas: substitui', () async {
       var head = page([
         ['m1', 'a'],
       ]);
@@ -304,7 +323,7 @@ void main() {
         ['m2', 'b'],
       ]);
       await c.mergeFirstPage((m) => m.$1);
-      expect(c.items.map((m) => m.$1), ['m2', 'm1']);
+      expect(c.items.map((m) => m.$1), ['m2']);
       c.dispose();
     });
 

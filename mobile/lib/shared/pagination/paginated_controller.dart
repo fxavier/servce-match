@@ -84,7 +84,10 @@ class PaginatedController<T> extends ChangeNotifier {
   /// da página). É o refresco do polling (chat, caixa de entrada): quem já
   /// carregou páginas antigas não perde a posição nem as páginas.
   ///
-  /// Sem nada carregado equivale a [load]. Falhar, ou ser ultrapassado por um
+  /// **Só para listas ordenadas por criação** (mensagens de chat). Listas
+  /// reordenadas por atividade (conversas, caixa de entrada) refrescam com
+  /// [refresh]. Sem sobreposição com o carregado, recomeça (adota a página e o
+  /// seu cursor). Sem nada carregado equivale a [load]. Falhar, ou ser ultrapassado por um
   /// [load]/[refresh], não altera nada. Idempotente enquanto corre. Só notifica
   /// se algo mudou, comparando itens por `==` (modelos freezed: igualdade por
   /// valor).
@@ -98,12 +101,10 @@ class PaginatedController<T> extends ChangeNotifier {
       if (_stale(generation)) return;
       final fresh = {for (final item in page.items) idOf(item): item};
       final existing = {for (final item in _items) idOf(item)};
-      // Sem sobreposição e com mais páginas: chegou mais do que uma página
-      // desde o último refresco e juntar deixaria um buraco. Recomeça (como
-      // refresh(), reutilizando a página já pedida).
-      if (_items.isNotEmpty &&
-          page.nextCursor != null &&
-          !page.items.any((i) => existing.contains(idOf(i)))) {
+      // Só se junta quando a página nova se sobrepõe ao que já está carregado.
+      // Em qualquer outro caso (lista vazia, sem sobreposição) recomeça, como
+      // refresh(), reutilizando a página já pedida: juntar deixaria um buraco.
+      if (!page.items.any((i) => existing.contains(idOf(i)))) {
         _generation++;
         _loadingMore = false;
         _loadMoreFailed = false;

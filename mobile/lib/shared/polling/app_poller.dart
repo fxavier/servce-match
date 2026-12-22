@@ -105,7 +105,9 @@ class AppPoller with WidgetsBindingObserver {
 ///     .family<PaginatedController<Message>, String>((ref, id) {
 ///   final c = PaginatedController<Message>(fetchPage: ...);
 ///   // mergeFirstPage (não refresh): junta as mensagens novas sem perder as
-///   // páginas antigas já carregadas nem a posição de scroll.
+///   // páginas antigas já carregadas nem a posição de scroll. Só para listas
+///   // ordenadas por criação (chat); listas reordenadas por atividade
+///   // (conversas, caixa de entrada) fazem poll com c.refresh().
 ///   pollWhileAlive(
 ///     ref,
 ///     interval: pollInterval,
