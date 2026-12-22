@@ -1,5 +1,38 @@
-import '../../app/feature_routes.dart';
+import 'package:go_router/go_router.dart';
 
-/// Ainda sem rotas nem separadores: a lane preenche este valor (e só este
-/// ficheiro) quando implementar a feature. Ver mobile/docs/parity-lanes.md.
-const searchRoutes = FeatureRoutes.empty;
+import '../../app/feature_routes.dart';
+import '../../app/route_paths.dart';
+import 'presentation/categories_screen.dart';
+import 'presentation/provider_profile_screen.dart';
+import 'presentation/search_screen.dart';
+
+/// Pesquisa de prestadores, categorias e perfil público (ecrãs por cima do
+/// shell; esta feature não tem separador). `?categoryId=` pré-filtra a
+/// pesquisa e segue do perfil para "Pedir orçamento".
+final searchRoutes = FeatureRoutes(
+  routes:
+      (rootKey) => [
+        GoRoute(
+          parentNavigatorKey: rootKey,
+          path: searchCategoriesRoutePath,
+          builder: (context, state) => const CategoriesScreen(),
+        ),
+        GoRoute(
+          parentNavigatorKey: rootKey,
+          path: searchRoutePath,
+          builder:
+              (context, state) => SearchScreen(
+                initialCategoryId: state.uri.queryParameters['categoryId'],
+              ),
+        ),
+        GoRoute(
+          parentNavigatorKey: rootKey,
+          path: providerProfileRoutePattern,
+          builder:
+              (context, state) => ProviderProfileScreen(
+                providerId: state.pathParameters['providerId']!,
+                categoryId: state.uri.queryParameters['categoryId'],
+              ),
+        ),
+      ],
+);

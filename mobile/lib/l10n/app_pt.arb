@@ -349,5 +349,95 @@
         "type": "String"
       }
     }
-  }
+  },
+  "search_title": "Encontrar prestadores",
+  "search_hint": "Pesquisar por serviço ou nome",
+  "search_filtersButton": "Filtros",
+  "search_filtersButtonCount": "Filtros ({count})",
+  "@search_filtersButtonCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "search_filtersTitle": "Filtros",
+  "search_filtersApply": "Ver resultados",
+  "search_filtersClear": "Limpar filtros",
+  "search_categoriesAction": "Categorias",
+  "search_filterCategory": "Categoria",
+  "search_filterProvince": "Província",
+  "search_filterDistrict": "Distrito",
+  "search_filterDistrictHint": "Escolha primeiro a província",
+  "search_filterMinRating": "Avaliação mínima",
+  "search_ratingAny": "Qualquer",
+  "search_rating4": "4,0 ou mais",
+  "search_rating45": "4,5 ou mais",
+  "search_filterBadges": "Selos",
+  "search_verified": "Verificado",
+  "search_premium": "Premium",
+  "search_sortLabel": "Ordenar por",
+  "search_sortRelevance": "Relevância",
+  "search_sortRating": "Melhor avaliação",
+  "search_removeFilter": "Remover filtro {name}",
+  "@search_removeFilter": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "search_emptyTitle": "Sem prestadores para estes filtros",
+  "search_emptyFiltered": "Tente alargar os filtros escolhidos.",
+  "search_emptyNone": "Ainda não há prestadores disponíveis.",
+  "search_noReviewsYet": "Ainda sem avaliações",
+  "search_categoriesTitle": "Todas as categorias",
+  "search_categoriesIntro": "Escolha uma categoria para ver os prestadores disponíveis.",
+  "search_categoriesEmptyTitle": "Sem categorias disponíveis",
+  "search_categoriesEmptyDescription": "Volte a tentar dentro de momentos.",
+  "search_categoriesSeeProviders": "Ver prestadores de {name}",
+  "@search_categoriesSeeProviders": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "search_providerTitle": "Prestador",
+  "search_aboutTitle": "Sobre",
+  "search_noBio": "Este prestador ainda não adicionou uma descrição.",
+  "search_zonesTitle": "Zonas de atuação",
+  "search_portfolioTitle": "Trabalhos realizados",
+  "search_reviewsTitle": "Avaliações ({count})",
+  "@search_reviewsTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "search_reviewsEmptyTitle": "Ainda sem avaliações",
+  "search_reviewsEmptyDescription": "Este prestador ainda não tem avaliações.",
+  "search_distributionRow": "{stars} estrelas: {count}",
+  "@search_distributionRow": {
+    "placeholders": {
+      "stars": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "search_providerResponse": "Resposta do prestador",
+  "search_memberSince": "No ServiMatch desde {date}",
+  "@search_memberSince": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "search_requestQuote": "Pedir orçamento",
+  "search_chooseCategoryTitle": "Para que serviço?"
 }

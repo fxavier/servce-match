@@ -1269,6 +1269,276 @@ abstract class AppLocalizations {
   /// In pt, this message translates to:
   /// **'O ficheiro é demasiado grande (máximo {limit} MB). Escolhe um mais pequeno.'**
   String problemUploadTooLargeLimit(String limit);
+
+  /// No description provided for @search_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Encontrar prestadores'**
+  String get search_title;
+
+  /// No description provided for @search_hint.
+  ///
+  /// In pt, this message translates to:
+  /// **'Pesquisar por serviço ou nome'**
+  String get search_hint;
+
+  /// No description provided for @search_filtersButton.
+  ///
+  /// In pt, this message translates to:
+  /// **'Filtros'**
+  String get search_filtersButton;
+
+  /// No description provided for @search_filtersButtonCount.
+  ///
+  /// In pt, this message translates to:
+  /// **'Filtros ({count})'**
+  String search_filtersButtonCount(int count);
+
+  /// No description provided for @search_filtersTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Filtros'**
+  String get search_filtersTitle;
+
+  /// No description provided for @search_filtersApply.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ver resultados'**
+  String get search_filtersApply;
+
+  /// No description provided for @search_filtersClear.
+  ///
+  /// In pt, this message translates to:
+  /// **'Limpar filtros'**
+  String get search_filtersClear;
+
+  /// No description provided for @search_categoriesAction.
+  ///
+  /// In pt, this message translates to:
+  /// **'Categorias'**
+  String get search_categoriesAction;
+
+  /// No description provided for @search_filterCategory.
+  ///
+  /// In pt, this message translates to:
+  /// **'Categoria'**
+  String get search_filterCategory;
+
+  /// No description provided for @search_filterProvince.
+  ///
+  /// In pt, this message translates to:
+  /// **'Província'**
+  String get search_filterProvince;
+
+  /// No description provided for @search_filterDistrict.
+  ///
+  /// In pt, this message translates to:
+  /// **'Distrito'**
+  String get search_filterDistrict;
+
+  /// No description provided for @search_filterDistrictHint.
+  ///
+  /// In pt, this message translates to:
+  /// **'Escolha primeiro a província'**
+  String get search_filterDistrictHint;
+
+  /// No description provided for @search_filterMinRating.
+  ///
+  /// In pt, this message translates to:
+  /// **'Avaliação mínima'**
+  String get search_filterMinRating;
+
+  /// No description provided for @search_ratingAny.
+  ///
+  /// In pt, this message translates to:
+  /// **'Qualquer'**
+  String get search_ratingAny;
+
+  /// No description provided for @search_rating4.
+  ///
+  /// In pt, this message translates to:
+  /// **'4,0 ou mais'**
+  String get search_rating4;
+
+  /// No description provided for @search_rating45.
+  ///
+  /// In pt, this message translates to:
+  /// **'4,5 ou mais'**
+  String get search_rating45;
+
+  /// No description provided for @search_filterBadges.
+  ///
+  /// In pt, this message translates to:
+  /// **'Selos'**
+  String get search_filterBadges;
+
+  /// No description provided for @search_verified.
+  ///
+  /// In pt, this message translates to:
+  /// **'Verificado'**
+  String get search_verified;
+
+  /// No description provided for @search_premium.
+  ///
+  /// In pt, this message translates to:
+  /// **'Premium'**
+  String get search_premium;
+
+  /// No description provided for @search_sortLabel.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ordenar por'**
+  String get search_sortLabel;
+
+  /// No description provided for @search_sortRelevance.
+  ///
+  /// In pt, this message translates to:
+  /// **'Relevância'**
+  String get search_sortRelevance;
+
+  /// No description provided for @search_sortRating.
+  ///
+  /// In pt, this message translates to:
+  /// **'Melhor avaliação'**
+  String get search_sortRating;
+
+  /// No description provided for @search_removeFilter.
+  ///
+  /// In pt, this message translates to:
+  /// **'Remover filtro {name}'**
+  String search_removeFilter(String name);
+
+  /// No description provided for @search_emptyTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sem prestadores para estes filtros'**
+  String get search_emptyTitle;
+
+  /// No description provided for @search_emptyFiltered.
+  ///
+  /// In pt, this message translates to:
+  /// **'Tente alargar os filtros escolhidos.'**
+  String get search_emptyFiltered;
+
+  /// No description provided for @search_emptyNone.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ainda não há prestadores disponíveis.'**
+  String get search_emptyNone;
+
+  /// No description provided for @search_noReviewsYet.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ainda sem avaliações'**
+  String get search_noReviewsYet;
+
+  /// No description provided for @search_categoriesTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Todas as categorias'**
+  String get search_categoriesTitle;
+
+  /// No description provided for @search_categoriesIntro.
+  ///
+  /// In pt, this message translates to:
+  /// **'Escolha uma categoria para ver os prestadores disponíveis.'**
+  String get search_categoriesIntro;
+
+  /// No description provided for @search_categoriesEmptyTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sem categorias disponíveis'**
+  String get search_categoriesEmptyTitle;
+
+  /// No description provided for @search_categoriesEmptyDescription.
+  ///
+  /// In pt, this message translates to:
+  /// **'Volte a tentar dentro de momentos.'**
+  String get search_categoriesEmptyDescription;
+
+  /// No description provided for @search_categoriesSeeProviders.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ver prestadores de {name}'**
+  String search_categoriesSeeProviders(String name);
+
+  /// No description provided for @search_providerTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Prestador'**
+  String get search_providerTitle;
+
+  /// No description provided for @search_aboutTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sobre'**
+  String get search_aboutTitle;
+
+  /// No description provided for @search_noBio.
+  ///
+  /// In pt, this message translates to:
+  /// **'Este prestador ainda não adicionou uma descrição.'**
+  String get search_noBio;
+
+  /// No description provided for @search_zonesTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Zonas de atuação'**
+  String get search_zonesTitle;
+
+  /// No description provided for @search_portfolioTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Trabalhos realizados'**
+  String get search_portfolioTitle;
+
+  /// No description provided for @search_reviewsTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Avaliações ({count})'**
+  String search_reviewsTitle(int count);
+
+  /// No description provided for @search_reviewsEmptyTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ainda sem avaliações'**
+  String get search_reviewsEmptyTitle;
+
+  /// No description provided for @search_reviewsEmptyDescription.
+  ///
+  /// In pt, this message translates to:
+  /// **'Este prestador ainda não tem avaliações.'**
+  String get search_reviewsEmptyDescription;
+
+  /// No description provided for @search_distributionRow.
+  ///
+  /// In pt, this message translates to:
+  /// **'{stars} estrelas: {count}'**
+  String search_distributionRow(int stars, int count);
+
+  /// No description provided for @search_providerResponse.
+  ///
+  /// In pt, this message translates to:
+  /// **'Resposta do prestador'**
+  String get search_providerResponse;
+
+  /// No description provided for @search_memberSince.
+  ///
+  /// In pt, this message translates to:
+  /// **'No ServiMatch desde {date}'**
+  String search_memberSince(String date);
+
+  /// No description provided for @search_requestQuote.
+  ///
+  /// In pt, this message translates to:
+  /// **'Pedir orçamento'**
+  String get search_requestQuote;
+
+  /// No description provided for @search_chooseCategoryTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Para que serviço?'**
+  String get search_chooseCategoryTitle;
 }
 
 class _AppLocalizationsDelegate
