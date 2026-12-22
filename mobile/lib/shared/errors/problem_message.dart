@@ -4,7 +4,7 @@ import '../../l10n/generated/app_localizations.dart';
 /// Mensagem pt para um erro já mapeado, igual em todas as lanes (403 de
 /// *gating*, 422 de limite do plano, 409, …).
 ///
-/// Em `422` e `409` o servidor explica o motivo (ex. o limite do plano) em
+/// Em `422`, `409` e nas falhas do servidor, o servidor explica o motivo (ex. o limite do plano) em
 /// `detail`: usa-se esse texto quando existe, com a mensagem genérica como
 /// recurso. Nas restantes categorias a mensagem é sempre a da app.
 String problemMessage(AppLocalizations l10n, MappedProblem problem) {
@@ -25,6 +25,6 @@ String problemMessage(AppLocalizations l10n, MappedProblem problem) {
     ProblemKind.conflict => withDetail(l10n.problemConflict),
     ProblemKind.unprocessable => withDetail(l10n.problemUnprocessable),
     ProblemKind.rateLimited => l10n.problemRateLimited,
-    ProblemKind.server => l10n.problemServer,
+    ProblemKind.server => withDetail(l10n.problemServer),
   };
 }

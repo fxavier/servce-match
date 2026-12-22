@@ -36,20 +36,14 @@ class ErrorState extends StatelessWidget {
       ),
       ServerProblemException(:final problem, :final correlationId) => (
         Icons.warning_amber_rounded,
-        problem.title,
-        problem.detail ?? l10n.commonGenericErrorMessage,
+        problem.title.isEmpty ? l10n.commonGenericErrorTitle : problem.title,
+        problemMessage(l10n, mapProblem(cause)),
         correlationId,
       ),
       _ => (
         Icons.warning_amber_rounded,
         l10n.commonGenericErrorTitle,
-        // 403/404/409/422/429 sem corpo problem+json ganham a mensagem
-        // própria; o resto mantém a genérica.
-        switch (mapProblem(cause)) {
-          MappedProblem(kind: ProblemKind.server) =>
-            l10n.commonGenericErrorMessage,
-          final mapped => problemMessage(l10n, mapped),
-        },
+        problemMessage(l10n, mapProblem(cause)),
         null,
       ),
     };

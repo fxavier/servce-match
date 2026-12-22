@@ -41,7 +41,14 @@ class ErrorInterceptor extends Interceptor {
     if (contentType.contains('problem+json') && data is Map<String, dynamic>) {
       try {
         return ServerProblemException(
-          ProblemDetails.fromJson(data),
+          // `title` e `status` são obrigatórios no modelo mas o corpo pode
+          // omiti-los: o código HTTP da resposta é a fonte do `status`.
+          ProblemDetails.fromJson({
+            ...data,
+            'title': data['title'] ?? '',
+            'status': data['status'] ?? response.statusCode ?? 0,
+          }),
+          statusCode: response.statusCode,
           correlationId: correlationId,
           retryAfter: _parseRetryAfter(response.headers.value('retry-after')),
         );

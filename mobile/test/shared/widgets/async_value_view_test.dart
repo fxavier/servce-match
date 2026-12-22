@@ -71,7 +71,7 @@ void main() {
   );
 
   testWidgets(
-    'erro do servidor mostra o title/detail do ProblemDetails',
+    'erro do servidor mostra o title do servidor e a mensagem única (problemMessage)',
     (tester) async {
       final problem = ServerProblemException(
         const ProblemDetails(
@@ -91,7 +91,11 @@ void main() {
       );
 
       expect(find.text('Subscrição necessária'), findsOneWidget);
-      expect(find.text('É preciso ativar a subscrição.'), findsOneWidget);
+      // A mensagem decide-se num só sítio (problemMessage), não pelo detail.
+      expect(
+        find.text('Precisas de uma subscrição ativa para fazer isto.'),
+        findsOneWidget,
+      );
       // Sem correlationId não há linha de referência.
       expect(find.textContaining('REF '), findsNothing);
     },

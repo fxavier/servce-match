@@ -24,9 +24,14 @@ class ServerProblemException extends AppException {
     this.problem, {
     this.correlationId,
     this.retryAfter,
+    this.statusCode,
   });
 
   final ProblemDetails problem;
+
+  /// Código HTTP da resposta (autoridade sobre `problem.status`, que o corpo
+  /// pode omitir ou trazer errado).
+  final int? statusCode;
 
   /// Extraído do cabeçalho de resposta `X-Correlation-Id` (ou gerado pelo
   /// cliente se o servidor não o devolver) — nunca do email/PII do

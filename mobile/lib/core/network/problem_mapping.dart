@@ -94,10 +94,13 @@ MappedProblem mapProblem(Object error) {
       :final problem,
       :final correlationId,
       :final retryAfter,
+      :final statusCode,
     ):
+      // O código HTTP da resposta manda; o `status` do corpo é só recurso.
+      final status = statusCode ?? problem.status;
       return MappedProblem(
-        kind: _kindForStatus(problem.status),
-        statusCode: problem.status,
+        kind: _kindForStatus(status),
+        statusCode: status,
         type: problem.type,
         title: problem.title,
         detail: problem.detail,
