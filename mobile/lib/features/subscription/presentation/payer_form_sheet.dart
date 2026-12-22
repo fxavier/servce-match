@@ -18,10 +18,45 @@ import 'subscription_labels.dart';
 /// *bottom sheet*. O número digitado vive só no controlador do campo; nunca
 /// é registado em logs. Devolve `true` se o pagador foi guardado.
 class PayerFormSheet extends ConsumerStatefulWidget {
-  const PayerFormSheet({required this.replacing, super.key});
+  const PayerFormSheet({
+    required this.replacing,
+    this.collect = false,
+    this.title,
+    this.hint,
+    this.saveLabel,
+    super.key,
+  });
 
   /// Já há pagador: pede confirmação antes de o substituir.
   final bool replacing;
+
+  /// Só recolhe o pagador e devolve-o (`PayerAccount`) em vez de o gravar:
+  /// usado ao subscrever, onde o número segue no `POST /v1/subscriptions`.
+  final bool collect;
+  final String? title;
+  final String? hint;
+  final String? saveLabel;
+
+  /// Recolhe o número e a carteira para subscrever. O número completo só
+  /// existe no valor devolvido (em memória), nunca é registado.
+  static Future<PayerAccount?> collectPayer(
+    BuildContext context, {
+    required String title,
+    required String hint,
+    required String saveLabel,
+  }) => showModalBottomSheet<PayerAccount>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder:
+        (_) => PayerFormSheet(
+          replacing: false,
+          collect: true,
+          title: title,
+          hint: hint,
+          saveLabel: saveLabel,
+        ),
+  );
 
   static Future<bool> show(
     BuildContext context, {
@@ -61,6 +96,12 @@ class _PayerFormSheetState extends ConsumerState<PayerFormSheet> {
     if (!_formKey.currentState!.validate()) return;
     final l10n = AppLocalizations.of(context);
     final msisdn = normalizeMsisdn(_msisdn.text)!;
+    if (widget.collect) {
+      Navigator.of(
+        context,
+      ).pop(PayerAccount(payerMsisdn: msisdn, wallet: _wallet));
+      return;
+    }
     if (widget.replacing) {
       final confirmed = await ConfirmSheet.show(
         context,
@@ -104,7 +145,16 @@ class _PayerFormSheetState extends ConsumerState<PayerFormSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(l10n.payerFormTitle, style: text.titleLarge),
+            Text(widget.title ?? l10n.payerFormTitle, style: text.titleLarge),
+            if (widget.hint != null) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                widget.hint!,
+                style: text.bodyMedium?.copyWith(
+                  color: AppColors.of(context).muted,
+                ),
+              ),
+            ],
             const SizedBox(height: AppSpacing.lg),
             AppTextField(
               fieldKey: const Key('payerMsisdnField'),
@@ -144,7 +194,7 @@ class _PayerFormSheetState extends ConsumerState<PayerFormSheet> {
             const SizedBox(height: AppSpacing.xl),
             AppButton(
               key: const Key('payerSaveButton'),
-              label: l10n.payerFormSave,
+              label: widget.saveLabel ?? l10n.payerFormSave,
               expand: true,
               loading: saving.isLoading,
               onPressed: _submit,
@@ -157,7 +207,10 @@ class _PayerFormSheetState extends ConsumerState<PayerFormSheet> {
               onPressed:
                   saving.isLoading
                       ? null
-                      : () => Navigator.of(context).pop(false),
+                      : () =>
+                          widget.collect
+                              ? Navigator.of(context).pop()
+                              : Navigator.of(context).pop(false),
             ),
           ],
         ),

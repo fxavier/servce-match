@@ -774,5 +774,69 @@
     }
   },
   "search_requestQuote": "Pedir orçamento",
-  "search_chooseCategoryTitle": "Para que serviço?"
+  "search_chooseCategoryTitle": "Para que serviço?",
+  "subscription_see_plans": "Ver planos",
+  "subscription_plans_title": "Planos",
+  "subscription_plans_intro": "Escolhe o plano do teu negócio. O pagamento é pedido por push no teu telemóvel.",
+  "subscription_plans_empty_title": "Sem planos disponíveis",
+  "subscription_plans_empty_message": "Não há planos ativos neste momento. Tenta mais tarde.",
+  "subscription_interval_monthly": "por mês",
+  "subscription_interval_unknown": "por período",
+  "subscription_plan_categories_unlimited": "Categorias ilimitadas",
+  "subscription_plan_categories_max": "{count, plural, one{Até 1 categoria} other{Até {count} categorias}}",
+  "@subscription_plan_categories_max": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "subscription_plan_areas_unlimited": "Zonas de atuação ilimitadas",
+  "subscription_plan_areas_max": "{count, plural, one{Até 1 zona de atuação} other{Até {count} zonas de atuação}}",
+  "@subscription_plan_areas_max": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "subscription_plan_boost": "Mais destaque nos resultados de pesquisa",
+  "subscription_plan_badge": "Selo de prestador no perfil",
+  "subscription_plan_choose": "Escolher este plano",
+  "subscription_subscribe_title": "Subscrever {plan}",
+  "@subscription_subscribe_title": {
+    "placeholders": {
+      "plan": {
+        "type": "String"
+      }
+    }
+  },
+  "subscription_subscribe_hint": "Enviamos um pedido de pagamento por push para este número. Tens 15 minutos para o confirmar no telemóvel.",
+  "subscription_subscribe_cta": "Enviar pedido de pagamento",
+  "subscription_push_active": "Já existe um pedido de pagamento em curso. Conclui-o no telemóvel ou aguarda que expire.",
+  "subscription_change_payer_cta": "Mudar de pagador",
+  "subscription_non_renewal_cta": "Não renovar",
+  "subscription_resume_renewal_cta": "Retomar renovação",
+  "subscription_non_renewal_confirm_title": "Não renovar a subscrição?",
+  "subscription_non_renewal_confirm_message": "A subscrição mantém-se ativa até {date} e termina nessa data, sem nova cobrança. Podes retomar a renovação antes disso.",
+  "@subscription_non_renewal_confirm_message": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "subscription_non_renewal_confirm_message_no_date": "A subscrição mantém-se ativa até ao fim do período atual e termina nessa data, sem nova cobrança. Podes retomar a renovação antes disso.",
+  "subscription_non_renewal_active": "Não vai renovar. O acesso mantém-se até {date}.",
+  "@subscription_non_renewal_active": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "subscription_non_renewal_active_no_date": "Não vai renovar. O acesso mantém-se até ao fim do período atual.",
+  "subscription_non_renewal_declared": "Não renovação registada.",
+  "subscription_renewal_resumed": "Renovação retomada.",
+  "subscription_change_plan_on_web": "A mudança de plano faz-se no site."
 }

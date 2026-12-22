@@ -2,15 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'package:go_router/go_router.dart';
+
 import '../../../core/auth/auth_controller.dart';
 import '../../../core/locale/market_locale.dart';
-import '../../../core/network/app_exception.dart';
 import '../../../core/network/generated/models/models.dart';
+import '../../../core/network/problem_mapping.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_card.dart';
+import '../../../shared/errors/problem_message.dart';
 import '../../../shared/widgets/async_value_view.dart';
+import '../../../shared/widgets/confirm_sheet.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/eyebrow_text.dart';
 import '../../../shared/widgets/inline_notice.dart';
@@ -18,13 +22,15 @@ import '../../../shared/widgets/money_text.dart';
 import '../../../shared/widgets/offline_banner.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../domain/subscription_rules.dart';
+import '../subscription_paths.dart';
 import 'checkout_controller.dart';
+import 'checkout_status.dart';
+import 'non_renewal_controller.dart';
 import 'payer_form_sheet.dart';
 import 'subscription_labels.dart';
 import 'subscription_providers.dart';
 
-/// Página de subscrição no web: planos, mudança de plano e não renovação
-/// ainda não existem na app (lacunas) e abrem-se lá.
+/// Página de subscrição no web: a mudança de plano ainda só existe lá.
 const _webSubscriptionPath = '/pro/subscricao';
 
 Future<void> _openWebSubscription(WidgetRef ref) => launchUrl(
@@ -72,9 +78,18 @@ class SubscriptionScreen extends ConsumerWidget {
                           description: l10n.subscriptionNoneMessage,
                           action: AppButton(
                             key: const Key('subscriptionPlansButton'),
+                            label: l10n.subscription_see_plans,
+                            icon: Icons.arrow_forward_rounded,
+                            onPressed:
+                                () => context.push(subscriptionPlansPath),
+                          ),
+                        ),
+                        Align(
+                          alignment: AlignmentDirectional.center,
+                          child: AppButton(
                             label: l10n.subscriptionSeePlans,
                             icon: Icons.open_in_new_rounded,
-                            variant: AppButtonVariant.outline,
+                            variant: AppButtonVariant.ghost,
                             onPressed: () => _openWebSubscription(ref),
                           ),
                         ),
@@ -185,17 +200,7 @@ class _SubscriptionBody extends ConsumerWidget {
                 onPressed:
                     busy
                         ? null
-                        : () async {
-                          final saved = await PayerFormSheet.show(
-                            context,
-                            replacing: payer != null,
-                          );
-                          if (saved && context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text(l10n.payerSaved)),
-                            );
-                          }
-                        },
+                        : () => _changePayer(context, replacing: payer != null),
               ),
             ],
           ),
@@ -214,7 +219,11 @@ class _SubscriptionBody extends ConsumerWidget {
           const SizedBox(height: AppSpacing.md),
           KeyedSubtree(
             key: const Key('checkoutStatus'),
-            child: _CheckoutStatus(state: checkout),
+            child: CheckoutStatusView(
+              state: checkout,
+              onChangePayer:
+                  () => _changePayer(context, replacing: payer != null),
+            ),
           ),
         ],
         if (canPayNow(sub)) ...[
@@ -231,8 +240,22 @@ class _SubscriptionBody extends ConsumerWidget {
                     : () => ref.read(checkoutControllerProvider.notifier).pay(),
           ),
         ],
+        if (canManageRenewal(sub)) ...[
+          const SizedBox(height: AppSpacing.lg),
+          _RenewalSection(sub: sub),
+        ],
+        if (sub.status == SubscriptionStatus.cancelled) ...[
+          const SizedBox(height: AppSpacing.lg),
+          AppButton(
+            key: const Key('subscriptionPlansButton'),
+            label: l10n.subscription_see_plans,
+            icon: Icons.arrow_forward_rounded,
+            expand: true,
+            onPressed: () => context.push(subscriptionPlansPath),
+          ),
+        ],
         const SizedBox(height: AppSpacing.xl),
-        Text(l10n.subscriptionManageOnWeb, style: muted),
+        Text(l10n.subscription_change_plan_on_web, style: muted),
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: AppButton(
@@ -245,108 +268,100 @@ class _SubscriptionBody extends ConsumerWidget {
       ],
     );
   }
+
+  Future<void> _changePayer(
+    BuildContext context, {
+    required bool replacing,
+  }) async {
+    final l10n = AppLocalizations.of(context);
+    final saved = await PayerFormSheet.show(context, replacing: replacing);
+    if (saved && context.mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.payerSaved)));
+    }
+  }
 }
 
-class _CheckoutStatus extends ConsumerWidget {
-  const _CheckoutStatus({required this.state});
+/// Não renovação (ADR-0015): reflete o `cancelAtPeriodEnd` do servidor. Não é
+/// cancelamento: o acesso mantém-se até ao fim do período.
+class _RenewalSection extends ConsumerWidget {
+  const _RenewalSection({required this.sub});
 
-  final CheckoutState state;
+  final Subscription sub;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final now = ref.watch(checkoutClockProvider)();
-    final checkout = ref.read(checkoutControllerProvider.notifier);
+    final progress = ref.watch(nonRenewalControllerProvider);
+    final end = sub.currentPeriodEnd;
+    final declared = sub.cancelAtPeriodEnd ?? false;
 
-    Widget retry() => Align(
-      alignment: AlignmentDirectional.centerStart,
-      child: AppButton(
-        key: const Key('checkoutRetryButton'),
-        label: l10n.checkoutRetryCta,
-        variant: AppButtonVariant.outline,
-        onPressed: checkout.reset,
-      ),
-    );
+    Future<void> run(Future<bool> Function() action, String doneMessage) async {
+      final ok = await action();
+      if (!context.mounted) return;
+      final error = ref.read(nonRenewalControllerProvider).error;
+      final message =
+          ok || error == null
+              ? doneMessage
+              : problemMessage(l10n, mapProblem(error));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
+    }
 
-    return switch (state) {
-      CheckoutIdle() => const SizedBox.shrink(),
-      CheckoutSubmitting() => InlineNotice(
-        tone: AppTone.signal,
-        message: l10n.checkoutSending,
-        child: const LinearProgressIndicator(),
-      ),
-      CheckoutWaiting(:final attempt, :final deadline) => InlineNotice(
-        tone: AppTone.signal,
-        icon: Icons.phone_iphone_rounded,
-        title: l10n.checkoutWaitingTitle,
+    Future<void> declare() async {
+      final confirmed = await ConfirmSheet.show(
+        context,
+        title: l10n.subscription_non_renewal_confirm_title,
         message:
-            '${l10n.checkoutWaitingMessage(attempt.maskedMsisdn, walletLabel(l10n, attempt.wallet))} '
-            '${l10n.checkoutWaitingUntil(formatDateTime(deadline))}',
-        child: const LinearProgressIndicator(),
-      ),
-      CheckoutPaid() => InlineNotice(
-        key: const Key('checkoutPaid'),
-        tone: AppTone.success,
-        icon: Icons.check_circle_outline_rounded,
-        message: l10n.checkoutPaidMessage,
-      ),
-      CheckoutExpired() => InlineNotice(
-        key: const Key('checkoutExpired'),
-        icon: Icons.timer_off_outlined,
-        title: l10n.checkoutExpiredTitle,
-        message: l10n.checkoutExpiredMessage,
-        child: retry(),
-      ),
-      CheckoutPayerRejected() => InlineNotice(
-        icon: Icons.block_rounded,
-        message: l10n.checkoutRejectedMessage,
-        child: retry(),
-      ),
-      CheckoutOutcomeUnknown() => InlineNotice(
-        tone: AppTone.signal,
-        icon: Icons.hourglass_empty_rounded,
-        message: l10n.checkoutUnknownMessage,
-      ),
-      CheckoutRateLimited(:final retryAt) => InlineNotice(
-        key: const Key('checkoutRateLimited'),
-        icon: Icons.timer_outlined,
-        message:
-            retryAt == null
-                ? l10n.checkoutRateLimitedNoWait
-                : l10n.checkoutRateLimitedMessage(
-                  _ceilMinutes(retryAt.difference(now)),
+            end == null
+                ? l10n.subscription_non_renewal_confirm_message_no_date
+                : l10n.subscription_non_renewal_confirm_message(
+                  formatDateTime(end),
                 ),
-      ),
-      CheckoutNothingToPay() => InlineNotice(
-        tone: AppTone.neutral,
-        icon: Icons.info_outline_rounded,
-        message: l10n.checkoutNothingToPayMessage,
-      ),
-      CheckoutFailed(:final error) => InlineNotice(
-        key: const Key('checkoutFailed'),
-        icon:
-            error is OfflineException
-                ? Icons.wifi_off_rounded
-                : Icons.error_outline_rounded,
-        message:
-            error is OfflineException
-                ? l10n.commonOfflineMessage
-                : l10n.commonGenericErrorMessage,
-        child: Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: AppButton(
-            key: const Key('checkoutResendButton'),
-            label: l10n.commonRetry,
-            // Mesma tentativa: reutiliza a Idempotency-Key.
-            onPressed: checkout.pay,
-          ),
-        ),
-      ),
-    };
-  }
+        confirmLabel: l10n.subscription_non_renewal_cta,
+      );
+      if (!confirmed || !context.mounted) return;
+      await run(
+        ref.read(nonRenewalControllerProvider.notifier).declare,
+        l10n.subscription_non_renewal_declared,
+      );
+    }
 
-  int _ceilMinutes(Duration d) {
-    final m = (d.inSeconds / 60).ceil();
-    return m < 1 ? 1 : m;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (declared) ...[
+          InlineNotice(
+            key: const Key('nonRenewalActive'),
+            tone: AppTone.neutral,
+            icon: Icons.event_busy_outlined,
+            message:
+                end == null
+                    ? l10n.subscription_non_renewal_active_no_date
+                    : l10n.subscription_non_renewal_active(formatDateTime(end)),
+          ),
+          const SizedBox(height: AppSpacing.md),
+        ],
+        AppButton(
+          key: Key(declared ? 'resumeRenewalButton' : 'nonRenewalButton'),
+          label:
+              declared
+                  ? l10n.subscription_resume_renewal_cta
+                  : l10n.subscription_non_renewal_cta,
+          variant: AppButtonVariant.outline,
+          expand: true,
+          loading: progress.isLoading,
+          onPressed:
+              declared
+                  ? () => run(
+                    ref.read(nonRenewalControllerProvider.notifier).withdraw,
+                    l10n.subscription_renewal_resumed,
+                  )
+                  : declare,
+        ),
+      ],
+    );
   }
 }
