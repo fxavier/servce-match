@@ -70,6 +70,21 @@ class SubscriptionPlansScreen extends ConsumerWidget {
       body: Column(
         children: [
           const OfflineBanner(),
+          // Fixo por cima da lista: o resultado do pedido vê-se mesmo com a
+          // lista de planos deslocada para o botão que foi tocado.
+          if (checkout is! CheckoutIdle)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.md,
+                AppSpacing.lg,
+                0,
+              ),
+              child: KeyedSubtree(
+                key: const Key('plansCheckoutStatus'),
+                child: CheckoutStatusView(state: checkout),
+              ),
+            ),
           Expanded(
             child: RefreshIndicator(
               onRefresh: () async {
@@ -102,13 +117,6 @@ class SubscriptionPlansScreen extends ConsumerWidget {
                           color: AppColors.of(context).muted,
                         ),
                       ),
-                      if (checkout is! CheckoutIdle) ...[
-                        const SizedBox(height: AppSpacing.md),
-                        KeyedSubtree(
-                          key: const Key('plansCheckoutStatus'),
-                          child: CheckoutStatusView(state: checkout),
-                        ),
-                      ],
                       for (final plan in active) ...[
                         const SizedBox(height: AppSpacing.md),
                         PlanCard(
