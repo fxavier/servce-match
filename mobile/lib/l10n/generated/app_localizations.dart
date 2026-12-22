@@ -433,7 +433,7 @@ abstract class AppLocalizations {
   /// No description provided for @subscriptionNoneMessage.
   ///
   /// In pt, this message translates to:
-  /// **'Ainda não tens uma subscrição. Escolhe um plano no site do ServiMatch.'**
+  /// **'Ainda não tens uma subscrição. Escolhe um plano para começar a receber pedidos.'**
   String get subscriptionNoneMessage;
 
   /// No description provided for @subscriptionStatusLabel.
@@ -2517,6 +2517,180 @@ abstract class AppLocalizations {
   /// In pt, this message translates to:
   /// **'Para que serviço?'**
   String get search_chooseCategoryTitle;
+
+  /// No description provided for @subscription_see_plans.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ver planos'**
+  String get subscription_see_plans;
+
+  /// No description provided for @subscription_plans_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Planos'**
+  String get subscription_plans_title;
+
+  /// No description provided for @subscription_plans_intro.
+  ///
+  /// In pt, this message translates to:
+  /// **'Escolhe o plano do teu negócio. O pagamento é pedido por push no teu telemóvel.'**
+  String get subscription_plans_intro;
+
+  /// No description provided for @subscription_plans_empty_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sem planos disponíveis'**
+  String get subscription_plans_empty_title;
+
+  /// No description provided for @subscription_plans_empty_message.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não há planos ativos neste momento. Tenta mais tarde.'**
+  String get subscription_plans_empty_message;
+
+  /// No description provided for @subscription_interval_monthly.
+  ///
+  /// In pt, this message translates to:
+  /// **'por mês'**
+  String get subscription_interval_monthly;
+
+  /// No description provided for @subscription_interval_unknown.
+  ///
+  /// In pt, this message translates to:
+  /// **'por período'**
+  String get subscription_interval_unknown;
+
+  /// No description provided for @subscription_plan_categories_unlimited.
+  ///
+  /// In pt, this message translates to:
+  /// **'Categorias ilimitadas'**
+  String get subscription_plan_categories_unlimited;
+
+  /// No description provided for @subscription_plan_categories_max.
+  ///
+  /// In pt, this message translates to:
+  /// **'{count, plural, one{Até 1 categoria} other{Até {count} categorias}}'**
+  String subscription_plan_categories_max(int count);
+
+  /// No description provided for @subscription_plan_areas_unlimited.
+  ///
+  /// In pt, this message translates to:
+  /// **'Zonas de atuação ilimitadas'**
+  String get subscription_plan_areas_unlimited;
+
+  /// No description provided for @subscription_plan_areas_max.
+  ///
+  /// In pt, this message translates to:
+  /// **'{count, plural, one{Até 1 zona de atuação} other{Até {count} zonas de atuação}}'**
+  String subscription_plan_areas_max(int count);
+
+  /// No description provided for @subscription_plan_boost.
+  ///
+  /// In pt, this message translates to:
+  /// **'Mais destaque nos resultados de pesquisa'**
+  String get subscription_plan_boost;
+
+  /// No description provided for @subscription_plan_badge.
+  ///
+  /// In pt, this message translates to:
+  /// **'Selo de prestador no perfil'**
+  String get subscription_plan_badge;
+
+  /// No description provided for @subscription_plan_choose.
+  ///
+  /// In pt, this message translates to:
+  /// **'Escolher este plano'**
+  String get subscription_plan_choose;
+
+  /// No description provided for @subscription_subscribe_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Subscrever {plan}'**
+  String subscription_subscribe_title(String plan);
+
+  /// No description provided for @subscription_subscribe_hint.
+  ///
+  /// In pt, this message translates to:
+  /// **'Enviamos um pedido de pagamento por push para este número. Tens 15 minutos para o confirmar no telemóvel.'**
+  String get subscription_subscribe_hint;
+
+  /// No description provided for @subscription_subscribe_cta.
+  ///
+  /// In pt, this message translates to:
+  /// **'Enviar pedido de pagamento'**
+  String get subscription_subscribe_cta;
+
+  /// No description provided for @subscription_push_active.
+  ///
+  /// In pt, this message translates to:
+  /// **'Já existe um pedido de pagamento em curso. Conclui-o no telemóvel ou aguarda que expire.'**
+  String get subscription_push_active;
+
+  /// No description provided for @subscription_change_payer_cta.
+  ///
+  /// In pt, this message translates to:
+  /// **'Mudar de pagador'**
+  String get subscription_change_payer_cta;
+
+  /// No description provided for @subscription_non_renewal_cta.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não renovar'**
+  String get subscription_non_renewal_cta;
+
+  /// No description provided for @subscription_resume_renewal_cta.
+  ///
+  /// In pt, this message translates to:
+  /// **'Retomar renovação'**
+  String get subscription_resume_renewal_cta;
+
+  /// No description provided for @subscription_non_renewal_confirm_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não renovar a subscrição?'**
+  String get subscription_non_renewal_confirm_title;
+
+  /// No description provided for @subscription_non_renewal_confirm_message.
+  ///
+  /// In pt, this message translates to:
+  /// **'A subscrição mantém-se ativa até {date} e termina nessa data, sem nova cobrança. Podes retomar a renovação antes disso.'**
+  String subscription_non_renewal_confirm_message(String date);
+
+  /// No description provided for @subscription_non_renewal_confirm_message_no_date.
+  ///
+  /// In pt, this message translates to:
+  /// **'A subscrição mantém-se ativa até ao fim do período atual e termina nessa data, sem nova cobrança. Podes retomar a renovação antes disso.'**
+  String get subscription_non_renewal_confirm_message_no_date;
+
+  /// No description provided for @subscription_non_renewal_active.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não vai renovar. O acesso mantém-se até {date}.'**
+  String subscription_non_renewal_active(String date);
+
+  /// No description provided for @subscription_non_renewal_active_no_date.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não vai renovar. O acesso mantém-se até ao fim do período atual.'**
+  String get subscription_non_renewal_active_no_date;
+
+  /// No description provided for @subscription_non_renewal_declared.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não renovação registada.'**
+  String get subscription_non_renewal_declared;
+
+  /// No description provided for @subscription_renewal_resumed.
+  ///
+  /// In pt, this message translates to:
+  /// **'Renovação retomada.'**
+  String get subscription_renewal_resumed;
+
+  /// No description provided for @subscription_change_plan_on_web.
+  ///
+  /// In pt, this message translates to:
+  /// **'A mudança de plano faz-se no site.'**
+  String get subscription_change_plan_on_web;
 }
 
 class _AppLocalizationsDelegate

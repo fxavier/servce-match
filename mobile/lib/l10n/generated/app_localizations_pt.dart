@@ -206,7 +206,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get subscriptionNoneMessage =>
-      'Ainda não tens uma subscrição. Escolhe um plano no site do ServiMatch.';
+      'Ainda não tens uma subscrição. Escolhe um plano para começar a receber pedidos.';
 
   @override
   String get subscriptionStatusLabel => 'Estado';
@@ -1440,4 +1440,122 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get search_chooseCategoryTitle => 'Para que serviço?';
+
+  @override
+  String get subscription_see_plans => 'Ver planos';
+
+  @override
+  String get subscription_plans_title => 'Planos';
+
+  @override
+  String get subscription_plans_intro =>
+      'Escolhe o plano do teu negócio. O pagamento é pedido por push no teu telemóvel.';
+
+  @override
+  String get subscription_plans_empty_title => 'Sem planos disponíveis';
+
+  @override
+  String get subscription_plans_empty_message =>
+      'Não há planos ativos neste momento. Tenta mais tarde.';
+
+  @override
+  String get subscription_interval_monthly => 'por mês';
+
+  @override
+  String get subscription_interval_unknown => 'por período';
+
+  @override
+  String get subscription_plan_categories_unlimited => 'Categorias ilimitadas';
+
+  @override
+  String subscription_plan_categories_max(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Até $count categorias',
+      one: 'Até 1 categoria',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get subscription_plan_areas_unlimited => 'Zonas de atuação ilimitadas';
+
+  @override
+  String subscription_plan_areas_max(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Até $count zonas de atuação',
+      one: 'Até 1 zona de atuação',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get subscription_plan_boost =>
+      'Mais destaque nos resultados de pesquisa';
+
+  @override
+  String get subscription_plan_badge => 'Selo de prestador no perfil';
+
+  @override
+  String get subscription_plan_choose => 'Escolher este plano';
+
+  @override
+  String subscription_subscribe_title(String plan) {
+    return 'Subscrever $plan';
+  }
+
+  @override
+  String get subscription_subscribe_hint =>
+      'Enviamos um pedido de pagamento por push para este número. Tens 15 minutos para o confirmar no telemóvel.';
+
+  @override
+  String get subscription_subscribe_cta => 'Enviar pedido de pagamento';
+
+  @override
+  String get subscription_push_active =>
+      'Já existe um pedido de pagamento em curso. Conclui-o no telemóvel ou aguarda que expire.';
+
+  @override
+  String get subscription_change_payer_cta => 'Mudar de pagador';
+
+  @override
+  String get subscription_non_renewal_cta => 'Não renovar';
+
+  @override
+  String get subscription_resume_renewal_cta => 'Retomar renovação';
+
+  @override
+  String get subscription_non_renewal_confirm_title =>
+      'Não renovar a subscrição?';
+
+  @override
+  String subscription_non_renewal_confirm_message(String date) {
+    return 'A subscrição mantém-se ativa até $date e termina nessa data, sem nova cobrança. Podes retomar a renovação antes disso.';
+  }
+
+  @override
+  String get subscription_non_renewal_confirm_message_no_date =>
+      'A subscrição mantém-se ativa até ao fim do período atual e termina nessa data, sem nova cobrança. Podes retomar a renovação antes disso.';
+
+  @override
+  String subscription_non_renewal_active(String date) {
+    return 'Não vai renovar. O acesso mantém-se até $date.';
+  }
+
+  @override
+  String get subscription_non_renewal_active_no_date =>
+      'Não vai renovar. O acesso mantém-se até ao fim do período atual.';
+
+  @override
+  String get subscription_non_renewal_declared => 'Não renovação registada.';
+
+  @override
+  String get subscription_renewal_resumed => 'Renovação retomada.';
+
+  @override
+  String get subscription_change_plan_on_web =>
+      'A mudança de plano faz-se no site.';
 }

@@ -77,7 +77,7 @@
   "homeProviderSubscriptionCta": "A minha subscrição",
   "subscriptionTitle": "A minha subscrição",
   "subscriptionNoneTitle": "Sem subscrição",
-  "subscriptionNoneMessage": "Ainda não tens uma subscrição. Escolhe um plano no site do ServiMatch.",
+  "subscriptionNoneMessage": "Ainda não tens uma subscrição. Escolhe um plano para começar a receber pedidos.",
   "subscriptionStatusLabel": "Estado",
   "subscriptionStatusPending": "Pendente",
   "subscriptionStatusActive": "Ativa",
