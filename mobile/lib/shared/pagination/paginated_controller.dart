@@ -71,10 +71,13 @@ class PaginatedController<T> extends ChangeNotifier {
   /// Carrega a primeira página do zero, mostrando o esqueleto.
   Future<void> load() => _loadFirst(showLoading: true);
 
-  /// Recomeça mantendo à vista o que já existe (pull-to-refresh). Se falhar
-  /// com dados no ecrã, os dados ficam (não se apaga uma lista por estar
-  /// offline); sem dados, passa a [PaginatedStatus.error].
-  Future<void> refresh() => _loadFirst(showLoading: _items.isEmpty);
+  /// Recomeça mantendo à vista o que já existe (pull-to-refresh, polling).
+  /// Com dados já mostrados — mesmo uma lista **vazia** — não passa por
+  /// esqueleto e, se falhar, os dados ficam (não se apaga uma lista por estar
+  /// offline, nem se pisca o estado vazio a cada tique do polling); sem dados,
+  /// mostra o esqueleto e, falhando, passa a [PaginatedStatus.error].
+  Future<void> refresh() =>
+      _loadFirst(showLoading: _status != PaginatedStatus.data);
 
   bool _merging = false;
 
@@ -93,7 +96,8 @@ class PaginatedController<T> extends ChangeNotifier {
   /// valor).
   Future<void> mergeFirstPage(Object Function(T item) idOf) async {
     if (_status != PaginatedStatus.data) return load();
-    if (_merging) return;
+    // Um load/refresh em curso já traz a primeira página: não competir.
+    if (_merging || _loadingFirst) return;
     _merging = true;
     final generation = _generation;
     try {
@@ -129,14 +133,22 @@ class PaginatedController<T> extends ChangeNotifier {
     }
   }
 
+  /// Uma primeira página está a ser pedida: o cursor atual pertence à lista
+  /// que vai ser substituída, por isso [loadMore] espera.
+  bool _loadingFirst = false;
+
   Future<void> _loadFirst({required bool showLoading}) async {
     final generation = ++_generation;
+    final hadLoadMoreState = _loadingMore || _loadMoreFailed;
     _loadingMore = false;
     _loadMoreFailed = false;
+    _loadingFirst = true;
     if (showLoading) {
       _status = PaginatedStatus.loading;
       _error = null;
       _notify();
+    } else if (hadLoadMoreState) {
+      _notify(); // tira o "Tentar novamente" do rodapé enquanto recomeça
     }
     try {
       final page = await fetchPage(null);
@@ -147,11 +159,12 @@ class PaginatedController<T> extends ChangeNotifier {
       _status = PaginatedStatus.data;
     } catch (e) {
       if (_stale(generation)) return;
-      if (_items.isEmpty) {
+      if (_status != PaginatedStatus.data) {
         _error = unwrapAppException(e);
         _status = PaginatedStatus.error;
       }
     }
+    _loadingFirst = false;
     _notify();
   }
 
@@ -159,7 +172,10 @@ class PaginatedController<T> extends ChangeNotifier {
   /// Falhar não apaga o que já se vê: marca [loadMoreFailed].
   Future<void> loadMore() async {
     final cursor = _nextCursor;
-    if (cursor == null || _loadingMore || _status != PaginatedStatus.data) {
+    if (cursor == null ||
+        _loadingMore ||
+        _loadingFirst ||
+        _status != PaginatedStatus.data) {
       return;
     }
     final generation = _generation;

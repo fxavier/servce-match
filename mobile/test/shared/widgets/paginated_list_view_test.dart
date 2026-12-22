@@ -404,6 +404,75 @@ void main() {
       c.dispose();
     });
 
+    test('loadMore durante um refresh não junta a página antiga à nova', () async {
+      final firstAgain = Completer<PageResult<int>>();
+      var firstCalls = 0;
+      final cursors = <String?>[];
+      final c = PaginatedController<int>(
+        fetchPage: (cursor) {
+          cursors.add(cursor);
+          if (cursor != null) {
+            return Future.value(const PageResult(items: [99]));
+          }
+          firstCalls++;
+          return firstCalls == 1
+              ? Future.value(const PageResult(items: [1], nextCursor: 'old'))
+              : firstAgain.future;
+        },
+      );
+      await c.initialLoad;
+      final refreshing = c.refresh();
+      await c.loadMore(); // cursor 'old' pertence à lista que vai sair
+      firstAgain.complete(const PageResult(items: [10], nextCursor: 'new'));
+      await refreshing;
+      expect(c.items, [10]);
+      expect(cursors, [null, null]);
+      // Terminado o refresh, o loadMore volta a funcionar com o cursor novo.
+      await c.loadMore();
+      expect(cursors, [null, null, 'new']);
+      expect(c.items, [10, 99]);
+      c.dispose();
+    });
+
+    test('refresh de uma lista vazia já mostrada não volta a loading', () async {
+      final gate = Completer<PageResult<int>>();
+      var call = 0;
+      final c = PaginatedController<int>(
+        fetchPage: (_) {
+          call++;
+          return call == 1
+              ? Future.value(const PageResult(items: <int>[]))
+              : gate.future;
+        },
+      );
+      await c.initialLoad;
+      expect(c.status, PaginatedStatus.data);
+      final statuses = <PaginatedStatus>[];
+      c.addListener(() => statuses.add(c.status));
+      final pending = c.refresh();
+      expect(c.status, PaginatedStatus.data); // sem esqueleto a meio
+      gate.completeError(const OfflineException());
+      await pending;
+      // Falhar não troca o vazio por erro: o polling continua a funcionar.
+      expect(c.status, PaginatedStatus.data);
+      expect(statuses, isNot(contains(PaginatedStatus.loading)));
+      expect(statuses, isNot(contains(PaginatedStatus.error)));
+      c.dispose();
+    });
+
+    test('refresh a partir de error mostra o esqueleto e volta a error', () async {
+      final c = PaginatedController<int>(
+        fetchPage: (_) async => throw const OfflineException(),
+      );
+      await c.initialLoad;
+      expect(c.status, PaginatedStatus.error);
+      final statuses = <PaginatedStatus>[];
+      c.addListener(() => statuses.add(c.status));
+      await c.refresh();
+      expect(statuses, [PaginatedStatus.loading, PaginatedStatus.error]);
+      c.dispose();
+    });
+
     test('uma resposta antiga depois de refresh é ignorada', () async {
       final slow = Completer<PageResult<int>>();
       var call = 0;
