@@ -59,13 +59,25 @@ Pedido ao `api-contract`; nunca `docs/api/**`.
   Conta. Prestador: Painel · Pedidos (`provider_work`, 10) · Propostas
   (`provider_work`, 20) · Conta. A chave do destino é `nav_<feature>_<id>`.
 * Para navegar para um ecrã **de outra feature** usa as constantes de
-  `lib/app/route_paths.dart` (`conversationPath(id)`, `conversationsPath`,
-  `newRequestPath(categoryId:)`, `proposalsRoutePath(id)`,
-  `providerProfilePath(id)`, `subscriptionPath`, `bookingPath(id)`,
-  `myProviderProfilePath`) com `context.push(...)`. Uma feature **nunca**
-  importa a `presentation` de outra. A feature dona de cada caminho regista a
-  `GoRoute` (padrões: `conversationRoutePattern`, `providerProfileRoutePattern`,
-  `bookingRoutePattern`).
+  `lib/app/route_paths.dart` com `context.push(...)`. Uma feature **nunca**
+  importa a `presentation` de outra. A feature dona regista a `GoRoute`
+  (padrões `*RoutePattern` no mesmo ficheiro). Cada caminho tem um só dono:
+
+  | Constante | Caminho | Dono |
+  |---|---|---|
+  | `providerProfilePath(id)` | `/providers/:id` | L1 search |
+  | `conversationsPath`, `conversationPath(id)` | `/conversations[/:id]` | L2 chat |
+  | `myProviderProfilePath` | `/me/provider-profile` | L3 provider_profile |
+  | `providerRequestPath(id)` (+ todo o prefixo `/work/**`) | `/work/requests/:id` | L4 provider_work |
+  | `bookingPath(id)` | `/bookings/:id` | L5 customer_flow |
+  | `proposalsRoutePath(id)` = detalhe do pedido do **cliente** | `/requests/:id/proposals` | L5 (via `features/proposals`) |
+  | `subscriptionPath` | `/subscription` | L6 subscription |
+  | `newRequestPath({categoryId})` | `/requests/new` | base (`features/requests`) |
+
+  Não existe rota genérica `/requests/:requestId`. O registo declara as
+  features da base antes das lanes (o GoRouter casa por ordem) e o
+  `feature_registry_test` falha com caminhos repetidos (ignorando nomes de
+  parâmetros) ou um padrão que sombreie o literal de outra feature.
 * Teste de navegação: `pumpRouterApp(tester, roles, registry: [...])` em
   `test/widget_helpers/pump_router_app.dart` injeta um registo de teste.
 

@@ -2,6 +2,11 @@
 /// que nenhuma feature importe outra só para navegar: quem precisa de abrir
 /// um ecrã alheio usa estas funções com `context.push(...)`; a feature
 /// dona regista a `GoRoute` correspondente no seu `*_routes.dart`.
+///
+/// Cada caminho tem **um** dono (comentário "Dono"). Não existe uma rota
+/// genérica `/requests/:requestId`: o detalhe de um pedido do cliente é o
+/// ecrã de propostas ([proposalsRoutePath]); o do prestador tem caminho
+/// próprio ([providerRequestPath]).
 library;
 
 // --- Separadores (raízes dos ramos do shell) -------------------------------
@@ -9,39 +14,48 @@ library;
 const homePath = '/home';
 const accountPath = '/account';
 
-/// Lista de conversas (separador "Conversas" do cliente).
+/// Lista de conversas (separador "Conversas" do cliente). Dono: L2 chat.
 const conversationsPath = '/conversations';
 
 // --- Ecrãs por cima do shell ----------------------------------------------
 
+/// Dono: L6 subscription.
 const subscriptionPath = '/subscription';
 
-/// Perfil do próprio prestador (edição).
+/// Perfil do próprio prestador (edição). Dono: L3 provider_profile.
 const myProviderProfilePath = '/me/provider-profile';
 
-/// Catálogo de componentes (só debug).
+/// Catálogo de componentes (só debug). Dono: debug.
 const designSystemRoutePath = '/debug/design-system';
 
+/// Assistente "Publicar um pedido". Dono: requests (base).
+const newRequestRoutePath = '/requests/new';
+
+/// Conversa. Dono: L2 chat.
 String conversationPath(String conversationId) =>
     '$conversationsPath/$conversationId';
 
+/// Perfil público do prestador. Dono: L1 search.
 String providerProfilePath(String providerId) => '/providers/$providerId';
 
+/// Detalhe/avaliação de uma marcação. Dono: L5 customer_flow.
 String bookingPath(String bookingId) => '/bookings/$bookingId';
+
+/// Detalhe de um pedido para o **prestador** (e envio de proposta). Dono: L4
+/// provider_work, que também é dono de todo o prefixo `/work/**`.
+String providerRequestPath(String requestId) => '/work/requests/$requestId';
 
 /// Assistente "Publicar um pedido". Com [categoryId] a categoria vem
 /// pré-selecionada (ex. a partir de uma pesquisa por categoria).
-String newRequestPath({String? categoryId}) =>
-    categoryId == null
-        ? '/requests/new'
-        : Uri(
-          path: '/requests/new',
-          queryParameters: {'categoryId': categoryId},
-        ).toString();
+String newRequestPath({String? categoryId}) => categoryId == null
+    ? newRequestRoutePath
+    : Uri(
+        path: newRequestRoutePath,
+        queryParameters: {'categoryId': categoryId},
+      ).toString();
 
-/// Deep link para o ecrã de propostas de um pedido — reutilizável por um
-/// push de "nova proposta" quando o `core/push` estiver ligado ao FCM
-/// (ADR-0008: "deep links via go_router").
+/// Propostas de um pedido = detalhe do pedido do **cliente** (deep link,
+/// ADR-0008). Dono: L5 customer_flow (via `lib/features/proposals`).
 String proposalsRoutePath(String requestId) => '/requests/$requestId/proposals';
 
 // --- Padrões (para a feature dona registar a GoRoute) ---------------------
@@ -49,4 +63,5 @@ String proposalsRoutePath(String requestId) => '/requests/$requestId/proposals';
 const conversationRoutePattern = '$conversationsPath/:conversationId';
 const providerProfileRoutePattern = '/providers/:providerId';
 const bookingRoutePattern = '/bookings/:bookingId';
+const providerRequestRoutePattern = '/work/requests/:requestId';
 const proposalsRoutePattern = '/requests/:requestId/proposals';

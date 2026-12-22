@@ -17,17 +17,20 @@ import 'feature_routes.dart';
 /// compõe a navegação a partir desta lista: acrescentar um ecrã é editar o
 /// `<feature>_routes.dart` da feature, nunca `router.dart`.
 final List<FeatureRoutes> featureRegistry = [
+  // Base primeiro: caminhos literais existentes antes de qualquer padrão
+  // parametrizado das lanes (o GoRouter casa por ordem de declaração).
   homeRoutes,
-  customerFlowRoutes,
-  providerWorkRoutes,
-  chatRoutes,
   accountRoutes,
   requestsRoutes,
   proposalsRoutes,
   subscriptionRoutes,
-  searchRoutes,
-  providerProfileRoutes,
   debugRoutes,
+  // Lanes.
+  searchRoutes,
+  chatRoutes,
+  providerProfileRoutes,
+  providerWorkRoutes,
+  customerFlowRoutes,
 ];
 
 /// Injetável nos testes (registo falso com separadores de teste).

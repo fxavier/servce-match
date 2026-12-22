@@ -20,6 +20,62 @@ Iterable<String> _paths(
   }
 }
 
+/// `:id` e `:requestId` são o mesmo caminho para o roteador.
+String _normalise(String path) => path.replaceAll(RegExp(r':[A-Za-z_]\w*'), ':p');
+
+/// Sobreposição de padrões: em cada segmento, igual ou algum é parâmetro.
+bool _overlaps(String a, String b) {
+  final sa = a.split('/'), sb = b.split('/');
+  if (sa.length != sb.length) return false;
+  for (var i = 0; i < sa.length; i++) {
+    if (sa[i] != sb[i] && !sa[i].startsWith(':') && !sb[i].startsWith(':')) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/// Problemas de um registo, na ordem de declaração do router (separadores
+/// primeiro, depois as rotas por cima do shell): caminhos repetidos entre
+/// features (ignorando nomes de parâmetros) e padrões parametrizados
+/// declarados antes de um caminho literal de outra feature que sombreiam.
+List<String> registryProblems(
+  List<FeatureRoutes> registry,
+  GlobalKey<NavigatorState> rootKey,
+) {
+  final ordered = <(String path, String feature)>[];
+  for (final (i, f) in registry.indexed) {
+    for (final tab in f.tabs) {
+      for (final p in _paths(tab.routes)) {
+        ordered.add((p, '#$i'));
+      }
+    }
+  }
+  for (final (i, f) in registry.indexed) {
+    for (final p in _paths(f.routes(rootKey))) {
+      ordered.add((p, '#$i'));
+    }
+  }
+  final problems = <String>[];
+  for (var i = 0; i < ordered.length; i++) {
+    for (var j = i + 1; j < ordered.length; j++) {
+      final (pi, fi) = ordered[i];
+      final (pj, fj) = ordered[j];
+      if (fi == fj) continue;
+      if (_normalise(pi) == _normalise(pj)) {
+        problems.add('duplicado: $pi ($fi) e $pj ($fj)');
+      } else if (!pj.contains(':') && _overlaps(pi, pj)) {
+        problems.add('$pi ($fi) sombreia $pj ($fj)');
+      }
+    }
+  }
+  return problems;
+}
+
+FeatureRoutes _fake(String path) => FeatureRoutes(
+  routes: (key) => [GoRoute(path: path, builder: (_, _) => const SizedBox())],
+);
+
 void main() {
   final rootKey = GlobalKey<NavigatorState>();
 
@@ -38,6 +94,32 @@ void main() {
     }
     return result;
   }
+
+  test('o registo real não tem duplicados nem sombreamentos', () {
+    expect(registryProblems(featureRegistry, rootKey), isEmpty);
+  });
+
+  test('deteta o mesmo caminho com nomes de parâmetro diferentes', () {
+    expect(
+      registryProblems([
+        _fake('/requests/:id'),
+        _fake('/requests/:requestId'),
+      ], rootKey),
+      isNotEmpty,
+    );
+  });
+
+  test('deteta um padrão que sombreia o literal de outra feature', () {
+    expect(
+      registryProblems([_fake('/requests/:x'), _fake('/requests/new')], rootKey),
+      contains(contains('sombreia')),
+    );
+    // Literal primeiro (ordem do registo real): sem problema.
+    expect(
+      registryProblems([_fake('/requests/new'), _fake('/requests/:x')], rootKey),
+      isEmpty,
+    );
+  });
 
   test('nenhum caminho é registado por duas features', () {
     final clashes = owners().entries.where((e) {
@@ -74,7 +156,7 @@ void main() {
         homePath,
         accountPath,
         subscriptionPath,
-        '/requests/new',
+        newRequestRoutePath,
         proposalsRoutePattern,
       ]),
     );
@@ -92,7 +174,8 @@ void main() {
     });
 
     test('newRequestPath com e sem categoria', () {
-      expect(newRequestPath(), '/requests/new');
+      expect(newRequestPath(), newRequestRoutePath);
+      expect(providerRequestPath('r1'), '/work/requests/r1');
       expect(newRequestPath(categoryId: 'a b'), '/requests/new?categoryId=a+b');
     });
 
