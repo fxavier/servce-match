@@ -1762,6 +1762,12 @@ abstract class AppLocalizations {
   /// **'Fotografia do pedido'**
   String get provider_work_detail_photo_label;
 
+  /// No description provided for @provider_work_detail_closed.
+  ///
+  /// In pt, this message translates to:
+  /// **'Este pedido já não recebe propostas.'**
+  String get provider_work_detail_closed;
+
   /// No description provided for @provider_work_send_cta.
   ///
   /// In pt, this message translates to:

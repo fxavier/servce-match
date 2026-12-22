@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/core/network/app_exception.dart';
+import 'package:mobile/core/network/generated/models/models.dart';
 import 'package:mobile/features/provider_work/presentation/request_detail_screen.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -48,6 +49,19 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('ecrã envio r1'), findsOneWidget);
+  });
+
+  testWidgets('pedido já fechado não oferece o envio, mostra o estado', (
+    tester,
+  ) async {
+    when(
+      () => api.getRequest('r1'),
+    ).thenAnswer((_) async => request('r1', status: RequestStatus.completed));
+    await pump(tester);
+
+    expect(find.byKey(const Key('sendProposalCta')), findsNothing);
+    expect(find.byKey(const Key('requestClosedNotice')), findsOneWidget);
+    expect(find.text('Este pedido já não recebe propostas.'), findsOneWidget);
   });
 
   testWidgets('403 mostra o estado de gating com ação', (tester) async {

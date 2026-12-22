@@ -36,6 +36,22 @@ void main() {
     expect(find.textContaining('MOZ.011'), findsNothing);
   });
 
+  testWidgets('sem proposalCount do servidor não mostra contagem nenhuma', (
+    tester,
+  ) async {
+    when(() => api.listProviderInbox(cursor: null)).thenAnswer(
+      (_) async => ServiceRequestPage(
+        items: [request('r1', proposalCount: null)],
+        page: const PageMeta(),
+      ),
+    );
+    await pump(tester);
+
+    expect(find.textContaining('Fuga de água'), findsOneWidget);
+    expect(find.textContaining('PROPOSTA'), findsNothing);
+    expect(find.textContaining('PUBLICADO'), findsOneWidget);
+  });
+
   testWidgets('pagina por cursor', (tester) async {
     when(() => api.listProviderInbox(cursor: null)).thenAnswer(
       (_) async => ServiceRequestPage(

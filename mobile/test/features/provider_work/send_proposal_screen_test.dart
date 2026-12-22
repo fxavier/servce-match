@@ -177,6 +177,41 @@ void main() {
     expect(keys[2], isNot(keys[0]), reason: 'conteúdo alterado');
   });
 
+  testWidgets('5xx mantém a Idempotency-Key; 422 definitivo descarta-a', (
+    tester,
+  ) async {
+    final results = <Object>[serverProblem(503), serverProblem(422)];
+    when(
+      () => api.createProposal(
+        'r1',
+        any(),
+        idempotencyKey: any(named: 'idempotencyKey'),
+      ),
+    ).thenAnswer((_) async {
+      if (results.isNotEmpty) throw results.removeAt(0);
+      return proposal('p1', requestId: 'r1');
+    });
+    await pump(tester);
+
+    await fill(tester);
+    await preview(tester);
+    await send(tester); // 503
+    await send(tester); // mesma chave -> 422 definitivo
+    await send(tester); // chave nova
+
+    final keys =
+        verify(
+          () => api.createProposal(
+            'r1',
+            any(),
+            idempotencyKey: captureAny(named: 'idempotencyKey'),
+          ),
+        ).captured.cast<String>();
+    expect(keys, hasLength(3));
+    expect(keys[1], keys[0], reason: 'após 5xx a chave mantém-se');
+    expect(keys[2], isNot(keys[1]), reason: 'após 4xx a chave renova-se');
+  });
+
   testWidgets('403 ao enviar mostra o estado de gating com ação', (
     tester,
   ) async {

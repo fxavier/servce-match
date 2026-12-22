@@ -1002,6 +1002,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get provider_work_detail_photo_label => 'Fotografia do pedido';
 
   @override
+  String get provider_work_detail_closed =>
+      'Este pedido já não recebe propostas.';
+
+  @override
   String get provider_work_send_cta => 'Enviar orçamento';
 
   @override

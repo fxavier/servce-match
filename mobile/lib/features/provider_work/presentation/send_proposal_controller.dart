@@ -64,8 +64,12 @@ class SendProposalController
       state = SendDone(proposal);
     } on Object catch (e) {
       final error = unwrapAppException(e);
-      // Resposta definitiva (o servidor decidiu): a próxima tentativa é nova.
-      if (error is ServerProblemException) _clearIntent();
+      // Resposta definitiva (4xx: o servidor decidiu): a próxima tentativa é
+      // nova. Um 5xx é inconclusivo (pode ter gravado): mantém-se a chave.
+      if (error is ServerProblemException &&
+          (error.statusCode ?? error.problem.status) < 500) {
+        _clearIntent();
+      }
       state = SendFailed(error);
     }
   }

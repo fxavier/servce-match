@@ -59,9 +59,10 @@ class MyProposalCard extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final text = Theme.of(context).textTheme;
     final colors = AppColors.of(context);
-    // Só o título; enquanto não chega (ou se falhar) um rótulo neutro.
-    final title =
-        ref.watch(proposalRequestTitleProvider(proposal.requestId)).valueOrNull;
+    // Só o título: esqueleto enquanto carrega, rótulo neutro só se falhar.
+    final titleAsync = ref.watch(
+      proposalRequestTitleProvider(proposal.requestId),
+    );
     final until = proposal.validUntil;
 
     return AppCard(
@@ -73,12 +74,15 @@ class MyProposalCard extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: Text(
-                  title == null || title.isEmpty
-                      ? l10n.provider_work_mine_request_fallback
-                      : title,
-                  style: text.titleMedium,
-                ),
+                child:
+                    titleAsync.isLoading
+                        ? const _TitleSkeleton()
+                        : Text(
+                          titleAsync.valueOrNull?.isNotEmpty ?? false
+                              ? titleAsync.value!
+                              : l10n.provider_work_mine_request_fallback,
+                          style: text.titleMedium,
+                        ),
               ),
               const SizedBox(width: AppSpacing.sm),
               StatusBadge.proposal(l10n, proposal.status),
@@ -103,4 +107,23 @@ class MyProposalCard extends ConsumerWidget {
       ),
     );
   }
+}
+
+class _TitleSkeleton extends StatelessWidget {
+  const _TitleSkeleton();
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: AlignmentDirectional.centerStart,
+    child: FractionallySizedBox(
+      widthFactor: 0.6,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: AppColors.of(context).surface2,
+          borderRadius: AppRadii.smAll,
+        ),
+        child: const SizedBox(height: AppSpacing.xl),
+      ),
+    ),
+  );
 }

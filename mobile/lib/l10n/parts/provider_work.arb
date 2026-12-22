@@ -31,6 +31,7 @@
   "provider_work_detail_urgency": "Urgência",
   "provider_work_detail_photos": "Fotografias",
   "provider_work_detail_photo_label": "Fotografia do pedido",
+  "provider_work_detail_closed": "Este pedido já não recebe propostas.",
   "provider_work_send_cta": "Enviar orçamento",
 
   "provider_work_send_title": "Enviar orçamento",

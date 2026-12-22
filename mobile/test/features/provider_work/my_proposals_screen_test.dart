@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/core/locale/market_locale.dart';
 import 'package:mobile/core/network/app_exception.dart';
@@ -56,6 +58,25 @@ void main() {
       expect(find.textContaining(_uuid), findsNothing);
     },
   );
+
+  testWidgets('enquanto o título carrega não pisca o rótulo de erro', (
+    tester,
+  ) async {
+    final gate = Completer<ServiceRequest>();
+    when(() => api.listMyProposals(cursor: null)).thenAnswer(
+      (_) async => ProposalPage(
+        items: [proposal('p1', requestId: _uuid)],
+        page: const PageMeta(),
+      ),
+    );
+    when(() => api.getRequest(_uuid)).thenAnswer((_) => gate.future);
+    await pumpScreen(tester, const MyProposalsScreen(), api);
+
+    expect(find.text('Pedido sem título'), findsNothing);
+    gate.complete(request(_uuid, title: 'Fuga de água na cozinha'));
+    await tester.pumpAndSettle();
+    expect(find.text('Fuga de água na cozinha'), findsOneWidget);
+  });
 
   testWidgets('pagina por cursor', (tester) async {
     when(() => api.listMyProposals(cursor: null)).thenAnswer(

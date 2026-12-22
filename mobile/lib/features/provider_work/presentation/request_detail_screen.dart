@@ -64,22 +64,33 @@ class RequestDetailScreen extends ConsumerWidget {
           ),
         ],
       ),
-      bottomNavigationBar:
-          request.hasValue
-              ? SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.all(AppSpacing.lg),
-                  child: AppButton(
-                    key: const Key('sendProposalCta'),
-                    label: l10n.provider_work_send_cta,
-                    icon: Icons.send_rounded,
-                    expand: true,
-                    onPressed:
-                        () => context.push(providerSendProposalPath(requestId)),
-                  ),
-                ),
-              )
-              : null,
+      bottomNavigationBar: switch (request.valueOrNull) {
+        null => null,
+        final r => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child:
+                _acceptsProposals(r.status)
+                    ? AppButton(
+                      key: const Key('sendProposalCta'),
+                      label: l10n.provider_work_send_cta,
+                      icon: Icons.send_rounded,
+                      expand: true,
+                      onPressed:
+                          () =>
+                              context.push(providerSendProposalPath(requestId)),
+                    )
+                    : Row(
+                      key: const Key('requestClosedNotice'),
+                      children: [
+                        StatusBadge.request(l10n, r.status),
+                        const SizedBox(width: AppSpacing.md),
+                        Expanded(child: Text(l10n.provider_work_detail_closed)),
+                      ],
+                    ),
+          ),
+        ),
+      },
     );
   }
 }
@@ -204,3 +215,8 @@ class _Photo extends StatelessWidget {
     );
   }
 }
+
+/// Espelha o estado do servidor: só um pedido em aberto recebe propostas. Não
+/// decide elegibilidade (essa é do servidor, que responde 403/409/422).
+bool _acceptsProposals(RequestStatus status) =>
+    status == RequestStatus.published || status == RequestStatus.inNegotiation;

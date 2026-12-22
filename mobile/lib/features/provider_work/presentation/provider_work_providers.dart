@@ -47,10 +47,17 @@ final providerRequestProvider = FutureProvider.autoDispose
 /// carrega) o ecrã mostra um rótulo neutro, nunca o identificador.
 final proposalRequestTitleProvider = FutureProvider.autoDispose
     .family<String?, String>((ref, requestId) async {
-      final request = await ref
-          .watch(providerWorkRepositoryProvider)
-          .getRequest(requestId);
-      return request.title;
+      // Título resolvido fica em cache: não volta a pedir ao rolar de volta.
+      final link = ref.keepAlive();
+      try {
+        final request = await ref
+            .watch(providerWorkRepositoryProvider)
+            .getRequest(requestId);
+        return request.title;
+      } catch (_) {
+        link.close(); // falhou: não guardar, a próxima leitura tenta de novo
+        rethrow;
+      }
     });
 
 /// Perfil do próprio prestador (nome e avaliação para a pré-visualização).

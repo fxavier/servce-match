@@ -61,6 +61,8 @@ ServiceRequest request(
   Address? address,
   String? description = 'A torneira não fecha e há água no chão.',
   List<ImageRef> images = const [],
+  int? proposalCount = 2,
+  RequestStatus status = RequestStatus.published,
 }) => ServiceRequest(
   id: id,
   customerId: 'cust-1',
@@ -77,9 +79,9 @@ ServiceRequest request(
         city: 'Maputo',
       ),
   urgency: urgency,
-  status: RequestStatus.published,
+  status: status,
   images: images,
-  proposalCount: 2,
+  proposalCount: proposalCount,
   createdAt: DateTime.utc(2026, 3, 1, 8),
   publishedAt: DateTime.utc(2026, 3, 1, 10),
 );

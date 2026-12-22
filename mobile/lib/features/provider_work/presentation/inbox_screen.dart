@@ -112,9 +112,14 @@ class InboxRequestCard extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: AppSpacing.md),
+          // `proposalCount` é opcional e o servidor pode não o preencher:
+          // ausente não é zero, por isso não se mostra.
           EyebrowText(
-            '${l10n.provider_work_published_at(formatDateTime(published))}'
-            ' · ${l10n.provider_work_proposal_count(request.proposalCount ?? 0)}',
+            [
+              l10n.provider_work_published_at(formatDateTime(published)),
+              if (request.proposalCount != null)
+                l10n.provider_work_proposal_count(request.proposalCount!),
+            ].join(' · '),
           ),
         ],
       ),
