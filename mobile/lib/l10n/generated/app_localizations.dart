@@ -1066,12 +1066,6 @@ abstract class AppLocalizations {
   /// **'Morada: {address}'**
   String proposalsRequestAddress(String address);
 
-  /// No description provided for @proposalsReceivedCount.
-  ///
-  /// In pt, this message translates to:
-  /// **'Propostas recebidas: {count}'**
-  String proposalsReceivedCount(int count);
-
   /// No description provided for @proposalProviderFallback.
   ///
   /// In pt, this message translates to:
@@ -1095,6 +1089,48 @@ abstract class AppLocalizations {
   /// In pt, this message translates to:
   /// **'Premium'**
   String get providerPremium;
+
+  /// No description provided for @subscriptionPlanEyebrow.
+  ///
+  /// In pt, this message translates to:
+  /// **'Plano'**
+  String get subscriptionPlanEyebrow;
+
+  /// No description provided for @subscriptionPriceMonthly.
+  ///
+  /// In pt, this message translates to:
+  /// **'por mês'**
+  String get subscriptionPriceMonthly;
+
+  /// No description provided for @subscriptionPeriodEnd.
+  ///
+  /// In pt, this message translates to:
+  /// **'Período até {date}'**
+  String subscriptionPeriodEnd(String date);
+
+  /// No description provided for @subscriptionOpenWeb.
+  ///
+  /// In pt, this message translates to:
+  /// **'Abrir no site'**
+  String get subscriptionOpenWeb;
+
+  /// No description provided for @subscriptionSeePlans.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ver planos no site'**
+  String get subscriptionSeePlans;
+
+  /// No description provided for @payerConfirmTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Alterar o número pagador?'**
+  String get payerConfirmTitle;
+
+  /// No description provided for @payerConfirmMessage.
+  ///
+  /// In pt, this message translates to:
+  /// **'Os próximos pedidos de pagamento vão para {phone} ({wallet}).'**
+  String payerConfirmMessage(String phone, String wallet);
 }
 
 class _AppLocalizationsDelegate

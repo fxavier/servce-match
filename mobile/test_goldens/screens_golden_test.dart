@@ -13,6 +13,9 @@ import 'package:mobile/features/regions/data/regions_repository.dart';
 import 'package:mobile/features/requests/data/request_repository.dart';
 import 'package:mobile/features/requests/presentation/create_request_draft.dart';
 import 'package:mobile/features/requests/presentation/create_request_screen.dart';
+import 'package:mobile/features/subscription/presentation/checkout_controller.dart';
+import 'package:mobile/features/subscription/presentation/subscription_providers.dart';
+import 'package:mobile/features/subscription/presentation/subscription_screen.dart';
 import 'package:mobile/shared/connectivity/connectivity_provider.dart';
 import 'package:mobile/core/config/version_gate.dart';
 import 'package:mobile/core/network/generated/models/models.dart';
@@ -229,5 +232,40 @@ void main() {
     () => const ProposalsScreen(requestId: 'empty'),
     scrollable: false,
     overrides: signedIn({UserRole.customer}),
+  );
+
+  goldenMatrix(
+    'screen_subscription',
+    () => const SubscriptionScreen(),
+    scrollable: false,
+    overrides: [
+      ...signedIn({UserRole.provider}),
+      checkoutClockProvider.overrideWithValue(() => DateTime.utc(2026, 12, 22)),
+      mySubscriptionProvider.overrideWith(
+        (ref) async => Subscription(
+          id: 's1',
+          providerId: 'p1',
+          planId: 'pl1',
+          status: SubscriptionStatus.pastDue,
+          agreedPrice: const Money(amountCents: 150000, currency: 'MZN'),
+          currentPeriodEnd: DateTime.utc(2026, 12, 20),
+          graceEndsAt: DateTime.utc(2026, 12, 27, 10),
+          payer: const MaskedPayer(
+            maskedMsisdn: '+258 84 ••• ••12',
+            wallet: PaymentWallet.mpesa,
+          ),
+        ),
+      ),
+    ],
+  );
+
+  goldenMatrix(
+    'screen_subscription_none',
+    () => const SubscriptionScreen(),
+    scrollable: false,
+    overrides: [
+      ...signedIn({UserRole.provider}),
+      mySubscriptionProvider.overrideWith((ref) async => null),
+    ],
   );
 }

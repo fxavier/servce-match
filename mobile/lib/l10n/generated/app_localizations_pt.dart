@@ -570,11 +570,6 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String proposalsReceivedCount(int count) {
-    return 'Propostas recebidas: $count';
-  }
-
-  @override
   String get proposalProviderFallback => 'Prestador';
 
   @override
@@ -587,4 +582,29 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get providerPremium => 'Premium';
+
+  @override
+  String get subscriptionPlanEyebrow => 'Plano';
+
+  @override
+  String get subscriptionPriceMonthly => 'por mês';
+
+  @override
+  String subscriptionPeriodEnd(String date) {
+    return 'Período até $date';
+  }
+
+  @override
+  String get subscriptionOpenWeb => 'Abrir no site';
+
+  @override
+  String get subscriptionSeePlans => 'Ver planos no site';
+
+  @override
+  String get payerConfirmTitle => 'Alterar o número pagador?';
+
+  @override
+  String payerConfirmMessage(String phone, String wallet) {
+    return 'Os próximos pedidos de pagamento vão para $phone ($wallet).';
+  }
 }

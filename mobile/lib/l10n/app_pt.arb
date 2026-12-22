@@ -295,5 +295,29 @@
     }
   },
   "providerVerified": "Verificado",
-  "providerPremium": "Premium"
+  "providerPremium": "Premium",
+  "subscriptionPlanEyebrow": "Plano",
+  "subscriptionPriceMonthly": "por mês",
+  "subscriptionPeriodEnd": "Período até {date}",
+  "@subscriptionPeriodEnd": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "subscriptionOpenWeb": "Abrir no site",
+  "subscriptionSeePlans": "Ver planos no site",
+  "payerConfirmTitle": "Alterar o número pagador?",
+  "payerConfirmMessage": "Os próximos pedidos de pagamento vão para {phone} ({wallet}).",
+  "@payerConfirmMessage": {
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      },
+      "wallet": {
+        "type": "String"
+      }
+    }
+  }
 }

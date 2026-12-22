@@ -10,6 +10,7 @@ import 'package:mobile/core/network/generated/servimatch_api.dart';
 import 'package:mobile/features/subscription/presentation/checkout_controller.dart';
 import 'package:mobile/features/subscription/presentation/subscription_screen.dart';
 import 'package:mobile/shared/connectivity/connectivity_provider.dart';
+import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../widget_helpers/pump_app.dart';
@@ -105,6 +106,7 @@ void main() {
     await pumpScreen(tester);
 
     expect(find.text('Sem subscrição'), findsOneWidget);
+    expect(find.byKey(const Key('subscriptionPlansButton')), findsOneWidget);
     expect(find.byKey(const Key('payNowButton')), findsNothing);
   });
 
@@ -138,7 +140,7 @@ void main() {
 
     expect(find.text('Confirma no telemóvel'), findsOneWidget);
     // Durante a espera o botão fica desativado (sem duplo envio).
-    final button = tester.widget<ButtonStyleButton>(
+    final button = tester.widget<AppButton>(
       find.byKey(const Key('payNowButton')),
     );
     expect(button.onPressed, isNull);
@@ -220,5 +222,41 @@ void main() {
       find.text('Indica um número móvel válido de Moçambique (82 a 87).'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('substituir o pagador pede confirmação; cancelar não grava', (
+    tester,
+  ) async {
+    when(() => api.getMySubscription()).thenAnswer((_) async => _sub());
+    when(() => api.changeMyPayer(any())).thenAnswer((_) async => _sub());
+    await pumpScreen(tester);
+
+    await tester.tap(find.byKey(const Key('changePayerButton')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('payerMsisdnField')),
+      '86 123 4567',
+    );
+    await tester.tap(find.byKey(const Key('wallet_emola')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('payerSaveButton')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Alterar o número pagador?'), findsOneWidget);
+    expect(find.textContaining('+258861234567 (e-Mola)'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('confirmSheetCancel')));
+    await tester.pumpAndSettle();
+    verifyNever(() => api.changeMyPayer(any()));
+
+    await tester.tap(find.byKey(const Key('payerSaveButton')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('confirmSheetConfirm')));
+    await tester.pumpAndSettle();
+
+    final sent =
+        verify(() => api.changeMyPayer(captureAny())).captured.single
+            as PayerAccount;
+    expect(sent.wallet, PaymentWallet.emola);
+    expect(find.text('Pagador atualizado.'), findsOneWidget);
   });
 }
