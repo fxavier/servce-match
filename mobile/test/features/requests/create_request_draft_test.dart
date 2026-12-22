@@ -1,13 +1,24 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile/core/auth/auth_controller.dart';
+import 'package:mobile/core/auth/models/app_user.dart';
+import 'package:mobile/core/auth/models/auth_state.dart';
+import 'package:mobile/features/customer_flow/presentation/my_requests_providers.dart';
+import 'package:mobile/core/network/generated/models/models.dart';
 import 'package:mobile/features/requests/presentation/create_request_draft.dart';
 
 void main() {
   late ProviderContainer container;
   late CreateRequestDraftController draft;
+  late StateProvider<String?> subject;
 
   setUp(() {
-    container = ProviderContainer();
+    subject = StateProvider<String?>((ref) => 'kc-A');
+    container = ProviderContainer(
+      overrides: [
+        authControllerProvider.overrideWith(() => _FakeAuth(subject)),
+      ],
+    );
     addTearDown(container.dispose);
     // Sem autoDispose: o rascunho vive enquanto o container.
     draft = container.read(createRequestDraftProvider.notifier);
@@ -36,7 +47,10 @@ void main() {
 
     draft.update((d) => d.copyWith(title: '  Fuga '));
     expect(draft.keyForSubmit(), first);
-    expect(container.read(createRequestDraftProvider).createdRequestId, 'req-1');
+    expect(
+      container.read(createRequestDraftProvider).createdRequestId,
+      'req-1',
+    );
 
     draft.update((d) => d.copyWith(title: 'Fuga grave'));
     expect(container.read(createRequestDraftProvider).createdRequestId, isNull);
@@ -47,4 +61,59 @@ void main() {
     draft.reset();
     expect(draft.keyForSubmit(), isNot(first));
   });
+
+  test('o rascunho (morada, chave, pedido criado) não sobrevive à troca de '
+      'utilizador nem ao logout', () {
+    draft.update(
+      (d) => d.copyWith(title: 'Fuga', line1: 'Rua A, 1', city: 'Maputo'),
+    );
+    final key = draft.keyForSubmit();
+    draft.markCreated('req-A', container.read(createRequestDraftProvider));
+    expect(
+      container.read(createRequestDraftProvider).createdRequestId,
+      'req-A',
+    );
+
+    container.read(subject.notifier).state = 'kc-B';
+    var after = container.read(createRequestDraftProvider);
+    expect(after.title, isEmpty);
+    expect(after.line1, isEmpty);
+    expect(after.city, isEmpty);
+    expect(after.createdRequestId, isNull);
+    expect(after.idempotencyKey, isNull);
+    expect(
+      container.read(createRequestDraftProvider.notifier).keyForSubmit(),
+      isNot(key),
+    );
+
+    draft.update((d) => d.copyWith(title: 'B'));
+    container.read(subject.notifier).state = null; // logout
+    after = container.read(createRequestDraftProvider);
+    expect(after.title, isEmpty);
+  });
+
+  test('o filtro de estado dos meus pedidos recomeça com o utilizador', () {
+    container.read(myRequestsStatusProvider.notifier).state =
+        RequestStatus.published;
+    container.read(subject.notifier).state = 'kc-B';
+    expect(container.read(myRequestsStatusProvider), isNull);
+  });
+}
+
+class _FakeAuth extends AuthController {
+  _FakeAuth(this._subject);
+
+  final StateProvider<String?> _subject;
+
+  @override
+  AuthState build() {
+    final sub = ref.watch(_subject);
+    return sub == null
+        ? const AuthState.unauthenticated()
+        : AuthState.authenticated(
+          user: AppUser(subject: sub),
+          accessToken: 't',
+          accessTokenExpiry: DateTime.utc(2100),
+        );
+  }
 }

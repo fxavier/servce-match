@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../core/auth/auth_controller.dart';
+import '../../../core/auth/models/auth_state.dart';
 import '../../../core/network/generated/models/models.dart';
 
 /// Rascunho do assistente "Publicar um pedido". Vive num provider **sem**
@@ -84,9 +86,8 @@ class CreateRequestDraft {
     line1: line1 ?? this.line1,
     line2: line2 ?? this.line2,
     idempotencyKey: clearKey ? null : idempotencyKey ?? this.idempotencyKey,
-    createdRequestId: clearKey
-        ? null
-        : createdRequestId ?? this.createdRequestId,
+    createdRequestId:
+        clearKey ? null : createdRequestId ?? this.createdRequestId,
   );
 
   /// Corpo de `POST /v1/requests`. Só chamar com o rascunho validado.
@@ -112,7 +113,16 @@ class CreateRequestDraft {
 
 class CreateRequestDraftController extends Notifier<CreateRequestDraft> {
   @override
-  CreateRequestDraft build() => const CreateRequestDraft();
+  CreateRequestDraft build() {
+    // O rascunho (morada, chave, pedido já criado) é de um utilizador: muda o
+    // `sub` ou termina a sessão e recomeça vazio (mesmo padrão do chat).
+    ref.watch(
+      authControllerProvider.select(
+        (s) => s is AuthStateAuthenticated ? s.user.subject : null,
+      ),
+    );
+    return const CreateRequestDraft();
+  }
 
   /// Mudar o conteúdo é outra intenção: a chave e o pedido já criado deixam de
   /// valer (mudar só de passo não os altera).
@@ -143,13 +153,10 @@ class CreateRequestDraftController extends Notifier<CreateRequestDraft> {
   }
 
   /// Mudar de província limpa o distrito (pode não pertencer à nova).
-  void setProvince(Province province) =>
-      update(
-        (d) => d.copyWith(
-          province: province,
-          clearDistrict: province != d.province,
-        ),
-      );
+  void setProvince(Province province) => update(
+    (d) =>
+        d.copyWith(province: province, clearDistrict: province != d.province),
+  );
 
   void reset() => state = const CreateRequestDraft();
 }

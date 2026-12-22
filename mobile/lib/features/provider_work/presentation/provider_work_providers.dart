@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/auth/auth_controller.dart';
+import '../../../core/auth/models/auth_state.dart';
 import '../../../core/network/generated/models/models.dart';
 import '../../../shared/pagination/paginated_controller.dart';
 import '../../regions/data/regions_repository.dart';
@@ -48,6 +50,12 @@ final providerRequestProvider = FutureProvider.autoDispose
 final proposalRequestTitleProvider = FutureProvider.autoDispose
     .family<String?, String>((ref, requestId) async {
       // Título resolvido fica em cache: não volta a pedir ao rolar de volta.
+      // A cache é do utilizador: o `sub` muda ou a sessão acaba, recomeça.
+      ref.watch(
+        authControllerProvider.select(
+          (s) => s is AuthStateAuthenticated ? s.user.subject : null,
+        ),
+      );
       final link = ref.keepAlive();
       try {
         final request = await ref
