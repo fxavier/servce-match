@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile/core/network/app_exception.dart';
 import 'package:mobile/core/auth/auth_controller.dart';
 import 'package:mobile/core/auth/models/app_user.dart';
 import 'package:mobile/core/auth/models/auth_state.dart';
@@ -54,6 +55,36 @@ void main() {
 
     draft.update((d) => d.copyWith(title: 'Fuga grave'));
     expect(container.read(createRequestDraftProvider).createdRequestId, isNull);
+  });
+
+  test('4xx descarta a chave (e mantém o pedido criado); 5xx e offline '
+      'mantêm-na', () {
+    draft.update((d) => d.copyWith(title: 'Fuga'));
+    final first = draft.keyForSubmit();
+    draft.markCreated('req-1', container.read(createRequestDraftProvider));
+
+    draft.settleSubmit(const OfflineException());
+    expect(draft.keyForSubmit(), first);
+    draft.settleSubmit(
+      const ServerProblemException(
+        ProblemDetails(title: 'x', status: 503),
+        statusCode: 503,
+      ),
+    );
+    expect(draft.keyForSubmit(), first);
+
+    draft.settleSubmit(
+      const ServerProblemException(
+        ProblemDetails(title: 'x', status: 422),
+        statusCode: 422,
+      ),
+    );
+    expect(container.read(createRequestDraftProvider).idempotencyKey, isNull);
+    expect(
+      container.read(createRequestDraftProvider).createdRequestId,
+      'req-1',
+    );
+    expect(draft.keyForSubmit(), isNot(first));
   });
 
   test('reset (depois do sucesso) descarta a chave', () {

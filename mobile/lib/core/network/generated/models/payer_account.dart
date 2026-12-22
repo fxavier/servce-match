@@ -1,6 +1,6 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
-import 'msisdn_mask.dart';
+import '../../../locale/msisdn_mask.dart';
 import 'payment_wallet.dart';
 
 part 'payer_account.freezed.dart';

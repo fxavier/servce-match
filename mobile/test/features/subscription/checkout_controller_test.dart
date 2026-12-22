@@ -336,6 +336,34 @@ void main() {
       expect(keys[2], isNot(keys[0]));
     });
 
+    test('subscrever com 403 sem problem+json: retry não faz nada (nem '
+        'cai em pagar agora)', () async {
+      when(
+        () => api.createSubscription(
+          any(),
+          idempotencyKey: any(named: 'idempotencyKey'),
+        ),
+      ).thenThrow(
+        _dioError(const UnexpectedApiException('html', statusCode: 403)),
+      );
+
+      await ctrl().subscribe(body);
+      expect(state(), isA<CheckoutFailed>());
+      await ctrl().retry();
+
+      verify(
+        () => api.createSubscription(
+          any(),
+          idempotencyKey: any(named: 'idempotencyKey'),
+        ),
+      ).called(1);
+      verifyNever(
+        () => api.payMySubscriptionNow(
+          idempotencyKey: any(named: 'idempotencyKey'),
+        ),
+      );
+    });
+
     test('4xx é definitivo: a chave seguinte é nova', () async {
       final keys = <String>[];
       when(

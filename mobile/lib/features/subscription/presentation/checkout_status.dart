@@ -144,8 +144,7 @@ class CheckoutStatusView extends ConsumerWidget {
         // repetir; o utilizador recomeça pelo botão da página. Em 5xx e
         // offline a intenção mantém-se e repete-se com a mesma chave.
         child:
-            error is ServerProblemException &&
-                    (error.statusCode ?? error.problem.status) < 500
+            _isDefinitive(error)
                 ? null
                 : Align(
                   alignment: AlignmentDirectional.centerStart,
@@ -164,4 +163,11 @@ class CheckoutStatusView extends ConsumerWidget {
     final m = (d.inSeconds / 60).ceil();
     return m < 1 ? 1 : m;
   }
+}
+
+/// 4xx (com ou sem problem+json, p. ex. um 403 HTML de um proxy): resposta
+/// definitiva, sem retry.
+bool _isDefinitive(Object error) {
+  final status = mapProblem(error).statusCode;
+  return status != null && status >= 400 && status < 500;
 }
