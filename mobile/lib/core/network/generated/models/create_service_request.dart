@@ -15,7 +15,7 @@ class CreateServiceRequest with _$CreateServiceRequest {
     required String title,
     String? description,
     required Address address,
-    UrgencyLevel? urgency,
+    @JsonKey(toJson: UrgencyLevel.toWire) UrgencyLevel? urgency,
     String? availability,
     @Default(<String>[]) List<String> imageIds,
   }) = _CreateServiceRequest;

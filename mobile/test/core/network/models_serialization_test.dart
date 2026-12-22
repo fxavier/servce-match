@@ -261,6 +261,27 @@ void main() {
       expect(BookingDetail.fromJson(roundTrip(detail)), detail);
     });
 
+    test('urgência desconhecida lê-se como unknown e não se envia', () {
+      final json = {
+        'id': 'r1',
+        'customerId': 'c1',
+        'title': 'T',
+        'status': 'DRAFT',
+        'createdAt': '2026-01-01T00:00:00Z',
+        'urgency': 'IMMEDIATE',
+      };
+      expect(ServiceRequest.fromJson(json).urgency, UrgencyLevel.unknown);
+      expect(
+        ServiceRequest.fromJson({...json, 'urgency': 'HIGH'}).urgency,
+        UrgencyLevel.high,
+      );
+      expect(
+        () => UrgencyLevel.toWire(UrgencyLevel.unknown),
+        throwsArgumentError,
+      );
+      expect(UrgencyLevel.toWire(null), isNull);
+    });
+
     test('BookingStatus desconhecido -> unknown; NO_SHOW é conhecido', () {
       expect(
         Booking.fromJson({...bookingJson, 'status': 'ARQUIVADA'}).status,

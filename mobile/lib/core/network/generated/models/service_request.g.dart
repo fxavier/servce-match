@@ -20,7 +20,11 @@ _$ServiceRequestImpl _$$ServiceRequestImplFromJson(Map<String, dynamic> json) =>
           json['address'] == null
               ? null
               : Address.fromJson(json['address'] as Map<String, dynamic>),
-      urgency: $enumDecodeNullable(_$UrgencyLevelEnumMap, json['urgency']),
+      urgency: $enumDecodeNullable(
+        _$UrgencyLevelEnumMap,
+        json['urgency'],
+        unknownValue: UrgencyLevel.unknown,
+      ),
       availability: json['availability'] as String?,
       status: $enumDecode(
         _$RequestStatusEnumMap,
@@ -63,6 +67,7 @@ const _$UrgencyLevelEnumMap = {
   UrgencyLevel.normal: 'NORMAL',
   UrgencyLevel.high: 'HIGH',
   UrgencyLevel.urgent: 'URGENT',
+  UrgencyLevel.unknown: '__unknown__',
 };
 
 const _$RequestStatusEnumMap = {

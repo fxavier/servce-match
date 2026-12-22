@@ -27,6 +27,7 @@ mixin _$ServiceRequest {
   String get title => throw _privateConstructorUsedError;
   String? get description => throw _privateConstructorUsedError;
   Address? get address => throw _privateConstructorUsedError;
+  @JsonKey(unknownEnumValue: UrgencyLevel.unknown)
   UrgencyLevel? get urgency => throw _privateConstructorUsedError;
   String? get availability => throw _privateConstructorUsedError;
   @JsonKey(unknownEnumValue: RequestStatus.unknown)
@@ -60,7 +61,7 @@ abstract class $ServiceRequestCopyWith<$Res> {
     String title,
     String? description,
     Address? address,
-    UrgencyLevel? urgency,
+    @JsonKey(unknownEnumValue: UrgencyLevel.unknown) UrgencyLevel? urgency,
     String? availability,
     @JsonKey(unknownEnumValue: RequestStatus.unknown) RequestStatus status,
     List<ImageRef> images,
@@ -219,7 +220,7 @@ abstract class _$$ServiceRequestImplCopyWith<$Res>
     String title,
     String? description,
     Address? address,
-    UrgencyLevel? urgency,
+    @JsonKey(unknownEnumValue: UrgencyLevel.unknown) UrgencyLevel? urgency,
     String? availability,
     @JsonKey(unknownEnumValue: RequestStatus.unknown) RequestStatus status,
     List<ImageRef> images,
@@ -344,7 +345,7 @@ class _$ServiceRequestImpl implements _ServiceRequest {
     required this.title,
     this.description,
     this.address,
-    this.urgency,
+    @JsonKey(unknownEnumValue: UrgencyLevel.unknown) this.urgency,
     this.availability,
     @JsonKey(unknownEnumValue: RequestStatus.unknown) required this.status,
     final List<ImageRef> images = const <ImageRef>[],
@@ -369,6 +370,7 @@ class _$ServiceRequestImpl implements _ServiceRequest {
   @override
   final Address? address;
   @override
+  @JsonKey(unknownEnumValue: UrgencyLevel.unknown)
   final UrgencyLevel? urgency;
   @override
   final String? availability;
@@ -467,6 +469,7 @@ abstract class _ServiceRequest implements ServiceRequest {
     required final String title,
     final String? description,
     final Address? address,
+    @JsonKey(unknownEnumValue: UrgencyLevel.unknown)
     final UrgencyLevel? urgency,
     final String? availability,
     @JsonKey(unknownEnumValue: RequestStatus.unknown)
@@ -493,6 +496,7 @@ abstract class _ServiceRequest implements ServiceRequest {
   @override
   Address? get address;
   @override
+  @JsonKey(unknownEnumValue: UrgencyLevel.unknown)
   UrgencyLevel? get urgency;
   @override
   String? get availability;

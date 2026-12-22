@@ -25,6 +25,7 @@ mixin _$CreateServiceRequest {
   String get title => throw _privateConstructorUsedError;
   String? get description => throw _privateConstructorUsedError;
   Address get address => throw _privateConstructorUsedError;
+  @JsonKey(toJson: UrgencyLevel.toWire)
   UrgencyLevel? get urgency => throw _privateConstructorUsedError;
   String? get availability => throw _privateConstructorUsedError;
   List<String> get imageIds => throw _privateConstructorUsedError;
@@ -51,7 +52,7 @@ abstract class $CreateServiceRequestCopyWith<$Res> {
     String title,
     String? description,
     Address address,
-    UrgencyLevel? urgency,
+    @JsonKey(toJson: UrgencyLevel.toWire) UrgencyLevel? urgency,
     String? availability,
     List<String> imageIds,
   });
@@ -152,7 +153,7 @@ abstract class _$$CreateServiceRequestImplCopyWith<$Res>
     String title,
     String? description,
     Address address,
-    UrgencyLevel? urgency,
+    @JsonKey(toJson: UrgencyLevel.toWire) UrgencyLevel? urgency,
     String? availability,
     List<String> imageIds,
   });
@@ -234,7 +235,7 @@ class _$CreateServiceRequestImpl implements _CreateServiceRequest {
     required this.title,
     this.description,
     required this.address,
-    this.urgency,
+    @JsonKey(toJson: UrgencyLevel.toWire) this.urgency,
     this.availability,
     final List<String> imageIds = const <String>[],
   }) : _imageIds = imageIds;
@@ -251,6 +252,7 @@ class _$CreateServiceRequestImpl implements _CreateServiceRequest {
   @override
   final Address address;
   @override
+  @JsonKey(toJson: UrgencyLevel.toWire)
   final UrgencyLevel? urgency;
   @override
   final String? availability;
@@ -322,7 +324,7 @@ abstract class _CreateServiceRequest implements CreateServiceRequest {
     required final String title,
     final String? description,
     required final Address address,
-    final UrgencyLevel? urgency,
+    @JsonKey(toJson: UrgencyLevel.toWire) final UrgencyLevel? urgency,
     final String? availability,
     final List<String> imageIds,
   }) = _$CreateServiceRequestImpl;
@@ -339,6 +341,7 @@ abstract class _CreateServiceRequest implements CreateServiceRequest {
   @override
   Address get address;
   @override
+  @JsonKey(toJson: UrgencyLevel.toWire)
   UrgencyLevel? get urgency;
   @override
   String? get availability;
