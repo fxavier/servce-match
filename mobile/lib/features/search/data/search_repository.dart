@@ -69,3 +69,10 @@ final providerProfileProvider = FutureProvider.autoDispose
     .family<ProviderProfile, String>(
       (ref, id) => ref.watch(searchRepositoryProvider).getProvider(id),
     );
+
+/// Primeiros resultados da pesquisa sem filtros, como `featured` do web.
+final featuredProvidersProvider =
+    FutureProvider.autoDispose<List<ProviderSummary>>((ref) async {
+      final page = await ref.watch(searchRepositoryProvider).searchProviders();
+      return page.items.take(4).toList();
+    });

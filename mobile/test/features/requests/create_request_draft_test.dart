@@ -123,6 +123,20 @@ void main() {
     expect(after.title, isEmpty);
   });
 
+  test('o rascunho de um visitante passa para a conta com que entra', () {
+    container.read(subject.notifier).state = null;
+    draft = container.read(createRequestDraftProvider.notifier);
+    draft.update((d) => d.copyWith(title: 'Fuga', step: 3));
+
+    container.read(subject.notifier).state = 'kc-A';
+    final after = container.read(createRequestDraftProvider);
+    expect(after.title, 'Fuga');
+    expect(after.step, 3);
+
+    container.read(subject.notifier).state = 'kc-B';
+    expect(container.read(createRequestDraftProvider).title, isEmpty);
+  });
+
   test('o filtro de estado dos meus pedidos recomeça com o utilizador', () {
     container.read(myRequestsStatusProvider.notifier).state =
         RequestStatus.published;

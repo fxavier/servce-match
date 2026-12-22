@@ -12,7 +12,7 @@ ficheiro, por isso o ARB deixa de ser um ponto de conflito de merge.
 | Parte | Dono | Chaves |
 |---|---|---|
 | `core.arb` | base | as existentes, **sem prefixo** (só aqui são permitidas) |
-| `search.arb`, `chat.arb`, `provider_profile.arb`, `provider_work.arb`, `customer_flow.arb`, `subscription.arb` | a lane da feature | obrigatoriamente `<parte>_…` |
+| `info.arb`, `search.arb`, `chat.arb`, `provider_profile.arb`, `provider_work.arb`, `customer_flow.arb`, `subscription.arb` | a lane da feature | obrigatoriamente `<parte>_…` |
 
 Exemplo (`chat.arb`): `"chat_title": "Conversas"`, `"chat_unread": "{count} por ler"`
 com `"@chat_unread"` logo a seguir. No código: `l10n.chat_title`

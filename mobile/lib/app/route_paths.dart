@@ -19,6 +19,20 @@ const conversationsPath = '/conversations';
 
 // --- Ecrãs por cima do shell ----------------------------------------------
 
+/// Início de sessão. Dono: router. Abre-se com `context.push(loginPath)`: ao
+/// entrar, volta-se ao ecrã de onde se veio.
+const loginPath = '/login';
+
+/// Criar conta (ADR-0021). Dono: router. Abre-se por cima do login; em
+/// sucesso fecha-se e o login segue como se tivesse entrado.
+const registerPath = '/register';
+
+/// Páginas informativas (públicas). Dono: info.
+const infoPathPrefix = '/info/';
+const howItWorksPath = '${infoPathPrefix}how-it-works';
+const pricingPath = '${infoPathPrefix}pricing';
+const faqPath = '${infoPathPrefix}faq';
+
 /// Dono: L6 subscription.
 const subscriptionPath = '/subscription';
 

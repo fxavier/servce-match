@@ -8,6 +8,9 @@ import 'package:mobile/core/auth/models/user_role.dart';
 import 'package:mobile/core/network/dio_provider.dart';
 import 'package:mobile/core/network/generated/servimatch_api.dart';
 import 'package:mobile/features/home/presentation/home_screen.dart';
+import 'package:mobile/features/info/presentation/faq_screen.dart';
+import 'package:mobile/features/info/presentation/how_it_works_screen.dart';
+import 'package:mobile/features/info/presentation/pricing_screen.dart';
 import 'package:mobile/features/proposals/presentation/proposals_screen.dart';
 import 'package:mobile/features/regions/data/regions_repository.dart';
 import 'package:mobile/features/requests/data/request_repository.dart';
@@ -20,6 +23,7 @@ import 'package:mobile/shared/connectivity/connectivity_provider.dart';
 import 'package:mobile/core/config/version_gate.dart';
 import 'package:mobile/core/network/generated/models/models.dart';
 import 'package:mobile/features/authentication/presentation/login_screen.dart';
+import 'package:mobile/features/authentication/presentation/register_screen.dart';
 import 'package:mobile/shared/widgets/brand_splash.dart';
 
 import 'package:mobile/core/theme/theme_mode_controller.dart';
@@ -57,6 +61,43 @@ class _FakeApi extends Mock implements ServiMatchApi {
         agreedPrice: const Money(amountCents: 150000, currency: 'MZN'),
         currentPeriodEnd: DateTime.utc(2026, 12, 25),
       ),
+    );
+    when(listCategories).thenAnswer((_) async => const [_category]);
+    when(
+      () => searchProviders(
+        categoryId: any(named: 'categoryId'),
+        regionCode: any(named: 'regionCode'),
+        q: any(named: 'q'),
+        limit: any(named: 'limit'),
+        cursor: any(named: 'cursor'),
+      ),
+    ).thenAnswer(
+      (_) async => const ProviderSummaryPage(
+        items: [
+          ProviderSummary(
+            id: 'v1',
+            displayName: 'Canalizações Matola',
+            ratingAvg: 4.7,
+            ratingCount: 38,
+            verified: true,
+          ),
+        ],
+        page: PageMeta(),
+      ),
+    );
+    when(listSubscriptionPlans).thenAnswer(
+      (_) async => const [
+        SubscriptionPlan(
+          id: 'pl1',
+          code: 'starter',
+          name: 'Starter',
+          price: Money(amountCents: 150000, currency: 'MZN'),
+          interval: PlanInterval.monthly,
+          maxCategories: 3,
+          maxAreas: 2,
+          active: true,
+        ),
+      ],
     );
     when(() => getRequest(any())).thenAnswer(
       (_) async => ServiceRequest(
@@ -122,6 +163,13 @@ class _FakeApi extends Mock implements ServiMatchApi {
 /// Sessão de cliente/prestador + API falsa + rede ligada.
 List<Override> signedIn(Set<UserRole> roles) => [
   authRepositoryProvider.overrideWithValue(_SessionAuthRepository(roles)),
+  serviMatchApiProvider.overrideWithValue(_FakeApi()),
+  isOnlineProvider.overrideWithValue(true),
+];
+
+/// Visitante: sem sessão, com a API pública falsa.
+final _guest = [
+  authRepositoryProvider.overrideWithValue(_NoSessionAuthRepository()),
   serviMatchApiProvider.overrideWithValue(_FakeApi()),
   isOnlineProvider.overrideWithValue(true),
 ];
@@ -211,6 +259,21 @@ final List<ScreenCase> mainScreens = [
       authRepositoryProvider.overrideWithValue(_NoSessionAuthRepository()),
     ],
   ),
+
+  ScreenCase(
+    'screen_register',
+    () => const RegisterScreen(),
+    overrides: _guest,
+  ),
+
+  ScreenCase('screen_home_guest', () => const HomeScreen(), overrides: _guest),
+  ScreenCase(
+    'screen_how_it_works',
+    () => const HowItWorksScreen(),
+    overrides: _guest,
+  ),
+  ScreenCase('screen_pricing', () => const PricingScreen(), overrides: _guest),
+  ScreenCase('screen_faq', () => const FaqScreen(), overrides: _guest),
 
   ScreenCase(
     'screen_home_customer',

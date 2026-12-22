@@ -17,8 +17,10 @@ import '../../../shared/widgets/inline_notice.dart';
 import '../../../shared/widgets/offline_banner.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../../subscription/data/subscription_repository.dart';
+import 'guest_home.dart';
 
-/// Separador inicial, adaptado ao *role* (ADR-0008): o Cliente publica
+/// Separador inicial, adaptado ao *role* (ADR-0008): o visitante vê a
+/// apresentação ([GuestHome]); o Cliente publica
 /// pedidos (CTA fixo ao alcance do polegar); o Prestador vê o estado da
 /// subscrição. A lista "Pedidos ativos" do web espera por
 /// `listMyRequests` no cliente gerado (lacuna no relatório).
@@ -31,7 +33,8 @@ class HomeScreen extends ConsumerWidget {
       AuthStateAuthenticated(:final user) => user,
       _ => null,
     };
-    return user != null && user.isProvider && !user.isCustomer
+    if (user == null) return const GuestHome();
+    return user.isProvider && !user.isCustomer
         ? _ProviderHome(user: user)
         : _CustomerHome(user: user);
   }

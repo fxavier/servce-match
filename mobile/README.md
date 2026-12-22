@@ -38,3 +38,21 @@ flutter analyze --fatal-infos
 flutter test
 dart run build_runner build --delete-conflicting-outputs
 ```
+
+## Correr contra o ambiente local
+
+No emulador basta `flutter run`. Num telefone Android ligado por USB, o
+`localhost` do telefone tem de apontar para a máquina de desenvolvimento:
+
+```bash
+for p in 8080 8081 4000 5173; do adb reverse tcp:$p tcp:$p; done
+flutter run \
+  --dart-define=API_BASE_URL=http://localhost:8080 \
+  --dart-define=OIDC_ISSUER=http://localhost:8081/realms/servimatch \
+  --dart-define=BFF_BASE_URL=http://localhost:4000 \
+  --dart-define=WEB_BASE_URL=http://localhost:5173
+```
+
+"Criar conta" precisa do BFF a correr (`npm run dev:bff` em `web/`) com
+`NATIVE_AUTH_ENABLED=true` em `web/bff/.env` (ADR-0021). Em release,
+`BFF_BASE_URL` tem de ser `https`.

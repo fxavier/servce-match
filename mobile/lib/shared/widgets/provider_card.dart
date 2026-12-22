@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/network/generated/models/models.dart';
-import '../../../core/theme/app_tokens.dart';
-import '../../../l10n/generated/app_localizations.dart';
-import '../../../shared/widgets/app_card.dart';
-import '../../../shared/widgets/rating_stars.dart';
-import '../../../shared/widgets/status_badge.dart';
+import '../../core/network/generated/models/models.dart';
+import '../../core/theme/app_tokens.dart';
+import '../../l10n/generated/app_localizations.dart';
+import 'app_card.dart';
+import 'rating_stars.dart';
+import 'status_badge.dart';
 
 /// Avatar do prestador: a fotografia quando existe, senão as iniciais.
 /// Nunca mostra o id; é decorativo (o nome vem ao lado).

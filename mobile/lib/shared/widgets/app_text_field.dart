@@ -27,6 +27,9 @@ class AppTextField extends StatelessWidget {
     this.onFieldSubmitted,
     this.enabled = true,
     this.autofocus = false,
+    this.obscureText = false,
+    this.autocorrect = true,
+    this.suffixIcon,
     this.fieldKey,
     super.key,
   });
@@ -50,6 +53,12 @@ class AppTextField extends StatelessWidget {
   final ValueChanged<String>? onFieldSubmitted;
   final bool enabled;
   final bool autofocus;
+
+  final bool obscureText;
+
+  /// Desligar em email e password: também retira as sugestões do teclado.
+  final bool autocorrect;
+  final Widget? suffixIcon;
 
   /// Chave do `TextFormField` interior (os testes encontram o campo por ela).
   final Key? fieldKey;
@@ -97,12 +106,16 @@ class AppTextField extends StatelessWidget {
             onFieldSubmitted: onFieldSubmitted,
             enabled: enabled,
             autofocus: autofocus,
+            obscureText: obscureText,
+            autocorrect: autocorrect,
+            enableSuggestions: autocorrect,
             style: text.bodyLarge,
             decoration: InputDecoration(
               hintText: hint,
               helperText: helper,
               helperMaxLines: 3,
               errorMaxLines: 3,
+              suffixIcon: suffixIcon,
               // `prefixText` do Material só aparece com foco ou conteúdo; o
               // indicativo (+258) tem de estar sempre visível.
               prefixIcon: prefixText == null

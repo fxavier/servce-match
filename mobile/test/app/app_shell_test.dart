@@ -116,22 +116,27 @@ void main() {
     await tester.tap(find.byKey(const Key('theme_dark')));
     await tester.pumpAndSettle();
 
-    final context = tester.element(find.byKey(const Key('logoutButton')));
+    final context = tester.element(find.byKey(const Key('theme_dark')));
     expect(Theme.of(context).brightness, Brightness.dark);
     expect(prefs.getString('theme_mode'), 'dark');
   });
 
-  testWidgets('Conta: terminar sessão volta ao login', (tester) async {
+  testWidgets('Conta: terminar sessão volta ao Início de visitante', (tester) async {
     await pumpAs(tester, {UserRole.customer});
     await tester.tap(find.byKey(const Key('navAccount')));
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.byKey(const Key('logoutButton')));
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('logoutButton')),
+      200,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('logoutButton')));
     await tester.pumpAndSettle();
 
     verify(() => repository.logout()).called(1);
-    expect(find.byType(NavigationBar), findsNothing);
-    expect(find.byKey(const Key('loginButton')), findsOneWidget);
+    expect(find.byKey(const Key('guestLoginButton')), findsOneWidget);
+    expect(find.byKey(const Key('loginButton')), findsNothing);
+    expect(find.text('Ana Machava'), findsNothing);
   });
 }

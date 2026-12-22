@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile/core/auth/auth_controller.dart';
+import 'package:mobile/core/auth/models/app_user.dart';
+import 'package:mobile/core/auth/models/auth_state.dart';
 import 'package:mobile/core/network/dio_provider.dart';
 import 'package:mobile/core/network/generated/models/models.dart';
 import 'package:mobile/core/network/generated/servimatch_api.dart';
@@ -15,6 +18,16 @@ import 'package:mocktail/mocktail.dart';
 import '../../widget_helpers/pump_app.dart';
 
 class _MockServiMatchApi extends Mock implements ServiMatchApi {}
+
+/// Com sessão: publicar como visitante está em `guest_access_test.dart`.
+class _SignedIn extends AuthController {
+  @override
+  AuthState build() => AuthState.authenticated(
+    user: const AppUser(subject: 'sub-1'),
+    accessToken: 't',
+    accessTokenExpiry: DateTime.utc(2100),
+  );
+}
 
 class _FakeCreateServiceRequest extends Fake implements CreateServiceRequest {}
 
@@ -56,6 +69,7 @@ void main() {
       tester,
       CreateRequestScreen(initialCategoryId: initialCategoryId),
       overrides: [
+        authControllerProvider.overrideWith(_SignedIn.new),
         serviMatchApiProvider.overrideWithValue(api),
         isOnlineProvider.overrideWithValue(online),
         categoriesProvider.overrideWith(

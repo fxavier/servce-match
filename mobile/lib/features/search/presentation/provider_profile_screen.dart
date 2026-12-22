@@ -20,7 +20,7 @@ import '../../../shared/widgets/rating_stars.dart';
 import '../../../shared/widgets/searchable_picker_sheet.dart';
 import '../../../shared/widgets/skeleton_list.dart';
 import '../data/search_repository.dart';
-import 'provider_card.dart';
+import '../../../shared/widgets/provider_card.dart';
 
 String _formatDate(DateTime utc) =>
     DateFormat.yMd(kMarketLocale).format(utc.toUtc().add(kMarketUtcOffset));

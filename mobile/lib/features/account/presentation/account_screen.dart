@@ -9,10 +9,12 @@ import '../../../core/auth/models/auth_state.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/theme_mode_controller.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../../shared/web_link.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/eyebrow_text.dart';
 import '../../../shared/widgets/segmented_choice.dart';
+import '../../../shared/widgets/sign_in_gate.dart';
 
 /// Separador "Conta": identidade, aparência (tema), subscrição (prestador)
 /// e terminar sessão. Só leitura de dados locais — sem I/O próprio.
@@ -35,28 +37,31 @@ class AccountScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.all(AppSpacing.lg),
         children: [
-          AppCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                EyebrowText(
-                  user?.isProvider ?? false
-                      ? l10n.accountRoleProvider
-                      : l10n.accountRoleCustomer,
-                  accent: true,
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  user?.displayName ?? user?.email ?? '',
-                  style: text.titleLarge,
-                ),
-                if (user?.displayName != null && user?.email != null) ...[
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(user!.email!, style: text.bodySmall),
+          if (user == null)
+            const SignInPrompt()
+          else
+            AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  EyebrowText(
+                    user.isProvider
+                        ? l10n.accountRoleProvider
+                        : l10n.accountRoleCustomer,
+                    accent: true,
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    user.displayName ?? user.email ?? '',
+                    style: text.titleLarge,
+                  ),
+                  if (user.displayName != null && user.email != null) ...[
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(user.email!, style: text.bodySmall),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
           if (user?.isProvider ?? false) ...[
             const SizedBox(height: AppSpacing.md),
             AppCard(
@@ -97,15 +102,45 @@ class AccountScreen extends ConsumerWidget {
             },
             onChanged: (mode) => ref.read(themeModeProvider.notifier).set(mode),
           ),
-          const SizedBox(height: AppSpacing.xxl),
-          AppButton(
-            key: const Key('logoutButton'),
-            label: l10n.authLogout,
-            icon: Icons.logout_rounded,
-            variant: AppButtonVariant.outline,
-            expand: true,
-            onPressed: () => ref.read(authControllerProvider.notifier).logout(),
-          ),
+          const SizedBox(height: AppSpacing.xl),
+          EyebrowText(l10n.accountAbout),
+          const SizedBox(height: AppSpacing.md),
+          for (final (label, path) in [
+            (l10n.info_howItWorksTitle, howItWorksPath),
+            (l10n.info_pricingTitle, pricingPath),
+            (l10n.info_faqTitle, faqPath),
+          ])
+            ListTile(
+              key: Key('info_$path'),
+              title: Text(label),
+              trailing: Icon(Icons.chevron_right_rounded, color: colors.muted),
+              onTap: () => context.push(path),
+            ),
+          // Texto legal e institucional: uma só fonte, o site.
+          for (final (label, path) in [
+            (l10n.info_aboutLink, '/sobre'),
+            (l10n.info_contactLink, '/contactos'),
+            (l10n.info_termsLink, '/termos'),
+            (l10n.info_privacyLink, '/privacidade'),
+          ])
+            ListTile(
+              key: Key('web_$path'),
+              title: Text(label),
+              trailing: Icon(Icons.open_in_new_rounded, color: colors.muted),
+              onTap: () => openWebPage(ref, path),
+            ),
+          if (user != null) ...[
+            const SizedBox(height: AppSpacing.xxl),
+            AppButton(
+              key: const Key('logoutButton'),
+              label: l10n.authLogout,
+              icon: Icons.logout_rounded,
+              variant: AppButtonVariant.outline,
+              expand: true,
+              onPressed:
+                  () => ref.read(authControllerProvider.notifier).logout(),
+            ),
+          ],
           if (kDebugMode) ...[
             const SizedBox(height: AppSpacing.sm),
             AppButton(

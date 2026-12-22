@@ -1,6 +1,6 @@
 import 'dart:io' show Platform;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, kReleaseMode;
 
 /// Configuração de ambiente do cliente móvel.
 ///
@@ -19,6 +19,7 @@ class AppEnvironment {
     required this.oidcRedirectUri,
     required this.oidcScopes,
     required this.webBaseUrl,
+    required this.bffBaseUrl,
   });
 
   final String apiBaseUrl;
@@ -30,6 +31,20 @@ class AppEnvironment {
   /// Site web (`web/site`), para o que a app ainda não faz (ex. escolher um
   /// plano em `/pro/subscricao`).
   final String webBaseUrl;
+
+  /// BFF (`web/bff`): só para `/auth/native/**` (registo e sessão de quem se
+  /// regista na app, ADR-0021). O resto da API é [apiBaseUrl].
+  final String bffBaseUrl;
+
+  /// A password e os tokens passam por aqui: em release, só `https`.
+  static bool isAllowedBffUrl(String url, {bool release = kReleaseMode}) =>
+      !release || url.startsWith('https://');
+
+  /// O AppAuth Android recusa `http://` (crash nativo na descoberta OIDC).
+  /// O Keycloak local corre em `http`, por isso só em builds não-release
+  /// e só para um issuer `http://` — release nunca fala OIDC em claro.
+  bool get allowInsecureOidc =>
+      !kReleaseMode && oidcIssuer.startsWith('http://');
 
   /// `10.0.2.2` é o *alias* do emulador Android para o `localhost` da
   /// máquina anfitriã; o simulador iOS partilha a rede do anfitrião e usa
@@ -49,6 +64,7 @@ class AppEnvironment {
     const oidcIssuer = String.fromEnvironment('OIDC_ISSUER');
     const redirectUri = String.fromEnvironment('OIDC_REDIRECT_URI');
     const webBaseUrl = String.fromEnvironment('WEB_BASE_URL');
+    const bffBaseUrl = String.fromEnvironment('BFF_BASE_URL');
 
     return AppEnvironment(
       apiBaseUrl: apiBaseUrl.isNotEmpty ? apiBaseUrl : 'http://$host:8080',
@@ -70,6 +86,7 @@ class AppEnvironment {
               : 'https://app.servimatch.pt/oauth2redirect',
       oidcScopes: const ['openid', 'profile', 'email', 'offline_access'],
       webBaseUrl: webBaseUrl.isNotEmpty ? webBaseUrl : 'http://$host:5173',
+      bffBaseUrl: bffBaseUrl.isNotEmpty ? bffBaseUrl : 'http://$host:4000',
     );
   }
 }

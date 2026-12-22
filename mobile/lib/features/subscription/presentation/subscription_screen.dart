@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import 'package:go_router/go_router.dart';
 
-import '../../../core/auth/auth_controller.dart';
 import '../../../core/locale/market_locale.dart';
 import '../../../core/network/generated/models/models.dart';
 import '../../../core/network/problem_mapping.dart';
@@ -17,6 +15,7 @@ import '../../../shared/widgets/async_value_view.dart';
 import '../../../shared/widgets/confirm_sheet.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/eyebrow_text.dart';
+import '../../../shared/web_link.dart';
 import '../../../shared/widgets/inline_notice.dart';
 import '../../../shared/widgets/money_text.dart';
 import '../../../shared/widgets/offline_banner.dart';
@@ -33,12 +32,8 @@ import 'subscription_providers.dart';
 /// Página de subscrição no web: a mudança de plano ainda só existe lá.
 const _webSubscriptionPath = '/pro/subscricao';
 
-Future<void> _openWebSubscription(WidgetRef ref) => launchUrl(
-  Uri.parse(
-    '${ref.read(appEnvironmentProvider).webBaseUrl}$_webSubscriptionPath',
-  ),
-  mode: LaunchMode.externalApplication,
-);
+Future<void> _openWebSubscription(WidgetRef ref) =>
+    openWebPage(ref, _webSubscriptionPath);
 
 /// Estado da subscrição do prestador, pagador e "pagar agora" por push USSD.
 class SubscriptionScreen extends ConsumerWidget {

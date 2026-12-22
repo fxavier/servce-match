@@ -6,6 +6,7 @@ import 'package:mobile/core/network/generated/models/models.dart';
 import 'package:mobile/features/subscription/presentation/checkout_controller.dart';
 import 'package:mobile/features/subscription/presentation/checkout_status.dart';
 import 'package:mobile/features/subscription/presentation/subscription_plans_screen.dart';
+import 'package:mobile/shared/widgets/plan_card.dart';
 import 'package:mobile/features/subscription/presentation/subscription_providers.dart';
 import 'package:mobile/features/subscription/presentation/subscription_screen.dart';
 import 'package:mobile/shared/connectivity/connectivity_provider.dart';
