@@ -33,11 +33,11 @@
   "homeCreateRequestCta": "Publicar pedido",
   "homeProviderComingSoonTitle": "Área do prestador",
   "homeProviderComingSoonMessage": "A caixa de entrada de pedidos para prestadores chega numa próxima versão.",
-  "requestFormTitle": "Novo pedido",
+  "requestFormTitle": "Publicar um pedido",
   "requestFormCategoryLabel": "Categoria",
-  "requestFormTitleLabel": "Título",
+  "requestFormTitleLabel": "Título do pedido",
   "requestFormDescriptionLabel": "Descrição",
-  "requestFormCityLabel": "Cidade",
+  "requestFormCityLabel": "Localidade",
   "requestFormProvinceLabel": "Província",
   "requestFormDistrictLabel": "Distrito",
   "requestFormLine1Label": "Rua/avenida e bairro",
@@ -219,5 +219,30 @@
     "placeholders": {
       "date": {"type": "String"}
     }
-  }
+  },
+  "commonNext": "Seguinte",
+  "commonBack": "Voltar",
+  "commonClose": "Fechar",
+  "commonEdit": "Editar",
+  "commonChoose": "Escolher",
+  "requestWizardEyebrow": "Novo pedido",
+  "requestWizardProgress": "Passo {step} de {total} · {label}",
+  "@requestWizardProgress": {
+    "placeholders": {
+      "step": {"type": "int"},
+      "total": {"type": "int"},
+      "label": {"type": "String"}
+    }
+  },
+  "requestStepCategory": "Categoria",
+  "requestStepDetails": "Descrição",
+  "requestStepAddress": "Morada",
+  "requestStepReview": "Rever",
+  "requestFormTitleHint": "Ex.: Fuga de água por baixo do lava-loiça",
+  "requestFormDescriptionHelper": "Opcional, mas ajuda a receber orçamentos mais precisos.",
+  "requestFormLine1Hint": "Av. Julius Nyerere, bairro da Polana",
+  "requestFormLine2Helper": "Opcional. Ex.: junto à farmácia.",
+  "requestFormDistrictNeedsProvince": "Escolhe primeiro a província.",
+  "requestFormOfflineDisabled": "Sem ligação à internet. Liga-te para publicar o pedido; o rascunho fica guardado.",
+  "requestReviewNotProvided": "Não indicado"
 }

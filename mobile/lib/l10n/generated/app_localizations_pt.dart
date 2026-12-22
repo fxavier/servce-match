@@ -95,19 +95,19 @@ class AppLocalizationsPt extends AppLocalizations {
       'A caixa de entrada de pedidos para prestadores chega numa próxima versão.';
 
   @override
-  String get requestFormTitle => 'Novo pedido';
+  String get requestFormTitle => 'Publicar um pedido';
 
   @override
   String get requestFormCategoryLabel => 'Categoria';
 
   @override
-  String get requestFormTitleLabel => 'Título';
+  String get requestFormTitleLabel => 'Título do pedido';
 
   @override
   String get requestFormDescriptionLabel => 'Descrição';
 
   @override
-  String get requestFormCityLabel => 'Cidade';
+  String get requestFormCityLabel => 'Localidade';
 
   @override
   String get requestFormProvinceLabel => 'Província';
@@ -486,4 +486,64 @@ class AppLocalizationsPt extends AppLocalizations {
   String homeProviderPeriodEnd(String date) {
     return 'Período até $date';
   }
+
+  @override
+  String get commonNext => 'Seguinte';
+
+  @override
+  String get commonBack => 'Voltar';
+
+  @override
+  String get commonClose => 'Fechar';
+
+  @override
+  String get commonEdit => 'Editar';
+
+  @override
+  String get commonChoose => 'Escolher';
+
+  @override
+  String get requestWizardEyebrow => 'Novo pedido';
+
+  @override
+  String requestWizardProgress(int step, int total, String label) {
+    return 'Passo $step de $total · $label';
+  }
+
+  @override
+  String get requestStepCategory => 'Categoria';
+
+  @override
+  String get requestStepDetails => 'Descrição';
+
+  @override
+  String get requestStepAddress => 'Morada';
+
+  @override
+  String get requestStepReview => 'Rever';
+
+  @override
+  String get requestFormTitleHint =>
+      'Ex.: Fuga de água por baixo do lava-loiça';
+
+  @override
+  String get requestFormDescriptionHelper =>
+      'Opcional, mas ajuda a receber orçamentos mais precisos.';
+
+  @override
+  String get requestFormLine1Hint => 'Av. Julius Nyerere, bairro da Polana';
+
+  @override
+  String get requestFormLine2Helper => 'Opcional. Ex.: junto à farmácia.';
+
+  @override
+  String get requestFormDistrictNeedsProvince =>
+      'Escolhe primeiro a província.';
+
+  @override
+  String get requestFormOfflineDisabled =>
+      'Sem ligação à internet. Liga-te para publicar o pedido; o rascunho fica guardado.';
+
+  @override
+  String get requestReviewNotProvided => 'Não indicado';
 }

@@ -8,6 +8,10 @@ import 'package:mobile/core/auth/models/user_role.dart';
 import 'package:mobile/core/network/dio_provider.dart';
 import 'package:mobile/core/network/generated/servimatch_api.dart';
 import 'package:mobile/features/home/presentation/home_screen.dart';
+import 'package:mobile/features/regions/data/regions_repository.dart';
+import 'package:mobile/features/requests/data/request_repository.dart';
+import 'package:mobile/features/requests/presentation/create_request_draft.dart';
+import 'package:mobile/features/requests/presentation/create_request_screen.dart';
 import 'package:mobile/shared/connectivity/connectivity_provider.dart';
 import 'package:mobile/core/config/version_gate.dart';
 import 'package:mobile/core/network/generated/models/models.dart';
@@ -60,14 +64,52 @@ List<Override> signedIn(Set<UserRole> roles) => [
   isOnlineProvider.overrideWithValue(true),
 ];
 
+const _category = Category(
+  id: 'c1',
+  slug: 'canalizacao',
+  name: 'Canalização',
+  active: true,
+);
+const _district = District(code: 'MOZ.011.001', name: 'KaMpfumo');
+const _province = Province(
+  code: 'MZ-MPM',
+  name: 'Cidade de Maputo',
+  districts: [_district],
+);
+
+class _SeededDraft extends CreateRequestDraftController {
+  _SeededDraft(this.seed);
+  final CreateRequestDraft seed;
+  @override
+  CreateRequestDraft build() => seed;
+}
+
+/// Assistente "Publicar um pedido" num passo, com dados de exemplo.
+List<Override> wizardAt(int step) => [
+  ...signedIn({UserRole.customer}),
+  categoriesProvider.overrideWith((ref) async => const [_category]),
+  regionsProvider.overrideWith((ref) async => const [_province]),
+  createRequestDraftProvider.overrideWith(
+    () => _SeededDraft(
+      CreateRequestDraft(
+        step: step,
+        category: step == 0 ? null : _category,
+        urgency: UrgencyLevel.high,
+        title: 'Fuga de água na cozinha',
+        description: 'A torneira pinga desde ontem e o chão está molhado.',
+        province: _province,
+        district: _district,
+        city: 'Maputo',
+        line1: 'Av. Julius Nyerere, Sommerschield',
+      ),
+    ),
+  ),
+];
+
 /// Goldens dos ecrãs principais na matriz completa (claro/escuro ×
 /// 360×640/412×915 × texto 1x/2x).
 void main() {
-  goldenMatrix(
-    'screen_splash',
-    () => const BrandSplash(),
-    scrollable: false,
-  );
+  goldenMatrix('screen_splash', () => const BrandSplash(), scrollable: false);
 
   goldenMatrix(
     'screen_update_required',
@@ -77,7 +119,8 @@ void main() {
       versionStatusProvider.overrideWith(
         (ref) async => const VersionStatus(
           status: AppUpdateState.updateRequired,
-          storeUrl: 'https://play.google.com/store/apps/details?id=pt.servimatch',
+          storeUrl:
+              'https://play.google.com/store/apps/details?id=pt.servimatch',
         ),
       ),
     ],
@@ -105,4 +148,13 @@ void main() {
     scrollable: false,
     overrides: signedIn({UserRole.provider}),
   );
+
+  for (final (step, name) in [(0, 'category'), (2, 'address'), (3, 'review')]) {
+    goldenMatrix(
+      'screen_request_wizard_$name',
+      () => const CreateRequestScreen(),
+      scrollable: false,
+      overrides: wizardAt(step),
+    );
+  }
 }

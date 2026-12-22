@@ -253,7 +253,7 @@ abstract class AppLocalizations {
   /// No description provided for @requestFormTitle.
   ///
   /// In pt, this message translates to:
-  /// **'Novo pedido'**
+  /// **'Publicar um pedido'**
   String get requestFormTitle;
 
   /// No description provided for @requestFormCategoryLabel.
@@ -265,7 +265,7 @@ abstract class AppLocalizations {
   /// No description provided for @requestFormTitleLabel.
   ///
   /// In pt, this message translates to:
-  /// **'Título'**
+  /// **'Título do pedido'**
   String get requestFormTitleLabel;
 
   /// No description provided for @requestFormDescriptionLabel.
@@ -277,7 +277,7 @@ abstract class AppLocalizations {
   /// No description provided for @requestFormCityLabel.
   ///
   /// In pt, this message translates to:
-  /// **'Cidade'**
+  /// **'Localidade'**
   String get requestFormCityLabel;
 
   /// No description provided for @requestFormProvinceLabel.
@@ -933,6 +933,114 @@ abstract class AppLocalizations {
   /// In pt, this message translates to:
   /// **'Período até {date}'**
   String homeProviderPeriodEnd(String date);
+
+  /// No description provided for @commonNext.
+  ///
+  /// In pt, this message translates to:
+  /// **'Seguinte'**
+  String get commonNext;
+
+  /// No description provided for @commonBack.
+  ///
+  /// In pt, this message translates to:
+  /// **'Voltar'**
+  String get commonBack;
+
+  /// No description provided for @commonClose.
+  ///
+  /// In pt, this message translates to:
+  /// **'Fechar'**
+  String get commonClose;
+
+  /// No description provided for @commonEdit.
+  ///
+  /// In pt, this message translates to:
+  /// **'Editar'**
+  String get commonEdit;
+
+  /// No description provided for @commonChoose.
+  ///
+  /// In pt, this message translates to:
+  /// **'Escolher'**
+  String get commonChoose;
+
+  /// No description provided for @requestWizardEyebrow.
+  ///
+  /// In pt, this message translates to:
+  /// **'Novo pedido'**
+  String get requestWizardEyebrow;
+
+  /// No description provided for @requestWizardProgress.
+  ///
+  /// In pt, this message translates to:
+  /// **'Passo {step} de {total} · {label}'**
+  String requestWizardProgress(int step, int total, String label);
+
+  /// No description provided for @requestStepCategory.
+  ///
+  /// In pt, this message translates to:
+  /// **'Categoria'**
+  String get requestStepCategory;
+
+  /// No description provided for @requestStepDetails.
+  ///
+  /// In pt, this message translates to:
+  /// **'Descrição'**
+  String get requestStepDetails;
+
+  /// No description provided for @requestStepAddress.
+  ///
+  /// In pt, this message translates to:
+  /// **'Morada'**
+  String get requestStepAddress;
+
+  /// No description provided for @requestStepReview.
+  ///
+  /// In pt, this message translates to:
+  /// **'Rever'**
+  String get requestStepReview;
+
+  /// No description provided for @requestFormTitleHint.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ex.: Fuga de água por baixo do lava-loiça'**
+  String get requestFormTitleHint;
+
+  /// No description provided for @requestFormDescriptionHelper.
+  ///
+  /// In pt, this message translates to:
+  /// **'Opcional, mas ajuda a receber orçamentos mais precisos.'**
+  String get requestFormDescriptionHelper;
+
+  /// No description provided for @requestFormLine1Hint.
+  ///
+  /// In pt, this message translates to:
+  /// **'Av. Julius Nyerere, bairro da Polana'**
+  String get requestFormLine1Hint;
+
+  /// No description provided for @requestFormLine2Helper.
+  ///
+  /// In pt, this message translates to:
+  /// **'Opcional. Ex.: junto à farmácia.'**
+  String get requestFormLine2Helper;
+
+  /// No description provided for @requestFormDistrictNeedsProvince.
+  ///
+  /// In pt, this message translates to:
+  /// **'Escolhe primeiro a província.'**
+  String get requestFormDistrictNeedsProvince;
+
+  /// No description provided for @requestFormOfflineDisabled.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sem ligação à internet. Liga-te para publicar o pedido; o rascunho fica guardado.'**
+  String get requestFormOfflineDisabled;
+
+  /// No description provided for @requestReviewNotProvided.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não indicado'**
+  String get requestReviewNotProvided;
 }
 
 class _AppLocalizationsDelegate

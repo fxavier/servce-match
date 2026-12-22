@@ -14,25 +14,27 @@ Future<void> pumpApp(
   Widget child, {
   List<Override> overrides = const [],
   ThemeMode themeMode = ThemeMode.light,
+  ProviderContainer? container,
 }) {
+  final app = MaterialApp(
+    debugShowCheckedModeBanner: false,
+    theme: AppTheme.light,
+    darkTheme: AppTheme.dark,
+    themeMode: themeMode,
+    localizationsDelegates: const [
+      AppLocalizations.delegate,
+      GlobalMaterialLocalizations.delegate,
+      GlobalWidgetsLocalizations.delegate,
+      GlobalCupertinoLocalizations.delegate,
+    ],
+    supportedLocales: AppLocalizations.supportedLocales,
+    locale: const Locale('pt'),
+    home: child,
+  );
+  // Com [container], o estado sobrevive entre pumps (ex. sair e voltar).
   return tester.pumpWidget(
-    ProviderScope(
-      overrides: overrides,
-      child: MaterialApp(
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.light,
-        darkTheme: AppTheme.dark,
-        themeMode: themeMode,
-        localizationsDelegates: const [
-          AppLocalizations.delegate,
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
-        supportedLocales: AppLocalizations.supportedLocales,
-        locale: const Locale('pt'),
-        home: child,
-      ),
-    ),
+    container == null
+        ? ProviderScope(overrides: overrides, child: app)
+        : UncontrolledProviderScope(container: container, child: app),
   );
 }
