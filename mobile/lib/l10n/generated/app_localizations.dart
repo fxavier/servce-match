@@ -238,6 +238,12 @@ abstract class AppLocalizations {
   /// **'Publicar pedido'**
   String get homeCreateRequestCta;
 
+  /// No description provided for @homeSearchProvidersCta.
+  ///
+  /// In pt, this message translates to:
+  /// **'Procurar profissionais'**
+  String get homeSearchProvidersCta;
+
   /// No description provided for @homeProviderComingSoonTitle.
   ///
   /// In pt, this message translates to:
@@ -873,6 +879,18 @@ abstract class AppLocalizations {
   /// In pt, this message translates to:
   /// **'Escuro'**
   String get themeDark;
+
+  /// No description provided for @accountProviderProfile.
+  ///
+  /// In pt, this message translates to:
+  /// **'O meu perfil'**
+  String get accountProviderProfile;
+
+  /// No description provided for @accountProviderProfileHint.
+  ///
+  /// In pt, this message translates to:
+  /// **'Destaque, categorias, zonas e portfólio'**
+  String get accountProviderProfileHint;
 
   /// No description provided for @accountSubscription.
   ///

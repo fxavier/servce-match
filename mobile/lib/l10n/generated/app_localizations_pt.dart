@@ -88,6 +88,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get homeCreateRequestCta => 'Publicar pedido';
 
   @override
+  String get homeSearchProvidersCta => 'Procurar profissionais';
+
+  @override
   String get homeProviderComingSoonTitle => 'Área do prestador';
 
   @override
@@ -458,6 +461,13 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get themeDark => 'Escuro';
+
+  @override
+  String get accountProviderProfile => 'O meu perfil';
+
+  @override
+  String get accountProviderProfileHint =>
+      'Destaque, categorias, zonas e portfólio';
 
   @override
   String get accountSubscription => 'Subscrição';

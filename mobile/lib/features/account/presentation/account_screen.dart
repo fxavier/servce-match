@@ -60,6 +60,18 @@ class AccountScreen extends ConsumerWidget {
           if (user?.isProvider ?? false) ...[
             const SizedBox(height: AppSpacing.md),
             AppCard(
+              key: const Key('accountProviderProfileTile'),
+              padding: EdgeInsets.zero,
+              onTap: () => context.push(myProviderProfilePath),
+              child: ListTile(
+                leading: const Icon(Icons.badge_outlined),
+                title: Text(l10n.accountProviderProfile),
+                subtitle: Text(l10n.accountProviderProfileHint),
+                trailing: Icon(Icons.chevron_right_rounded, color: colors.muted),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            AppCard(
               key: const Key('accountSubscriptionTile'),
               padding: EdgeInsets.zero,
               onTap: () => context.push(subscriptionPath),

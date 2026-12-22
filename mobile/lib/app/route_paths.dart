@@ -25,6 +25,10 @@ const subscriptionPath = '/subscription';
 /// Perfil do próprio prestador (edição). Dono: L3 provider_profile.
 const myProviderProfilePath = '/me/provider-profile';
 
+/// Pesquisa de prestadores e catálogo de categorias. Dono: L1 search.
+const searchRoutePath = '/search';
+const searchCategoriesRoutePath = '/search/categories';
+
 /// Catálogo de componentes (só debug). Dono: debug.
 const designSystemRoutePath = '/debug/design-system';
 

@@ -91,6 +91,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Ana Machava'), findsOneWidget);
     expect(find.byKey(const Key('accountSubscriptionTile')), findsNothing);
+    expect(find.byKey(const Key('accountProviderProfileTile')), findsNothing);
   });
 
   testWidgets('prestador: Painel e Conta, com Subscrição na Conta', (
@@ -102,6 +103,7 @@ void main() {
     await tester.tap(find.byKey(const Key('navAccount')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('accountSubscriptionTile')), findsOneWidget);
+    expect(find.byKey(const Key('accountProviderProfileTile')), findsOneWidget);
   });
 
   testWidgets('Conta: escolher o tema escuro aplica-o e guarda-o', (
