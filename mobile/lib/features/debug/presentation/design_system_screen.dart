@@ -13,6 +13,7 @@ import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/error_state.dart';
 import '../../../shared/widgets/eyebrow_text.dart';
+import '../../../shared/widgets/inline_notice.dart';
 import '../../../shared/widgets/money_text.dart';
 import '../../../shared/widgets/offline_banner.dart';
 import '../../../shared/widgets/rating_stars.dart';
@@ -225,6 +226,16 @@ class _States extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        InlineNotice(message: l10n.authCancelled),
+        const SizedBox(height: AppSpacing.md),
+        InlineNotice(
+          tone: AppTone.signal,
+          title: l10n.checkoutWaitingTitle,
+          message: l10n.checkoutWaitingMessage('+258 84 ••• ••12', 'M-Pesa'),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        InlineNotice(tone: AppTone.success, message: l10n.checkoutPaidMessage),
+        const SizedBox(height: AppSpacing.lg),
         EmptyState(
           title: 'Ainda sem propostas',
           description: l10n.proposalsEmptyMessage,
