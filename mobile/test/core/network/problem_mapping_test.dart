@@ -151,6 +151,25 @@ void main() {
       );
     });
 
+    testWidgets('5xx nunca mostra o detalhe do servidor; 4xx sim', (
+      tester,
+    ) async {
+      final l10n = await l10nOf(tester);
+      String msg(Object e) => problemMessage(l10n, mapProblem(e));
+
+      final server = msg(_problem(500));
+      expect(
+        msg(_problem(500, detail: 'NullPointerException at X.java:42')),
+        server,
+      );
+      expect(msg(_problem(503, detail: 'upstream connect error')), server);
+      // 4xx fora das categorias dedicadas mantém o texto do servidor.
+      expect(
+        msg(_problem(418, detail: 'Não podes fazer isto agora.')),
+        'Não podes fazer isto agora.',
+      );
+    });
+
     testWidgets('422 e 409 preferem o detalhe do servidor', (tester) async {
       final l10n = await l10nOf(tester);
       String msg(Object e) => problemMessage(l10n, mapProblem(e));
@@ -189,7 +208,11 @@ void main() {
         tester,
         Scaffold(
           body: ErrorState(
-            error: _problem(422, detail: 'Limite do plano.', correlationId: 'c1'),
+            error: _problem(
+              422,
+              detail: 'Limite do plano.',
+              correlationId: 'c1',
+            ),
           ),
         ),
       );
@@ -204,9 +227,7 @@ void main() {
       await pumpApp(
         tester,
         const Scaffold(
-          body: ErrorState(
-            error: UnexpectedApiException('x', statusCode: 403),
-          ),
+          body: ErrorState(error: UnexpectedApiException('x', statusCode: 403)),
         ),
       );
       expect(find.text('Não tens permissão para fazer isto.'), findsOneWidget);
