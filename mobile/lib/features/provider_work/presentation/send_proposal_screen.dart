@@ -355,13 +355,9 @@ class _PreviewStep extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final text = Theme.of(context).textTheme;
-    final colors = AppColors.of(context);
     final profile = ref.watch(myProviderProfileProvider).valueOrNull;
     final sending = state is SendSubmitting;
     final failure = state is SendFailed ? (state as SendFailed).error : null;
-    final lead = body.leadTimeDays;
-    final until = body.validUntil;
 
     return Column(
       children: [
@@ -369,42 +365,7 @@ class _PreviewStep extends ConsumerWidget {
           child: ListView(
             padding: const EdgeInsets.all(AppSpacing.lg),
             children: [
-              AppCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      profile?.displayName ??
-                          l10n.provider_work_send_preview_provider_fallback,
-                      style: text.titleMedium,
-                    ),
-                    if (profile != null) ...[
-                      const SizedBox(height: AppSpacing.xs),
-                      RatingStars(
-                        value: profile.ratingAvg,
-                        count: profile.ratingCount,
-                      ),
-                    ],
-                    const SizedBox(height: AppSpacing.md),
-                    MoneyText(body.price, large: true),
-                    if (lead != null)
-                      Text(
-                        l10n.proposalLeadTimeLabel(lead),
-                        style: text.bodyMedium?.copyWith(color: colors.muted),
-                      ),
-                    const SizedBox(height: AppSpacing.md),
-                    Text(body.description, style: text.bodyMedium),
-                    if (until != null) ...[
-                      const SizedBox(height: AppSpacing.md),
-                      EyebrowText(
-                        l10n.provider_work_send_preview_valid_until(
-                          _formatDay(until.toUtc().add(kMarketUtcOffset)),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
+              ProposalPreviewCard(body: body, profile: profile),
               if (failure != null) ...[
                 const SizedBox(height: AppSpacing.lg),
                 InlineNotice(
@@ -441,6 +402,59 @@ class _PreviewStep extends ConsumerWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Como o cliente vai ver o orçamento: nome e avaliação reais do prestador
+/// (quando o perfil já chegou), preço, prazo, descrição e validade.
+class ProposalPreviewCard extends StatelessWidget {
+  const ProposalPreviewCard({required this.body, this.profile, super.key});
+
+  final CreateProposal body;
+  final ProviderProfile? profile;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final text = Theme.of(context).textTheme;
+    final colors = AppColors.of(context);
+    final lead = body.leadTimeDays;
+    final until = body.validUntil;
+    final profile = this.profile;
+
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            profile?.displayName ??
+                l10n.provider_work_send_preview_provider_fallback,
+            style: text.titleMedium,
+          ),
+          if (profile != null) ...[
+            const SizedBox(height: AppSpacing.xs),
+            RatingStars(value: profile.ratingAvg, count: profile.ratingCount),
+          ],
+          const SizedBox(height: AppSpacing.md),
+          MoneyText(body.price, large: true),
+          if (lead != null)
+            Text(
+              l10n.proposalLeadTimeLabel(lead),
+              style: text.bodyMedium?.copyWith(color: colors.muted),
+            ),
+          const SizedBox(height: AppSpacing.md),
+          Text(body.description, style: text.bodyMedium),
+          if (until != null) ...[
+            const SizedBox(height: AppSpacing.md),
+            EyebrowText(
+              l10n.provider_work_send_preview_valid_until(
+                _formatDay(until.toUtc().add(kMarketUtcOffset)),
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
