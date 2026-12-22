@@ -1624,12 +1624,6 @@ abstract class AppLocalizations {
   /// **'Alterações guardadas.'**
   String get provider_profile_saved;
 
-  /// No description provided for @provider_profile_save_error_title.
-  ///
-  /// In pt, this message translates to:
-  /// **'Não foi possível guardar'**
-  String get provider_profile_save_error_title;
-
   /// No description provided for @provider_profile_save_confirm_title.
   ///
   /// In pt, this message translates to:

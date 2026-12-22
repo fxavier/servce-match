@@ -904,9 +904,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get provider_profile_saved => 'Alterações guardadas.';
 
   @override
-  String get provider_profile_save_error_title => 'Não foi possível guardar';
-
-  @override
   String get provider_profile_save_confirm_title =>
       'Substituir as fotos atuais?';
 

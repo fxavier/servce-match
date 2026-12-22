@@ -476,7 +476,6 @@
   "provider_profile_save": "Guardar alterações",
   "provider_profile_saving": "A guardar",
   "provider_profile_saved": "Alterações guardadas.",
-  "provider_profile_save_error_title": "Não foi possível guardar",
   "provider_profile_save_confirm_title": "Substituir as fotos atuais?",
   "provider_profile_save_confirm_message": "{count, plural, =1{A foto que já tens no portefólio não pode ser mantida individualmente} other{As {count} fotos que já tens no portefólio não podem ser mantidas individualmente}}. Ao guardar, o portefólio fica só com as fotos novas desta edição.",
   "@provider_profile_save_confirm_message": {

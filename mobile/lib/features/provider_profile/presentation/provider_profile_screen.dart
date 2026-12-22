@@ -398,7 +398,6 @@ class _SaveBar extends ConsumerWidget {
                         if (error != null) ...[
                           InlineNotice(
                             key: const Key('profileSaveError'),
-                            title: l10n.provider_profile_save_error_title,
                             message: problemMessage(l10n, mapProblem(error)),
                           ),
                           const SizedBox(height: AppSpacing.md),
