@@ -1270,6 +1270,162 @@ abstract class AppLocalizations {
   /// **'O ficheiro é demasiado grande (máximo {limit} MB). Escolhe um mais pequeno.'**
   String problemUploadTooLargeLimit(String limit);
 
+  /// No description provided for @chat_tab.
+  ///
+  /// In pt, this message translates to:
+  /// **'Conversas'**
+  String get chat_tab;
+
+  /// No description provided for @chat_listTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Conversas'**
+  String get chat_listTitle;
+
+  /// No description provided for @chat_threadTitleFallback.
+  ///
+  /// In pt, this message translates to:
+  /// **'Conversa'**
+  String get chat_threadTitleFallback;
+
+  /// No description provided for @chat_listEmptyTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ainda não tens conversas'**
+  String get chat_listEmptyTitle;
+
+  /// No description provided for @chat_listEmptyMessage.
+  ///
+  /// In pt, this message translates to:
+  /// **'As conversas começam quando uma proposta é aceite. Volta aqui para falar com a outra parte.'**
+  String get chat_listEmptyMessage;
+
+  /// No description provided for @chat_listNoMessages.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ainda sem mensagens'**
+  String get chat_listNoMessages;
+
+  /// No description provided for @chat_unreadBadge.
+  ///
+  /// In pt, this message translates to:
+  /// **'{count, plural, =1{1 mensagem por ler} other{{count} mensagens por ler}}'**
+  String chat_unreadBadge(int count);
+
+  /// No description provided for @chat_conversationSemantics.
+  ///
+  /// In pt, this message translates to:
+  /// **'Conversa com {name}, sobre {title}'**
+  String chat_conversationSemantics(String name, String title);
+
+  /// No description provided for @chat_threadEmptyTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ainda sem mensagens'**
+  String get chat_threadEmptyTitle;
+
+  /// No description provided for @chat_threadEmptyMessage.
+  ///
+  /// In pt, this message translates to:
+  /// **'Escreve a primeira mensagem para começar a conversa.'**
+  String get chat_threadEmptyMessage;
+
+  /// No description provided for @chat_composerLabel.
+  ///
+  /// In pt, this message translates to:
+  /// **'Escrever mensagem'**
+  String get chat_composerLabel;
+
+  /// No description provided for @chat_composerHint.
+  ///
+  /// In pt, this message translates to:
+  /// **'Escreve uma mensagem…'**
+  String get chat_composerHint;
+
+  /// No description provided for @chat_send.
+  ///
+  /// In pt, this message translates to:
+  /// **'Enviar mensagem'**
+  String get chat_send;
+
+  /// No description provided for @chat_statusSending.
+  ///
+  /// In pt, this message translates to:
+  /// **'A enviar…'**
+  String get chat_statusSending;
+
+  /// No description provided for @chat_statusFailed.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não enviada'**
+  String get chat_statusFailed;
+
+  /// No description provided for @chat_statusSent.
+  ///
+  /// In pt, this message translates to:
+  /// **'Enviada'**
+  String get chat_statusSent;
+
+  /// No description provided for @chat_statusRead.
+  ///
+  /// In pt, this message translates to:
+  /// **'Lida'**
+  String get chat_statusRead;
+
+  /// No description provided for @chat_retrySend.
+  ///
+  /// In pt, this message translates to:
+  /// **'Tentar novamente'**
+  String get chat_retrySend;
+
+  /// No description provided for @chat_pendingSemantics.
+  ///
+  /// In pt, this message translates to:
+  /// **'{sender}, {status}: {body}'**
+  String chat_pendingSemantics(String sender, String status, String body);
+
+  /// No description provided for @chat_olderRetry.
+  ///
+  /// In pt, this message translates to:
+  /// **'Tentar novamente'**
+  String get chat_olderRetry;
+
+  /// No description provided for @chat_subscribeCta.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ver subscrição'**
+  String get chat_subscribeCta;
+
+  /// No description provided for @chat_messageSemanticsNeutral.
+  ///
+  /// In pt, this message translates to:
+  /// **'{time}: {body}'**
+  String chat_messageSemanticsNeutral(String time, String body);
+
+  /// No description provided for @chat_olderLoading.
+  ///
+  /// In pt, this message translates to:
+  /// **'A carregar mensagens anteriores'**
+  String get chat_olderLoading;
+
+  /// No description provided for @chat_mine.
+  ///
+  /// In pt, this message translates to:
+  /// **'Tu'**
+  String get chat_mine;
+
+  /// No description provided for @chat_otherParty.
+  ///
+  /// In pt, this message translates to:
+  /// **'Outra parte'**
+  String get chat_otherParty;
+
+  /// No description provided for @chat_messageSemantics.
+  ///
+  /// In pt, this message translates to:
+  /// **'{sender}, {time}: {body}'**
+  String chat_messageSemantics(String sender, String time, String body);
+
   /// No description provided for @search_title.
   ///
   /// In pt, this message translates to:

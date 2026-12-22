@@ -1,3 +1,52 @@
 {
-  "@@locale": "pt"
+  "@@locale": "pt",
+  "chat_tab": "Conversas",
+  "chat_listTitle": "Conversas",
+  "chat_threadTitleFallback": "Conversa",
+  "chat_listEmptyTitle": "Ainda não tens conversas",
+  "chat_listEmptyMessage": "As conversas começam quando uma proposta é aceite. Volta aqui para falar com a outra parte.",
+  "chat_listNoMessages": "Ainda sem mensagens",
+  "chat_unreadBadge": "{count, plural, =1{1 mensagem por ler} other{{count} mensagens por ler}}",
+  "@chat_unreadBadge": {
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "chat_conversationSemantics": "Conversa com {name}, sobre {title}",
+  "@chat_conversationSemantics": {
+    "placeholders": { "name": { "type": "String" }, "title": { "type": "String" } }
+  },
+  "chat_threadEmptyTitle": "Ainda sem mensagens",
+  "chat_threadEmptyMessage": "Escreve a primeira mensagem para começar a conversa.",
+  "chat_composerLabel": "Escrever mensagem",
+  "chat_composerHint": "Escreve uma mensagem…",
+  "chat_send": "Enviar mensagem",
+  "chat_statusSending": "A enviar…",
+  "chat_statusFailed": "Não enviada",
+  "chat_statusSent": "Enviada",
+  "chat_statusRead": "Lida",
+  "chat_retrySend": "Tentar novamente",
+  "chat_pendingSemantics": "{sender}, {status}: {body}",
+  "@chat_pendingSemantics": {
+    "placeholders": {
+      "sender": { "type": "String" },
+      "status": { "type": "String" },
+      "body": { "type": "String" }
+    }
+  },
+  "chat_olderRetry": "Tentar novamente",
+  "chat_subscribeCta": "Ver subscrição",
+  "chat_messageSemanticsNeutral": "{time}: {body}",
+  "@chat_messageSemanticsNeutral": {
+    "placeholders": { "time": { "type": "String" }, "body": { "type": "String" } }
+  },
+  "chat_olderLoading": "A carregar mensagens anteriores",
+  "chat_mine": "Tu",
+  "chat_otherParty": "Outra parte",
+  "chat_messageSemantics": "{sender}, {time}: {body}",
+  "@chat_messageSemantics": {
+    "placeholders": {
+      "sender": { "type": "String" },
+      "time": { "type": "String" },
+      "body": { "type": "String" }
+    }
+  }
 }

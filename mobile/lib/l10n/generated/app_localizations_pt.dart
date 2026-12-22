@@ -689,6 +689,102 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get chat_tab => 'Conversas';
+
+  @override
+  String get chat_listTitle => 'Conversas';
+
+  @override
+  String get chat_threadTitleFallback => 'Conversa';
+
+  @override
+  String get chat_listEmptyTitle => 'Ainda não tens conversas';
+
+  @override
+  String get chat_listEmptyMessage =>
+      'As conversas começam quando uma proposta é aceite. Volta aqui para falar com a outra parte.';
+
+  @override
+  String get chat_listNoMessages => 'Ainda sem mensagens';
+
+  @override
+  String chat_unreadBadge(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count mensagens por ler',
+      one: '1 mensagem por ler',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chat_conversationSemantics(String name, String title) {
+    return 'Conversa com $name, sobre $title';
+  }
+
+  @override
+  String get chat_threadEmptyTitle => 'Ainda sem mensagens';
+
+  @override
+  String get chat_threadEmptyMessage =>
+      'Escreve a primeira mensagem para começar a conversa.';
+
+  @override
+  String get chat_composerLabel => 'Escrever mensagem';
+
+  @override
+  String get chat_composerHint => 'Escreve uma mensagem…';
+
+  @override
+  String get chat_send => 'Enviar mensagem';
+
+  @override
+  String get chat_statusSending => 'A enviar…';
+
+  @override
+  String get chat_statusFailed => 'Não enviada';
+
+  @override
+  String get chat_statusSent => 'Enviada';
+
+  @override
+  String get chat_statusRead => 'Lida';
+
+  @override
+  String get chat_retrySend => 'Tentar novamente';
+
+  @override
+  String chat_pendingSemantics(String sender, String status, String body) {
+    return '$sender, $status: $body';
+  }
+
+  @override
+  String get chat_olderRetry => 'Tentar novamente';
+
+  @override
+  String get chat_subscribeCta => 'Ver subscrição';
+
+  @override
+  String chat_messageSemanticsNeutral(String time, String body) {
+    return '$time: $body';
+  }
+
+  @override
+  String get chat_olderLoading => 'A carregar mensagens anteriores';
+
+  @override
+  String get chat_mine => 'Tu';
+
+  @override
+  String get chat_otherParty => 'Outra parte';
+
+  @override
+  String chat_messageSemantics(String sender, String time, String body) {
+    return '$sender, $time: $body';
+  }
+
+  @override
   String get search_title => 'Encontrar prestadores';
 
   @override
