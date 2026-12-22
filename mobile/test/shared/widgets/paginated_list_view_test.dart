@@ -1,0 +1,248 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile/core/network/app_exception.dart';
+import 'package:mobile/shared/pagination/paginated_controller.dart';
+import 'package:mobile/shared/widgets/empty_state.dart';
+import 'package:mobile/shared/widgets/paginated_list_view.dart';
+import 'package:mobile/shared/widgets/skeleton_list.dart';
+
+import '../../widget_helpers/pump_app.dart';
+
+PageResult<String> _page(int from, int count, {String? next}) => PageResult(
+  items: [for (var i = from; i < from + count; i++) 'Item $i'],
+  nextCursor: next,
+);
+
+Widget _list(
+  PageFetcher<String> fetch, {
+  PaginatedController<String>? controller,
+  List<Widget> headers = const [],
+  Future<void> Function()? onRefresh,
+}) => Scaffold(
+  body: PaginatedListView<String>(
+    controller: controller,
+    fetchPage: controller == null ? fetch : null,
+    headers: headers,
+    onRefresh: onRefresh,
+    itemBuilder: (context, item, _) => SizedBox(height: 80, child: Text(item)),
+    empty: const EmptyState(title: 'Sem resultados'),
+  ),
+);
+
+void main() {
+  testWidgets('esqueleto na 1.ª página, depois os itens', (tester) async {
+    final first = Completer<PageResult<String>>();
+    await pumpApp(tester, _list((_) => first.future));
+    await tester.pump();
+    expect(find.byType(SkeletonList), findsOneWidget);
+
+    first.complete(_page(1, 3));
+    await tester.pumpAndSettle();
+    expect(find.byType(SkeletonList), findsNothing);
+    expect(find.text('Item 1'), findsOneWidget);
+    expect(find.text('Item 3'), findsOneWidget);
+  });
+
+  testWidgets('chegar perto do fim pede a página seguinte com o cursor', (
+    tester,
+  ) async {
+    final cursors = <String?>[];
+    await pumpApp(
+      tester,
+      _list((cursor) async {
+        cursors.add(cursor);
+        return cursor == null ? _page(1, 12, next: 'c2') : _page(13, 3);
+      }),
+    );
+    await tester.pumpAndSettle();
+    expect(cursors, [null]);
+
+    await tester.scrollUntilVisible(find.text('Item 15'), 200);
+    await tester.pumpAndSettle();
+    expect(cursors, [null, 'c2']);
+    expect(find.text('Item 15'), findsOneWidget);
+  });
+
+  testWidgets('primeira página vazia mostra o slot de vazio', (tester) async {
+    await pumpApp(tester, _list((_) async => _page(1, 0)));
+    await tester.pumpAndSettle();
+    expect(find.text('Sem resultados'), findsOneWidget);
+  });
+
+  testWidgets('erro offline mostra o estado e Tentar novamente recarrega', (
+    tester,
+  ) async {
+    var online = false;
+    await pumpApp(
+      tester,
+      _list((_) async {
+        if (!online) throw const OfflineException();
+        return _page(1, 2);
+      }),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Sem ligação à internet'), findsOneWidget);
+
+    online = true;
+    await tester.tap(find.byKey(const Key('errorRetryButton')));
+    await tester.pumpAndSettle();
+    expect(find.text('Item 1'), findsOneWidget);
+    expect(find.text('Sem ligação à internet'), findsNothing);
+  });
+
+  testWidgets('falhar a página seguinte mantém os itens e oferece repetir', (
+    tester,
+  ) async {
+    var failNext = true;
+    await pumpApp(
+      tester,
+      _list((cursor) async {
+        if (cursor == null) return _page(1, 12, next: 'c2');
+        if (failNext) throw const OfflineException();
+        return _page(13, 2);
+      }),
+    );
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('paginatedRetryButton')),
+      200,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Item 12'), findsOneWidget);
+    expect(find.byKey(const Key('paginatedRetryButton')), findsOneWidget);
+
+    failNext = false;
+    await tester.tap(find.byKey(const Key('paginatedRetryButton')));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Item 14'), 200);
+    expect(find.text('Item 14'), findsOneWidget);
+    expect(find.byKey(const Key('paginatedRetryButton')), findsNothing);
+  });
+
+  testWidgets('pull-to-refresh recarrega e corre o onRefresh extra', (
+    tester,
+  ) async {
+    var generation = 0;
+    var extra = 0;
+    await pumpApp(
+      tester,
+      _list(
+        (_) async => PageResult(items: ['Geração ${++generation}']),
+        onRefresh: () async => extra++,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Geração 1'), findsOneWidget);
+
+    await tester.fling(find.text('Geração 1'), const Offset(0, 400), 1000);
+    await tester.pumpAndSettle();
+    expect(find.text('Geração 2'), findsOneWidget);
+    expect(extra, 1);
+  });
+
+  testWidgets('refresh falhado com dados no ecrã não apaga a lista', (
+    tester,
+  ) async {
+    var calls = 0;
+    await pumpApp(
+      tester,
+      _list((_) async {
+        if (++calls > 1) throw const OfflineException();
+        return _page(1, 2);
+      }),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.fling(find.text('Item 1'), const Offset(0, 400), 1000);
+    await tester.pumpAndSettle();
+    expect(find.text('Item 1'), findsOneWidget);
+    expect(find.text('Sem ligação à internet'), findsNothing);
+  });
+
+  testWidgets('os cabeçalhos aparecem em todos os estados', (tester) async {
+    final first = Completer<PageResult<String>>();
+    await pumpApp(
+      tester,
+      _list((_) => first.future, headers: const [Text('Cabeçalho')]),
+    );
+    await tester.pump();
+    expect(find.text('Cabeçalho'), findsOneWidget); // a carregar
+
+    first.complete(_page(1, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Cabeçalho'), findsOneWidget); // vazio
+  });
+
+  testWidgets('com controlador externo, recarregar de fora atualiza a lista', (
+    tester,
+  ) async {
+    var n = 0;
+    final controller = PaginatedController<String>(
+      fetchPage: (_) async => PageResult(items: ['Versão ${++n}']),
+    );
+    addTearDown(controller.dispose);
+    await pumpApp(tester, _list((_) async => _page(0, 0), controller: controller));
+    await tester.pumpAndSettle();
+    expect(find.text('Versão 1'), findsOneWidget);
+
+    await controller.refresh();
+    await tester.pumpAndSettle();
+    expect(find.text('Versão 2'), findsOneWidget);
+  });
+
+  group('PaginatedController', () {
+    test('loadMore é idempotente enquanto há um pedido em curso', () async {
+      final gate = Completer<PageResult<int>>();
+      var calls = 0;
+      final c = PaginatedController<int>(
+        fetchPage: (cursor) {
+          calls++;
+          return cursor == null
+              ? Future.value(const PageResult(items: [1], nextCursor: 'n'))
+              : gate.future;
+        },
+      );
+      await c.initialLoad;
+      final a = c.loadMore();
+      final b = c.loadMore();
+      gate.complete(const PageResult(items: [2]));
+      await Future.wait([a, b]);
+
+      expect(calls, 2);
+      expect(c.items, [1, 2]);
+      expect(c.hasMore, isFalse);
+      c.dispose();
+    });
+
+    test('uma resposta antiga depois de refresh é ignorada', () async {
+      final slow = Completer<PageResult<int>>();
+      var call = 0;
+      final c = PaginatedController<int>(
+        fetchPage: (_) {
+          call++;
+          return call == 1
+              ? slow.future
+              : Future.value(const PageResult(items: [2]));
+        },
+      );
+      await c.refresh();
+      expect(c.items, [2]);
+      slow.complete(const PageResult(items: [1]));
+      await c.initialLoad;
+      expect(c.items, [2]);
+      c.dispose();
+    });
+
+    test('erro da 1.ª página sem dados fica em error com AppException', () async {
+      final c = PaginatedController<int>(
+        fetchPage: (_) async => throw const OfflineException(),
+      );
+      await c.initialLoad;
+      expect(c.status, PaginatedStatus.error);
+      expect(c.error, isA<OfflineException>());
+      c.dispose();
+    });
+  });
+}
