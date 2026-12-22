@@ -119,8 +119,8 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Lint docs/api/openapi.yaml (Redocly)
-        run: npx --yes "@redocly/cli@${REDOCLY_CLI_VERSION}" lint docs/api/openapi.yaml
+      - name: Lint docs/api/*.yaml (Redocly)
+        run: npx --yes "@redocly/cli@${REDOCLY_CLI_VERSION}" lint docs/api/openapi.yaml docs/api/bff-native.yaml
 
       - name: Check backward compatibility against main
         # Só faz sentido comparar contra main num PR; num push a main não

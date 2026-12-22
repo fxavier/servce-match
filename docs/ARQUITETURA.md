@@ -160,7 +160,7 @@ Cada proposta tem: preço, descrição, prazo (dias/data), validade (data-limite
 
 ### 4.6 Restantes funcionalidades
 
-- **Autenticação:** delegada a Keycloak (login, registo, recuperação de password, verificação de email, MFA opcional). O backend **não** emite nem valida credenciais próprias (§8).
+- **Autenticação:** delegada a Keycloak (login, registo, recuperação de password, verificação de email e MFA fora de alcance enquanto vigorar o ADR-0012). O BFF recolhe as credenciais no web e na app (ADR-0012, ADR-0021). O backend **não** emite nem valida credenciais próprias (§8).
 - **Catálogo:** categorias e subcategorias hierárquicas; pesquisa e filtros.
 - **Chat:** mensagens, fotografias, documentos, emojis, notificações.
 - **Agenda:** disponibilidade, marcações, lembretes.
@@ -249,7 +249,7 @@ Uma única aplicação deployável, internamente particionada em **módulos de a
                            (iMaliWay: M-Pesa/e-Mola/mKesh)
 ```
 
-Ambos os clientes (web e mobile) são consumidores da **mesma API REST** e autenticam contra o **mesmo Keycloak**, diferindo apenas no fluxo de obtenção/armazenamento de tokens (web: BFF/cookie ou PKCE em memória, §8.3; mobile: RFC 8252 + *secure storage*, §8.3.1 / ADR-0009).
+Ambos os clientes (web e mobile) são consumidores da **mesma API REST** e autenticam contra o **mesmo Keycloak**, diferindo apenas no fluxo de obtenção/armazenamento de tokens (web: BFF com cookie, §8.3; mobile: tokens obtidos através do BFF, com a RFC 8252 como recurso, sempre com *secure storage*, §8.3.1 / ADR-0009 e ADR-0021).
 
 ### 6.3 Módulos e dependências permitidas
 
@@ -385,7 +385,7 @@ Decisão histórica para o mercado português (gateways portugueses e cartão). 
 **Decisão:** uma só app Flutter para Cliente e Prestador, iOS + Android, sobre a mesma API REST; a UI adapta-se ao *role*, em *fast-follow* ao web. **Racional:** a diferença Cliente/Prestador é de UX e de *gating*, não de domínio — o ADR rejeita duas apps **no arranque**, o que deixa a separação em aberto se a UX do prestador divergir de forma significativa (gatilho de reavaliação, não decisão tomada). Ver §14.2 e `docs/adr/0008-app-movel-flutter.md`.
 
 ### ADR-09 — Autenticação de clientes nativos (RFC 8252 + PKCE)
-**Decisão:** `flutter_appauth` com *external user-agent* (nunca webview embebido) e *secure storage* (Keychain/Keystore). Ver §8.3.1 e `docs/adr/0009-autenticacao-clientes-nativos.md`.
+**Decisão:** `flutter_appauth` com *external user-agent* (nunca webview embebido) e *secure storage* (Keychain/Keystore). Emendado pelo ADR-0021: registo e login passam pelo BFF e este fluxo fica como recurso. Ver §8.3.1 e `docs/adr/0009-autenticacao-clientes-nativos.md`.
 
 ### ADR-10 — Acesso a tabelas de outro módulo
 **Decisão:** leitura SQL entre módulos permitida apenas nos casos enumerados (consultas de conjunto em `matching`, `search`, `billing`), com *javadoc* e teste de integração; escrita proibida sem exceção. **Motivo:** `ApplicationModules.verify()` só vê tipos Java, e o predicado central perderia o índice se passasse por chamadas por prestador. **Custo aceite:** acoplamento ao esquema que o compilador não deteta. Ver §6.1, §6.3, §10.3 e `docs/adr/0010-acesso-sql-entre-modulos.md`.
@@ -401,6 +401,9 @@ Decisão histórica para o mercado português (gateways portugueses e cartão). 
 ### ADR-19 — Gestão de planos pelo administrador
 **Decisão:** preço, nome, limites, *boost*, selo e ativo editáveis pelo administrador; **preço acordado** mantido por subscrição; sem criação de planos; moeda fixa `MZN`. Limites de categorias e zonas aplicados **só a adições** (o excedente mantém-se), a partir do plano de uma subscrição `ACTIVE`/`PAST_DUE`; sem ela, os limites mais restritivos entre os planos ativos (adenda: D20, D32; D33 provisória). Ver §3.4 e `docs/adr/0019-gestao-de-planos-pelo-administrador.md`.
 
+### ADR-21 — Registo e login nativos na app móvel
+**Decisão:** formulários nativos; o BFF cria a conta, autentica e devolve os tokens à app por `/auth/native/**`. Emenda os ADR-0009 e ADR-0012 só nesse âmbito. Ver §8.3.1 e `docs/adr/0021-registo-de-conta-nativo-na-app-movel.md`.
+
 ---
 
 ## 8. Segurança
@@ -411,17 +414,18 @@ A segurança assenta em **Keycloak + OAuth2 + OpenID Connect**. Responsabilidade
 
 - **Keycloak (IdP):** registo, login, verificação de email, recuperação e políticas de password, **proteção contra força bruta**, MFA opcional, emissão de *access token* (JWT) e *refresh token*, rotação de tokens, gestão de sessões, mapeamento de *roles*.
 - **Backend (Resource Server):** valida o *access token* (assinatura via **JWKS** do Keycloak, `iss`, `aud`, `exp`), extrai *authorities* das *roles* e autoriza os endpoints. **Não** guarda credenciais nem emite tokens.
-- **SPA (public client):** **Authorization Code Flow + PKCE** (nunca *implicit*). Não recebe *client secret*.
+- **BFF (client confidencial):** recolhe as credenciais do web e da app, apresenta-as ao Keycloak e cria contas pela Admin REST API (ADR-0012, ADR-0021). Guarda o *client secret*.
+- **SPA:** formulários próprios, só fala com o BFF e nunca recebe tokens.
 
 ### 8.2 Fluxo (SPA)
 
 ```
-1. SPA redireciona para Keycloak (authorization endpoint) com PKCE challenge.
-2. Utilizador autentica-se no Keycloak (login/registo/MFA).
-3. Keycloak devolve authorization code → SPA troca por tokens (com PKCE verifier).
-4. SPA chama a API com Authorization: Bearer <access_token>.
-5. Backend valida o JWT contra o JWKS do Keycloak e autoriza por role.
-6. Refresh via refresh token com rotação (silent renew).
+1. A SPA envia email e password ao BFF (POST /auth/login, com CSRF).
+2. O BFF autentica no Keycloak, server-to-server (ADR-0012 D3).
+3. O BFF guarda os tokens na sessão do servidor e devolve só um cookie HttpOnly.
+4. A SPA chama /api no BFF, que injeta o Authorization: Bearer.
+5. O backend valida o JWT contra o JWKS do Keycloak e autoriza por role.
+6. O BFF renova os tokens com rotação; a sessão tem duração máxima absoluta.
 ```
 
 ### 8.3 Armazenamento de tokens no browser — decisão de risco
@@ -434,18 +438,20 @@ A segurança assenta em **Keycloak + OAuth2 + OpenID Connect**. Responsabilidade
 | **BFF (Backend-for-Frontend)** com cookie `HttpOnly`+`SameSite` | Alta | Média | Tokens nunca chegam ao JS; recomendado para dados sensíveis/pagamentos |
 | Tokens em `localStorage` | Baixa | Baixa | **Rejeitado** |
 
-**Recomendação:** dado que a plataforma lida com PII e pagamentos, **adotar o padrão BFF** (o backend guarda os tokens server-side e expõe ao SPA uma sessão via cookie `HttpOnly`, `Secure`, `SameSite=Lax/Strict`), com CSRF token para operações de escrita. Se o BFF for considerado excessivo para o MVP, **tokens em memória + PKCE + refresh rotation** é o mínimo aceitável; `localStorage` está fora de questão.
+**Decisão:** padrão **BFF** (ADR-0012). O BFF guarda os tokens no servidor e expõe à SPA uma sessão por cookie `HttpOnly`, `Secure`, `SameSite`, com CSRF token nas escritas. Nenhuma resposta ao browser contém tokens; `localStorage` está fora de questão.
 
 ### 8.3.1 Clientes nativos (mobile) — fluxo e armazenamento
 
-Em apps nativas o modelo é **diferente e mais favorável** que no browser: segue-se a **RFC 8252 (OAuth 2.0 for Native Apps)**.
+Em apps nativas o modelo é **diferente e mais favorável** que no browser: segue-se a **RFC 8252 (OAuth 2.0 for Native Apps)**, mas o registo e o login normais passam pelo BFF (ADR-0021, no fim desta secção) e o fluxo abaixo fica como recurso.
 
 - **Fluxo:** Authorization Code **+ PKCE** através do *system browser* (ASWebAuthenticationSession no iOS, Custom Tabs no Android) via **AppAuth** (`flutter_appauth`). **Nunca** um *webview* embebido (permite interceção de credenciais e é rejeitado pelas lojas/IdPs).
 - **Armazenamento de tokens:** *refresh token* no **armazenamento seguro do SO** — **Keychain** (iOS) / **Keystore**/`EncryptedSharedPreferences` (Android) via `flutter_secure_storage`; *access tokens* de curta duração, com **refresh token rotation**.
 - **Redirect URI:** preferir **App Links / Universal Links** (https reivindicado pela app) a *custom scheme*, para evitar sequestro do *redirect*.
 - **Reforços opcionais** (dado o contexto de PII/pagamentos): *biometric unlock* para reabrir sessão, *certificate pinning*, deteção de *root/jailbreak*, e revogação de *refresh token* no logout.
 
-Ao contrário do browser, um cliente nativo **pode** guardar tokens com segurança (armazenamento isolado por app + cifra do SO), pelo que o padrão BFF **não** é necessário no mobile. Detalhe e alternativas em **ADR-0009**.
+Ao contrário do browser, um cliente nativo **pode** guardar tokens com segurança (armazenamento isolado por app + cifra do SO), pelo que o padrão BFF **não** é necessário para guardar a sessão no mobile. Detalhe e alternativas em **ADR-0009**.
+
+**Registo e login na app (ADR-0021).** Os formulários são nativos e a app chama `/auth/native/**` no BFF, que cria a conta, autentica e devolve os tokens à app. O BFF também renova e revoga essas sessões. Com o interruptor do BFF desligado, a app oferece o login pelo browser (RFC 8252). Contas `ADMIN` são recusadas neste caminho. Usa um *grant* que a RFC 9700 §2.4 proíbe; os custos estão no ADR.
 
 ### 8.4 Autorização
 

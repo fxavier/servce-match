@@ -12,10 +12,10 @@ Registo de decisões arquiteturais no formato [MADR](https://adr.github.io/madr/
 | [ADR-0006](0006-redis-condicional.md) | Redis condicional (single vs multi-instância) | Aceite |
 | [ADR-0007](0007-pagamentos-multi-gateway.md) | Estratégia de pagamentos multi-gateway | Substituído por [ADR-0018](0018-pagamentos-imaliway-e-renovacao-por-push.md) |
 | [ADR-0008](0008-app-movel-flutter.md) | Aplicação móvel Flutter (multi-cliente, app única, fast-follow) | Aceite — exceção única à regra aditiva registada no [ADR-0017](0017-mercado-mocambique.md) (D1) |
-| [ADR-0009](0009-autenticacao-clientes-nativos.md) | Autenticação de clientes nativos (RFC 8252 / AppAuth + PKCE) | Aceite — parcialmente substituído por [ADR-0012](0012-autenticacao-first-party-sobre-keycloak.md) (delimita o âmbito ao mobile; o mobile mantém-se inalterado) |
+| [ADR-0009](0009-autenticacao-clientes-nativos.md) | Autenticação de clientes nativos (RFC 8252 / AppAuth + PKCE) | Aceite — parcialmente substituído por [ADR-0012](0012-autenticacao-first-party-sobre-keycloak.md) (delimita o âmbito ao mobile; o mobile mantém-se inalterado); emendado por [ADR-0021](0021-registo-de-conta-nativo-na-app-movel.md) (registo e login pelo BFF; RFC 8252 como recurso) |
 | [ADR-0010](0010-acesso-sql-entre-modulos.md) | Acesso a tabelas de outro módulo: leitura sob condições, escrita proibida | Aceite |
 | [ADR-0011](0011-elegibilidade-do-prestador-resolvida-na-leitura.md) | Elegibilidade do prestador resolvida na leitura, sem projeção desnormalizada | Aceite — D4 emendado por [ADR-0018](0018-pagamentos-imaliway-e-renovacao-por-push.md) (D13: graça no literal de visibilidade) |
-| [ADR-0012](0012-autenticacao-first-party-sobre-keycloak.md) | Autenticação por credenciais *first-party* sobre o Keycloak | Aceite |
+| [ADR-0012](0012-autenticacao-first-party-sobre-keycloak.md) | Autenticação por credenciais *first-party* sobre o Keycloak | Aceite — D1, D3, D7 e D10 emendados por [ADR-0021](0021-registo-de-conta-nativo-na-app-movel.md) (só `/auth/native/**`) |
 | [ADR-0013](0013-seed-de-demonstracao-dev-only.md) | Dados de demonstração como *seed* dev-only, fora das migrações versionadas | Aceite (adenda 2026-12-20: D8 `out-of-order` do Flyway só em `local`/`dev`) |
 | [ADR-0014](0014-versao-da-api-stripe-fixada-no-codigo.md) | Versão da API Stripe fixada no código, com leitura tolerante à forma do payload | Substituído por [ADR-0018](0018-pagamentos-imaliway-e-renovacao-por-push.md) |
 | [ADR-0015](0015-autosservico-de-subscricao-e-nao-renovacao.md) | Autosserviço de subscrição delegado ao gateway, e não-renovação como facto, não como estado | Parcialmente substituído por [ADR-0018](0018-pagamentos-imaliway-e-renovacao-por-push.md) (D1–D3, D5; D4 mantém-se) |
@@ -24,6 +24,7 @@ Registo de decisões arquiteturais no formato [MADR](https://adr.github.io/madr/
 | [ADR-0018](0018-pagamentos-imaliway-e-renovacao-por-push.md) | Pagamentos iMaliWay e renovação por push | Aceite (adenda 2026-12-20: D27–D31; adenda 2: `EXPIRED` removido, preço acordado obrigatório, redação de D3 corrigida, endurecimento A8: guarda de preço, limite de pushes, quarentena só com hash; adenda 3: D34 cancelamento da graça guardado por estado, D35 janela de cobrança de renovação) |
 | [ADR-0019](0019-gestao-de-planos-pelo-administrador.md) | Gestão de planos de subscrição pelo administrador | Aceite (adenda 2026-12-20: D20, D32; D33 provisória) |
 | [ADR-0020](0020-administracao-fora-da-app-movel.md) | Administração na app móvel — as consolas de administração ficam no web | Proposto (decisão pendente do dono do produto; recomendação: só web, com `ADMIN` retirado dos tokens do `servimatch-mobile`) |
+| [ADR-0021](0021-registo-de-conta-nativo-na-app-movel.md) | Registo e login nativos na app móvel, através do BFF | Aceite (em aberto: recuperação de password; eliminação de conta, que bloqueia a publicação nas lojas) |
 
 ## Estados possíveis
 
@@ -59,4 +60,5 @@ que as substitua** (nunca a uma edição do original):
 - **ADR-0012** — o *grant* usado não é especificado pelo OAuth 2.1 e é proibido
   pela RFC 9700 §2.4. Substituição obrigatória assim que houver MFA, verificação
   de email como *required action* do IdP, login social/federação, termos com
-  aceitação registada no IdP, ou um cliente que não seja *first-party*.
+  aceitação registada no IdP, ou um cliente que não seja *first-party*. Os mesmos
+  gatilhos aplicam-se ao **ADR-0021**, que usa o mesmo *grant*.
