@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,11 +8,16 @@ import 'package:mobile/core/network/dio_provider.dart';
 import 'package:mobile/core/network/generated/models/models.dart';
 import 'package:mobile/core/network/generated/servimatch_api.dart';
 import 'package:mobile/features/subscription/presentation/checkout_controller.dart';
+import 'package:mobile/features/subscription/presentation/non_renewal_controller.dart';
+import 'package:mobile/features/subscription/presentation/payer_controller.dart';
+import 'package:mobile/features/subscription/presentation/subscription_providers.dart';
 import 'package:mocktail/mocktail.dart';
 
 class _MockApi extends Mock implements ServiMatchApi {}
 
 class _FakeCreate extends Fake implements CreateSubscription {}
+
+class _FakePayer extends Fake implements PayerAccount {}
 
 const _attempt = ChargeAttempt(
   chargeStatus: ChargeAttemptStatus.pushSent,
@@ -42,7 +49,10 @@ void main() {
   late DateTime now;
   late ProviderContainer container;
 
-  setUpAll(() => registerFallbackValue(_FakeCreate()));
+  setUpAll(() {
+    registerFallbackValue(_FakeCreate());
+    registerFallbackValue(_FakePayer());
+  });
 
   setUp(() {
     api = _MockApi();
@@ -346,4 +356,128 @@ void main() {
       expect(state(), isA<CheckoutFailed>());
     });
   });
+
+  group('chave de "pagar agora" (pagador + janela)', () {
+    final offline = _dioError(const OfflineException());
+    late List<String?> keys;
+    late bool failNext;
+
+    setUp(() {
+      keys = [];
+      failNext = true;
+      when(
+        () => api.payMySubscriptionNow(
+          idempotencyKey: any(named: 'idempotencyKey'),
+        ),
+      ).thenAnswer((inv) async {
+        keys.add(inv.namedArguments[#idempotencyKey] as String?);
+        if (failNext) {
+          failNext = false;
+          throw offline;
+        }
+        return _attempt;
+      });
+    });
+
+    test('retry imediato com o mesmo pagador reutiliza a chave', () async {
+      await ctrl().pay();
+      await ctrl().pay();
+      expect(keys[1], keys[0]);
+    });
+
+    test('pagar offline -> mudar pagador -> pagar: chave nova', () async {
+      when(
+        () => api.changeMyPayer(any()),
+      ).thenAnswer((_) async => _sub(SubscriptionStatus.pending));
+      await ctrl().pay();
+      expect(state(), isA<CheckoutFailed>());
+
+      final saved = await container
+          .read(payerControllerProvider.notifier)
+          .save(
+            const PayerAccount(
+              payerMsisdn: '+258860000001',
+              wallet: PaymentWallet.emola,
+            ),
+          );
+      expect(saved, isTrue);
+      expect(state(), isA<CheckoutIdle>());
+
+      await ctrl().pay();
+      expect(keys[1], isNot(keys[0]));
+    });
+
+    test('pagador mascarado diferente na subscrição: chave nova', () async {
+      const a = MaskedPayer(
+        maskedMsisdn: '+258 84 ••• ••12',
+        wallet: PaymentWallet.mpesa,
+      );
+      var payer = a;
+      when(() => api.getMySubscription()).thenAnswer(
+        (_) async => Subscription(
+          id: 's1',
+          providerId: 'p1',
+          planId: 'pl1',
+          status: SubscriptionStatus.pastDue,
+          payer: payer,
+        ),
+      );
+      container.listen(mySubscriptionProvider, (_, _) {});
+      await container.read(mySubscriptionProvider.future);
+      await ctrl().pay();
+
+      payer = const MaskedPayer(
+        maskedMsisdn: '+258 86 ••• ••01',
+        wallet: PaymentWallet.emola,
+      );
+      container.invalidate(mySubscriptionProvider);
+      await container.read(mySubscriptionProvider.future);
+      await ctrl().pay();
+
+      expect(keys[1], isNot(keys[0]));
+    });
+
+    test('passada a janela do push: chave nova', () async {
+      await ctrl().pay();
+      now = now.add(kPushWaitWindow).add(const Duration(seconds: 1));
+      await ctrl().pay();
+      expect(keys[1], isNot(keys[0]));
+    });
+
+    test('statusCode é a autoridade sobre problem.status', () async {
+      // Corpo diz 409, resposta HTTP é 503: falha repetível (mantém a chave).
+      when(
+        () => api.payMySubscriptionNow(
+          idempotencyKey: any(named: 'idempotencyKey'),
+        ),
+      ).thenThrow(
+        _dioError(
+          ServerProblemException(
+            ProblemDetails(title: 'x', status: 409),
+            statusCode: 503,
+          ),
+        ),
+      );
+      await ctrl().pay();
+      expect(state(), isA<CheckoutFailed>());
+    });
+  });
+
+  test(
+    'declarar duas vezes em simultâneo: o segundo pedido é ignorado',
+    () async {
+      final completer = Completer<Subscription>();
+      when(() => api.declareNonRenewal()).thenAnswer((_) => completer.future);
+      final n = container.read(nonRenewalControllerProvider.notifier);
+      container.listen(nonRenewalControllerProvider, (_, _) {});
+
+      final first = n.declare();
+      final second = await n.declare();
+      expect(second, isFalse);
+      expect(container.read(nonRenewalControllerProvider).hasError, isFalse);
+
+      completer.complete(_sub(SubscriptionStatus.active));
+      expect(await first, isTrue);
+    },
+  );
 }

@@ -106,13 +106,24 @@ class CheckoutController extends AutoDisposeNotifier<CheckoutState> {
 
   DateTime _now() => ref.read(checkoutClockProvider)();
 
-  /// "Pagar agora": uma intenção nova (chave nova), ou a mesma se a anterior
-  /// foi um pagar agora que falhou sem resposta definitiva.
+  /// "Pagar agora". REGRA ÚNICA de reutilização da chave: só se reutiliza a
+  /// `Idempotency-Key` de uma intenção de pagar anterior se (1) foi criada para
+  /// o **mesmo pagador** (mascarado, tal como o servidor o devolveu) e (2) tem
+  /// menos que a janela do push ([kPushWaitWindow]). O corpo é vazio e o pagador
+  /// é estado do servidor, por isso um corpo igual não prova que seja o mesmo
+  /// pedido: noutro caso o servidor repetiria a resposta antiga em cache.
+  /// Qualquer outra situação abre uma intenção nova com chave nova.
   Future<void> pay() async {
     if (state is CheckoutSubmitting) return;
+    final payer = ref.read(mySubscriptionProvider).valueOrNull?.payer;
+    final now = _now();
     final current = _intent;
     final intent =
-        current is _PayIntent ? current : _PayIntent(const Uuid().v4());
+        current is _PayIntent &&
+                current.payer == payer &&
+                now.difference(current.createdAt) < kPushWaitWindow
+            ? current
+            : _PayIntent(const Uuid().v4(), payer, now);
     _intent = intent;
     state = const CheckoutSubmitting();
     try {
@@ -283,7 +294,11 @@ sealed class _Intent {
 }
 
 class _PayIntent extends _Intent {
-  const _PayIntent(super.key);
+  const _PayIntent(super.key, this.payer, this.createdAt);
+
+  /// Pagador (mascarado pelo servidor) para o qual a intenção foi criada.
+  final MaskedPayer? payer;
+  final DateTime createdAt;
 }
 
 class _SubscribeIntent extends _Intent {
