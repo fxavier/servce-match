@@ -668,4 +668,13 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get problemServer =>
       'Algo correu mal do nosso lado. Tenta novamente daqui a pouco.';
+
+  @override
+  String get problemUploadTooLarge =>
+      'O ficheiro é demasiado grande. Escolhe um mais pequeno.';
+
+  @override
+  String problemUploadTooLargeLimit(String limit) {
+    return 'O ficheiro é demasiado grande (máximo $limit MB). Escolhe um mais pequeno.';
+  }
 }

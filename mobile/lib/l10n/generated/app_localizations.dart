@@ -1239,6 +1239,18 @@ abstract class AppLocalizations {
   /// In pt, this message translates to:
   /// **'Algo correu mal do nosso lado. Tenta novamente daqui a pouco.'**
   String get problemServer;
+
+  /// No description provided for @problemUploadTooLarge.
+  ///
+  /// In pt, this message translates to:
+  /// **'O ficheiro é demasiado grande. Escolhe um mais pequeno.'**
+  String get problemUploadTooLarge;
+
+  /// No description provided for @problemUploadTooLargeLimit.
+  ///
+  /// In pt, this message translates to:
+  /// **'O ficheiro é demasiado grande (máximo {limit} MB). Escolhe um mais pequeno.'**
+  String problemUploadTooLargeLimit(String limit);
 }
 
 class _AppLocalizationsDelegate

@@ -7,6 +7,8 @@ import '../../l10n/generated/app_localizations.dart';
 /// Em `422`, `409` e nas falhas do servidor, o servidor explica o motivo (ex. o limite do plano) em
 /// `detail`: usa-se esse texto quando existe, com a mensagem genérica como
 /// recurso. Nas restantes categorias a mensagem é sempre a da app.
+const _mb = 1024 * 1024;
+
 String problemMessage(AppLocalizations l10n, MappedProblem problem) {
   String withDetail(String fallback) {
     final detail = problem.detail?.trim();
@@ -26,5 +28,11 @@ String problemMessage(AppLocalizations l10n, MappedProblem problem) {
     ProblemKind.unprocessable => withDetail(l10n.problemUnprocessable),
     ProblemKind.rateLimited => l10n.problemRateLimited,
     ProblemKind.server => withDetail(l10n.problemServer),
+    ProblemKind.uploadTooLarge => switch (problem.maxSizeBytes) {
+      final max? when max >= _mb => l10n.problemUploadTooLargeLimit(
+        (max ~/ _mb).toString(),
+      ),
+      _ => l10n.problemUploadTooLarge,
+    },
   };
 }

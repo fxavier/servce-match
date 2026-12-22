@@ -131,6 +131,26 @@ void main() {
       expect(msg(const OfflineException()), contains('ligação'));
     });
 
+    testWidgets('upload demasiado grande: mensagem partilhada, com limite', (
+      tester,
+    ) async {
+      final l10n = await l10nOf(tester);
+      String msg(Object e) => problemMessage(l10n, mapProblem(e));
+
+      expect(
+        mapProblem(const UploadRejectedException()).kind,
+        ProblemKind.uploadTooLarge,
+      );
+      expect(
+        msg(const UploadRejectedException(maxSizeBytes: 5 * 1024 * 1024)),
+        'O ficheiro é demasiado grande (máximo 5 MB). Escolhe um mais pequeno.',
+      );
+      expect(
+        msg(const UploadRejectedException()),
+        'O ficheiro é demasiado grande. Escolhe um mais pequeno.',
+      );
+    });
+
     testWidgets('422 e 409 preferem o detalhe do servidor', (tester) async {
       final l10n = await l10nOf(tester);
       String msg(Object e) => problemMessage(l10n, mapProblem(e));

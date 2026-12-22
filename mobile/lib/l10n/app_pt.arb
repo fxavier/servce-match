@@ -337,5 +337,14 @@
   "problemConflict": "Isto já não é possível no estado atual. Atualiza e tenta novamente.",
   "problemUnprocessable": "Não foi possível aceitar estes dados. Verifica e tenta novamente.",
   "problemRateLimited": "Demasiados pedidos. Aguarda um pouco e tenta novamente.",
-  "problemServer": "Algo correu mal do nosso lado. Tenta novamente daqui a pouco."
+  "problemServer": "Algo correu mal do nosso lado. Tenta novamente daqui a pouco.",
+  "problemUploadTooLarge": "O ficheiro é demasiado grande. Escolhe um mais pequeno.",
+  "problemUploadTooLargeLimit": "O ficheiro é demasiado grande (máximo {limit} MB). Escolhe um mais pequeno.",
+  "@problemUploadTooLargeLimit": {
+    "placeholders": {
+      "limit": {
+        "type": "String"
+      }
+    }
+  }
 }

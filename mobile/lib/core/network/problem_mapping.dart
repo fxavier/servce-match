@@ -35,6 +35,10 @@ enum ProblemKind {
   /// Qualquer outra falha do servidor ou resposta inesperada; mostra o
   /// [MappedProblem.correlationId] para o suporte.
   server,
+
+  /// Upload recusado no dispositivo por exceder o tamanho máximo
+  /// ([MappedProblem.maxSizeBytes]).
+  uploadTooLarge,
 }
 
 /// Um erro lido uma só vez: o que as lanes precisam para decidir o ecrã.
@@ -49,6 +53,7 @@ class MappedProblem {
     this.fieldErrors = const [],
     this.correlationId,
     this.retryAfter,
+    this.maxSizeBytes,
   });
 
   final ProblemKind kind;
@@ -65,6 +70,9 @@ class MappedProblem {
 
   /// Espera pedida pelo servidor (`Retry-After`).
   final Duration? retryAfter;
+
+  /// Limite de tamanho (só com [ProblemKind.uploadTooLarge], se conhecido).
+  final int? maxSizeBytes;
 
   /// `403` com `type` `subscription-required`: o prestador precisa de uma
   /// subscrição que conceda visibilidade.
@@ -107,6 +115,11 @@ MappedProblem mapProblem(Object error) {
         fieldErrors: problem.errors,
         correlationId: correlationId,
         retryAfter: retryAfter,
+      );
+    case UploadRejectedException(:final maxSizeBytes):
+      return MappedProblem(
+        kind: ProblemKind.uploadTooLarge,
+        maxSizeBytes: maxSizeBytes,
       );
     case UnexpectedApiException(:final statusCode):
       return MappedProblem(

@@ -19,12 +19,9 @@ import 'interceptors/error_interceptor.dart';
 class SignedUploader {
   /// [adapter] só serve para testes (rede falsa); a configuração do [Dio]
   /// (sem URL base, sem `AuthInterceptor`) é sempre a mesma.
-  SignedUploader({HttpClientAdapter? adapter, DateTime Function()? now})
-    : _dio = _newDio(adapter),
-      _now = now ?? DateTime.now;
+  SignedUploader({HttpClientAdapter? adapter}) : _dio = _newDio(adapter);
 
   final Dio _dio;
-  final DateTime Function() _now;
 
   /// O [Dio] usado no `PUT`, exposto para os testes verificarem que não tem
   /// URL base nem interceptor de autenticação.
@@ -44,16 +41,14 @@ class SignedUploader {
   }
 
   /// Faz o `PUT` de [bytes] e devolve o `imageId` a referenciar no recurso
-  /// final. Falha logo, sem pedido, com [UploadRejectedException] se o URL já
-  /// expirou ou [bytes] excede `maxSizeBytes`; lança [OfflineException] sem
-  /// rede e [UnexpectedApiException] (com `statusCode`) se o storage recusar.
+  /// final. Falha logo, sem pedido, com [UploadRejectedException] se [bytes]
+  /// excede `maxSizeBytes`; lança [OfflineException] sem rede e
+  /// [UnexpectedApiException] (com `statusCode`) se o storage recusar — inclui
+  /// URL expirado: o relógio do dispositivo não é autoridade para isso.
   Future<String> upload(UploadTarget target, Uint8List bytes) async {
-    if (!target.expiresAt.isAfter(_now())) {
-      throw const UploadRejectedException(UploadRejection.expired);
-    }
     final max = target.maxSizeBytes;
     if (max != null && bytes.length > max) {
-      throw const UploadRejectedException(UploadRejection.tooLarge);
+      throw UploadRejectedException(maxSizeBytes: max);
     }
     try {
       await _dio.putUri<void>(

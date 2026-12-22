@@ -100,7 +100,9 @@ ficheiros gerados, volta a correr o comando; nunca resolvas à mão.
   cursor com esqueleto, vazio, erro/offline, pull-to-refresh e "carregar mais".
 * `mapProblem(error)` → `MappedProblem{kind,…}` e `problemMessage(l10n, p)`:
   403 (com `isSubscriptionRequired`), 404, 409 (`retryAfter`), 422, 429,
-  offline, server (`correlationId`). `ErrorState` já os usa.
+  offline, server (`correlationId`), `uploadTooLarge`. `ErrorState` já os usa.
+  `ProblemKind.server` mostra o `detail` do servidor quando existe (o `detail`
+  dos 5xx do backend é seguro para o utilizador e está em pt-PT).
 * `StatusBadge.request/.proposal/.subscription/.booking/.chargeAttempt`.
 * `AppPoller` / `Polling` / `pollWhileAlive` (`lib/shared/polling/`): só com a
   app em primeiro plano; `Duration.zero` desativa nos testes. Para refrescar
@@ -114,9 +116,12 @@ ficheiros gerados, volta a correr o comando; nunca resolvas à mão.
   (como `refresh()`).
 * `SignedUploader` (`lib/core/network/signed_upload.dart`): `PUT` ao URL
   pré-assinado sem token, devolve o `imageId`. `image_picker` já está no
-  `pubspec.yaml`. Antes de qualquer pedido lança `UploadRejectedException`
-  (`UploadRejection.expired` / `.tooLarge`) se o URL expirou ou o ficheiro
-  excede `maxSizeBytes`: mostra uma mensagem própria, não um erro de rede.
+  `pubspec.yaml`. Se o ficheiro excede `maxSizeBytes`
+  lança `UploadRejectedException` sem fazer pedido; **não** se verifica a
+  expiração no dispositivo (o relógio pode estar errado; o storage decide e
+  responde com `UnexpectedApiException`). As lanes mostram o erro com
+  `problemMessage(l10n, mapProblem(e))` (`ProblemKind.uploadTooLarge`), nunca com
+  texto próprio.
 * `ServiMatchApi` cobre todas as operações não-admin do contrato; parâmetros
   `status` em query são `String`: obtém-nos com `RequestStatus.outboundValue`
   (recusa `unknown` com `ArgumentError`). Os enums têm `wireValue` como fonte
