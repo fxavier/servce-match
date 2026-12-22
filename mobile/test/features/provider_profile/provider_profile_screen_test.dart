@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/core/network/app_exception.dart';
 import 'package:mobile/core/network/generated/models/models.dart';
+import 'package:mobile/features/provider_profile/presentation/provider_profile_editor.dart';
 import 'package:mobile/features/provider_profile/presentation/provider_profile_screen.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -74,6 +76,20 @@ void main() {
         idempotencyKey: any(named: 'idempotencyKey'),
       ),
     ).thenAnswer((_) async => profile(headline: 'Novo título'));
+  }
+
+  ProviderProfileEditor notifier(WidgetTester tester) =>
+      ProviderScope.containerOf(
+        tester.element(find.byType(ProviderProfileScreen)),
+      ).read(providerProfileEditorProvider.notifier);
+
+  Future<void> triggerRefresh(WidgetTester tester) async {
+    unawaited(
+      tester.state<RefreshIndicatorState>(find.byType(RefreshIndicator)).show(),
+    );
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
   }
 
   testWidgets('shows the server profile prefilled, names not ids', (
@@ -549,6 +565,101 @@ void main() {
     expect(find.text('Alterações guardadas.'), findsOneWidget);
   });
 
+  testWidgets('a failed reload after discarding leaves nothing to save', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      home: Builder(
+        builder:
+            (context) => Scaffold(
+              body: TextButton(
+                onPressed:
+                    () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const ProviderProfileScreen(),
+                      ),
+                    ),
+                child: const Text('abrir'),
+              ),
+            ),
+      ),
+    );
+    await tester.tap(find.text('abrir'));
+    await tester.pumpAndSettle();
+    await typeHeadline(tester, 'Mudança descartada');
+
+    when(api.getMyProviderProfile).thenThrow(const OfflineException());
+    await triggerRefresh(tester);
+    await tester.tap(find.byKey(const Key('confirmSheetConfirm')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('errorRetryButton')), findsOneWidget);
+    expect(find.byKey(const Key('profileSaveButton')), findsNothing);
+    expect(await notifier(tester).save(), isFalse);
+    verifyNever(
+      () => api.updateMyProviderProfile(
+        any(),
+        idempotencyKey: any(named: 'idempotencyKey'),
+      ),
+    );
+
+    // Voltar sai sem pedir para descartar o que já não se vê.
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.text('Descartar alterações?'), findsNothing);
+    expect(find.byType(ProviderProfileScreen), findsNothing);
+  });
+
+  testWidgets('after saving, the fields show the values the server kept', (
+    tester,
+  ) async {
+    when(
+      () => api.updateMyProviderProfile(
+        any(),
+        idempotencyKey: any(named: 'idempotencyKey'),
+      ),
+    ).thenAnswer((_) async => profile(headline: 'Título do servidor'));
+    await pump(tester);
+
+    await typeHeadline(tester, '   Mudança   ');
+    await tapSave(tester);
+
+    final field = tester.widget<TextField>(
+      find.descendant(
+        of: find.byKey(const Key('profileHeadlineField')),
+        matching: find.byType(TextField),
+      ),
+    );
+    expect(field.controller!.text, 'Título do servidor');
+  });
+
+  testWidgets('a save whose generation went stale does not report success', (
+    tester,
+  ) async {
+    final done = Completer<ProviderProfile>();
+    when(
+      () => api.updateMyProviderProfile(
+        any(),
+        idempotencyKey: any(named: 'idempotencyKey'),
+      ),
+    ).thenAnswer((_) => done.future);
+    await pump(tester);
+    await typeHeadline(tester, 'Mudança');
+
+    final editor = notifier(tester);
+    final result = editor.save();
+    await tester.pump();
+    ProviderScope.containerOf(
+      tester.element(find.byType(ProviderProfileScreen)),
+    ).invalidate(providerProfileEditorProvider);
+    await tester.pump();
+    done.complete(profile(headline: 'Mudança'));
+
+    expect(await result, isFalse);
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('the save bar is gone while the profile reloads', (tester) async {
     await pump(tester);
     await typeHeadline(tester, 'Mudança');
@@ -569,6 +680,13 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
 
     expect(find.byKey(const Key('profileSaveButton')), findsNothing);
+    expect(await notifier(tester).save(), isFalse); // a recarregar
+    verifyNever(
+      () => api.updateMyProviderProfile(
+        any(),
+        idempotencyKey: any(named: 'idempotencyKey'),
+      ),
+    );
     reload.complete(profile());
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('profileSaveButton')), findsOneWidget);

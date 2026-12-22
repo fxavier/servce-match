@@ -97,11 +97,27 @@ class ProviderProfileEditor extends AutoDisposeAsyncNotifier<EditorState> {
     );
   }
 
-  EditorState? get _current => state.valueOrNull;
+  /// O estado só conta como "carregado" quando é `AsyncData` limpo: nem a
+  /// recarregar, nem em erro (um `AsyncError` conserva o valor anterior,
+  /// que o utilizador já descartou e não vê).
+  EditorState? get loadedState {
+    final v = state;
+    return v is AsyncData<EditorState> && !v.isLoading && !v.hasError
+        ? v.value
+        : null;
+  }
+
+  /// A ÚNICA porta de edição: formulário editável, "Guardar" ativo e todas as
+  /// ações (`_edit`, `addPhoto`, `retryPhoto`, `save`) só valem com o estado
+  /// carregado e sem um `PUT` em curso. O ecrã lê este mesmo getter.
+  bool get editable {
+    final s = loadedState;
+    return s != null && !s.saving;
+  }
 
   void _edit(EditorState Function(EditorState s) change) {
-    final s = _current;
-    if (s == null || s.saving) return;
+    if (!editable) return;
+    final s = loadedState!;
     _saveKey = null; // outro conteúdo = outra intenção
     state = AsyncData(
       change(s).copyWith(
@@ -133,7 +149,7 @@ class ProviderProfileEditor extends AutoDisposeAsyncNotifier<EditorState> {
   );
 
   Future<void> addPhoto() async {
-    if (_current?.saving ?? true) return;
+    if (!editable) return;
     final gen = _gen;
     final picker = ref.read(portfolioPhotoPickerProvider);
     PickedPhoto? picked;
@@ -143,7 +159,7 @@ class ProviderProfileEditor extends AutoDisposeAsyncNotifier<EditorState> {
       if (_live(gen)) _setIfLoaded((s) => s.copyWith(pickFailed: true));
       return;
     }
-    if (picked == null || !_live(gen) || _current?.saving == true) return;
+    if (picked == null || !_live(gen) || !editable) return;
     final photo = PortfolioPhoto(
       localId: _uuid.v4(),
       status: PhotoStatus.uploading,
@@ -158,7 +174,7 @@ class ProviderProfileEditor extends AutoDisposeAsyncNotifier<EditorState> {
   /// Retry de um envio falhado: novo `POST /v1/uploads` (novo alvo e nova
   /// chave), nunca o alvo anterior.
   Future<void> retryPhoto(String localId) async {
-    if (_current?.saving ?? true) return;
+    if (!editable) return;
     final gen = _gen;
     _replacePhoto(
       localId,
@@ -169,7 +185,7 @@ class ProviderProfileEditor extends AutoDisposeAsyncNotifier<EditorState> {
 
   Future<void> _upload(String localId, int gen) async {
     final photo =
-        _current?.photos.where((p) => p.localId == localId).firstOrNull;
+        loadedState?.photos.where((p) => p.localId == localId).firstOrNull;
     if (photo == null || photo.bytes == null) return;
     try {
       final imageId = await ref
@@ -206,7 +222,7 @@ class ProviderProfileEditor extends AutoDisposeAsyncNotifier<EditorState> {
   }
 
   void _setIfLoaded(EditorState Function(EditorState s) f) {
-    final s = _current;
+    final s = loadedState;
     if (s == null || _disposed) return;
     state = AsyncData(f(s));
   }
@@ -214,9 +230,9 @@ class ProviderProfileEditor extends AutoDisposeAsyncNotifier<EditorState> {
   /// `PUT /v1/providers/me` (substituição total). Falhas ficam em
   /// [EditorState.saveError] para a UI as mostrar junto do botão.
   Future<bool> save() async {
-    if (state.isLoading) return false; // a recarregar: nada a guardar
-    final s = _current;
-    if (s == null || !s.canSave) return false;
+    if (!editable) return false;
+    final s = loadedState!;
+    if (!s.canSave) return false;
     if (s.headline.trim().isEmpty) {
       state = AsyncData(s.copyWith(headlineMissing: true));
       return false;

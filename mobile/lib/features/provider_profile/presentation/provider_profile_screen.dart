@@ -28,9 +28,10 @@ class ProviderProfileScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final async = ref.watch(providerProfileEditorProvider);
-    final editor = async.valueOrNull;
+    final gate = ref.read(providerProfileEditorProvider.notifier);
+    final editor = gate.loadedState;
+    final editable = gate.editable;
     final dirty = editor?.dirty ?? false;
-    final saving = editor?.saving ?? false;
 
     Future<void> confirmLeave() async {
       final leave = await ConfirmSheet.show(
@@ -43,9 +44,8 @@ class ProviderProfileScreen extends ConsumerWidget {
     }
 
     Future<void> reload() async {
-      // Recarregar a meio de um PUT descartaria a resposta e poderia mostrar
-      // o perfil anterior.
-      if (saving) return;
+      // Recarregar a meio de um PUT descartaria a resposta.
+      if (editor != null && !editable) return;
       if (dirty) {
         final ok = await ConfirmSheet.show(
           context,
@@ -64,9 +64,9 @@ class ProviderProfileScreen extends ConsumerWidget {
     }
 
     return PopScope(
-      canPop: !dirty && !saving,
+      canPop: !(editor != null && (dirty || !editable)),
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && !saving) confirmLeave();
+        if (!didPop && editable) confirmLeave();
       },
       child: Scaffold(
         appBar: AppBar(title: Text(l10n.provider_profile_title)),
@@ -81,7 +81,9 @@ class ProviderProfileScreen extends ConsumerWidget {
                   // renascer com os valores novos.
                   value: async.isRefreshing ? const AsyncLoading() : async,
                   onRetry: () => ref.invalidate(providerProfileEditorProvider),
-                  dataBuilder: (context, state) => _EditorForm(state: state),
+                  dataBuilder:
+                      (context, state) =>
+                          _EditorForm(state: state, editable: editable),
                 ),
               ),
             ),
@@ -89,16 +91,17 @@ class ProviderProfileScreen extends ConsumerWidget {
         ),
         // Sem barra enquanto recarrega: o estado antigo já não vale.
         bottomNavigationBar:
-            editor == null || async.isLoading ? null : _SaveBar(state: editor),
+            editor == null ? null : _SaveBar(state: editor, editable: editable),
       ),
     );
   }
 }
 
 class _EditorForm extends ConsumerStatefulWidget {
-  const _EditorForm({required this.state});
+  const _EditorForm({required this.state, required this.editable});
 
   final EditorState state;
+  final bool editable;
 
   @override
   ConsumerState<_EditorForm> createState() => _EditorFormState();
@@ -114,7 +117,7 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
   void didUpdateWidget(_EditorForm old) {
     super.didUpdateWidget(old);
     // Depois de guardar, mostra os valores que o servidor devolveu.
-    if (old.state.saving && !widget.state.saving && widget.state.saved) {
+    if (!old.state.saved && widget.state.saved) {
       _headline.text = widget.state.headline;
       _bio.text = widget.state.bio;
     }
@@ -208,7 +211,7 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
                 const SizedBox(height: AppSpacing.lg),
               ],
               AppTextField(
-                enabled: !s.saving,
+                enabled: widget.editable,
                 fieldKey: const Key('profileHeadlineField'),
                 label: l10n.provider_profile_headline_label,
                 hint: l10n.provider_profile_headline_hint,
@@ -226,7 +229,7 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
               ),
               const SizedBox(height: AppSpacing.lg),
               AppTextField(
-                enabled: !s.saving,
+                enabled: widget.editable,
                 fieldKey: const Key('profileBioField'),
                 label: l10n.provider_profile_bio_label,
                 helper: l10n.provider_profile_bio_helper,
@@ -240,7 +243,7 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
               ),
               const SizedBox(height: AppSpacing.xl),
               _ChipSection(
-                enabled: !s.saving,
+                enabled: widget.editable,
                 title: l10n.provider_profile_categories_title,
                 emptyText: l10n.provider_profile_categories_empty,
                 labels: {
@@ -259,7 +262,7 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
               ),
               const SizedBox(height: AppSpacing.xl),
               _ChipSection(
-                enabled: !s.saving,
+                enabled: widget.editable,
                 title: l10n.provider_profile_districts_title,
                 emptyText: l10n.provider_profile_districts_empty,
                 labels: {
@@ -278,7 +281,7 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
               ),
               const SizedBox(height: AppSpacing.xl),
               PortfolioSection(
-                enabled: !s.saving,
+                enabled: widget.editable,
                 state: s,
                 onAdd: _editor.addPhoto,
                 onRetry: _editor.retryPhoto,
@@ -365,9 +368,10 @@ class _ChipSection extends StatelessWidget {
 /// Barra fixa em baixo (ao alcance do polegar): erro do servidor (incluindo
 /// o `422` do limite do plano) junto à ação, e o botão de guardar.
 class _SaveBar extends ConsumerWidget {
-  const _SaveBar({required this.state});
+  const _SaveBar({required this.state, required this.editable});
 
   final EditorState state;
+  final bool editable;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -454,7 +458,8 @@ class _SaveBar extends ConsumerWidget {
                         : l10n.provider_profile_save,
                 expand: true,
                 loading: state.saving,
-                onPressed: state.canSave && state.dirty ? save : null,
+                onPressed:
+                    editable && state.canSave && state.dirty ? save : null,
               ),
             ],
           ),
