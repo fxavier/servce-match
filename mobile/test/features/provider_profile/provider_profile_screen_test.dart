@@ -187,6 +187,40 @@ void main() {
     },
   );
 
+  testWidgets('a 5xx keeps the key (outcome unknown); a 2xx then drops it', (
+    tester,
+  ) async {
+    final keys = <String>[];
+    var calls = 0;
+    when(
+      () => api.updateMyProviderProfile(
+        any(),
+        idempotencyKey: any(named: 'idempotencyKey'),
+      ),
+    ).thenAnswer((inv) async {
+      keys.add(inv.namedArguments[#idempotencyKey] as String);
+      calls++;
+      if (calls == 1) {
+        throw const ServerProblemException(
+          ProblemDetails(
+            type: 'https://errors.servimatch.pt/internal',
+            title: 'Erro',
+            status: 503,
+          ),
+          statusCode: 503,
+        );
+      }
+      return profile();
+    });
+    await pump(tester);
+    await typeHeadline(tester, 'Mudança');
+
+    await tapSave(tester); // 503: pode ter gravado
+    await tapSave(tester); // mesma intenção: mesma chave
+    expect(keys, hasLength(2));
+    expect(keys[1], keys[0]);
+  });
+
   testWidgets('blocks saving without a headline and says why', (tester) async {
     api = apiWith(mine: profile(headline: null));
     await pump(tester);

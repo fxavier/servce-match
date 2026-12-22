@@ -150,16 +150,31 @@ Sem cores/tamanhos literais fora de `lib/core/theme/`; todo o texto por
 ## Idempotência
 
 Uma `Idempotency-Key` por **intenção do utilizador** (publicar este pedido,
-enviar esta mensagem, pagar agora): gera-se quando a intenção começa, **reutiliza-se**
-em cada retry (rede, timeout, toque repetido) e descarta-se quando há uma
-resposta definitiva (sucesso ou erro do servidor). Nunca uma chave nova por
-tentativa — é isso que anula a idempotência. A chave vive com o estado da
-intenção (rascunho/controlador), não no repositório. Exemplos:
-`checkout_controller.dart` (`_idempotencyKey ??= Uuid().v4()`, limpa após
-resposta) e `CreateRequestDraft.idempotencyKey` (`keyForSubmit()`; mudar o
-conteúdo ou concluir limpa-a). `registerDeviceToken` e `payMySubscriptionNow`
-mantêm a chave opcional no cliente (compatibilidade); as restantes escritas
-exigem-na.
+enviar esta mensagem, pagar agora). Regra ÚNICA, implementada uma só vez em
+`lib/shared/idempotency/intent_key.dart` (`IntentKey`); nenhuma funcionalidade
+reimplementa a sua:
+
+1. **Reutiliza** a chave só para uma intenção **igual** (`==`) à que a criou
+   (`take(intent)`) e, se a funcionalidade definir um `ttl`, enquanto for mais
+   nova que ele. Outra intenção ou chave caducada = chave nova.
+2. **Mantém** a chave quando o resultado é incerto: sem rede, timeout,
+   resposta ilegível ou **5xx** (o servidor pode ter gravado).
+3. **Descarta** a chave em qualquer resposta definitiva: sucesso (`clear()`) ou
+   **4xx** (`settle(error)`).
+
+Nunca uma chave nova por tentativa — é isso que anula a idempotência. A chave
+vive com o estado da intenção (controlador), em memória, não no repositório.
+Quem a usa: enviar orçamento (intenção = corpo), mensagem do chat (um
+`IntentKey` por mensagem), guardar perfil (intenção = corpo do `PUT`),
+aceitar proposta, concluir serviço, avaliar. O **checkout** constrói a sua
+intenção tipada sobre o mesmo `IntentKey`: `('pay', pagador mascarado)` ou
+`('subscribe', corpo)`, ambas com `ttl = kPushWaitWindow` (um pagamento ou
+subscrição repetido horas depois tem chave nova, senão o servidor repetiria a
+resposta antiga em cache). `CreateRequestDraft.idempotencyKey`
+(`keyForSubmit()`) segue a mesma regra com o conteúdo do rascunho como
+intenção; o rascunho (e a chave) reinicia com o utilizador autenticado.
+`registerDeviceToken` e `payMySubscriptionNow` mantêm a chave opcional no
+cliente (compatibilidade); as restantes escritas exigem-na.
 
 Intenção em duas chamadas (criar + publicar): guarda também o id do que já foi
 criado (`CreateRequestDraft.createdRequestId`, registado pelo próprio

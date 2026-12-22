@@ -1,23 +1,23 @@
 import 'package:flutter/foundation.dart';
-import 'package:uuid/uuid.dart';
 
 import '../../../core/network/app_exception.dart';
 import '../../../core/network/generated/models/models.dart';
+import '../../../shared/idempotency/intent_key.dart';
 import '../../../shared/pagination/paginated_controller.dart';
 import '../data/chat_repository.dart';
 
 enum PendingState { sending, failed }
 
 /// Uma mensagem a caminho do servidor: a **intenção** de enviar. A
-/// [idempotencyKey] nasce com ela e reutiliza-se em cada retry (rede, toque
-/// repetido); só se descarta com resposta definitiva do servidor (4xx), caso
-/// em que o retry é uma nova tentativa com chave nova.
+/// `Idempotency-Key` (um `IntentKey` por mensagem, no controlador) nasce com
+/// ela e reutiliza-se em cada retry (rede, timeout, 5xx, toque repetido); só
+/// se descarta com resposta definitiva do servidor (4xx), caso em que o retry
+/// é uma nova tentativa com chave nova.
 @immutable
 class PendingMessage {
   const PendingMessage({
     required this.localId,
     required this.body,
-    required this.idempotencyKey,
     required this.state,
     required this.createdAt,
     this.error,
@@ -26,22 +26,17 @@ class PendingMessage {
   final int localId;
   final String body;
 
-  /// `null` depois de um erro definitivo do servidor (o retry gera outra).
-  final String? idempotencyKey;
   final PendingState state;
   final DateTime createdAt;
   final Object? error;
 
   PendingMessage copyWith({
     PendingState? state,
-    String? idempotencyKey,
-    bool dropKey = false,
     Object? error,
     bool clearError = false,
   }) => PendingMessage(
     localId: localId,
     body: body,
-    idempotencyKey: dropKey ? null : (idempotencyKey ?? this.idempotencyKey),
     state: state ?? this.state,
     createdAt: createdAt,
     error: clearError ? null : (error ?? this.error),
@@ -60,8 +55,7 @@ class ThreadController extends ChangeNotifier {
     required this.repository,
     required this.conversationId,
     this.onSenderLearned,
-    Uuid uuid = const Uuid(),
-  }) : _uuid = uuid {
+  }) {
     messages = PaginatedController<Message>(
       fetchPage: (cursor) async {
         final page = await repository.listMessages(
@@ -75,7 +69,6 @@ class ThreadController extends ChangeNotifier {
 
   final ChatRepository repository;
   final String conversationId;
-  final Uuid _uuid;
 
   /// Chamado com o `senderId` de uma mensagem aceite: é o `users.id` do
   /// próprio (única forma de o aprender; ver `chatKnownSenderIdProvider`).
@@ -84,6 +77,9 @@ class ThreadController extends ChangeNotifier {
   late final PaginatedController<Message> messages;
 
   final List<PendingMessage> _pending = [];
+
+  /// Uma chave por mensagem em voo (cada mensagem é uma intenção).
+  final Map<int, IntentKey> _keys = {};
   final List<Message> _accepted = [];
   int _nextLocalId = 0;
   bool _disposed = false;
@@ -128,7 +124,6 @@ class ThreadController extends ChangeNotifier {
     final pending = PendingMessage(
       localId: _nextLocalId++,
       body: body,
-      idempotencyKey: _uuid.v4(),
       state: PendingState.sending,
       createdAt: DateTime.now().toUtc(),
     );
@@ -145,7 +140,6 @@ class ThreadController extends ChangeNotifier {
     _pending[index] = _pending[index].copyWith(
       state: PendingState.sending,
       clearError: true,
-      idempotencyKey: _pending[index].idempotencyKey ?? _uuid.v4(),
     );
     _notify();
     _dispatch(localId);
@@ -157,12 +151,14 @@ class ThreadController extends ChangeNotifier {
     final index = _indexOf(localId);
     if (index < 0) return;
     final pending = _pending[index];
+    final key = _keys.putIfAbsent(localId, IntentKey.new);
     try {
       final sent = await repository.sendMessage(
         conversationId,
         pending.body,
-        idempotencyKey: pending.idempotencyKey!,
+        idempotencyKey: key.take(pending.body),
       );
+      _keys.remove(localId);
       _pending.removeWhere((p) => p.localId == localId);
       _accepted.add(sent);
       if (!_disposed) onSenderLearned?.call(sent.senderId);
@@ -172,16 +168,12 @@ class ThreadController extends ChangeNotifier {
     } catch (e) {
       final i = _indexOf(localId);
       if (i < 0) return;
-      final cause = unwrapAppException(e);
-      // 4xx = resposta definitiva: a intenção acabou, o retry é uma nova.
-      final definitive =
-          cause is ServerProblemException &&
-          (cause.statusCode ?? 0) >= 400 &&
-          (cause.statusCode ?? 0) < 500;
+      // 4xx = resposta definitiva: a chave cai e o retry é uma nova
+      // tentativa; offline/timeout/5xx mantêm-na.
+      key.settle(e);
       _pending[i] = _pending[i].copyWith(
         state: PendingState.failed,
-        error: cause,
-        dropKey: definitive,
+        error: unwrapAppException(e),
       );
       _notify();
     }

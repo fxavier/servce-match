@@ -309,6 +309,33 @@ void main() {
       expect(keys[1], keys[0]);
     });
 
+    test('subscrever repetido depois da janela do push: chave nova', () async {
+      final keys = <String>[];
+      when(
+        () => api.createSubscription(
+          any(),
+          idempotencyKey: any(named: 'idempotencyKey'),
+        ),
+      ).thenAnswer((inv) async {
+        keys.add(inv.namedArguments[#idempotencyKey] as String);
+        throw _dioError(
+          ServerProblemException(
+            ProblemDetails(title: 'Erro', status: 503),
+            statusCode: 503,
+          ),
+        );
+      });
+
+      await ctrl().subscribe(body);
+      await ctrl().subscribe(body); // dentro da janela: mesma chave
+      now = now.add(kPushWaitWindow).add(const Duration(seconds: 1));
+      await ctrl().subscribe(body); // horas depois: chave nova
+
+      expect(keys, hasLength(3));
+      expect(keys[1], keys[0]);
+      expect(keys[2], isNot(keys[0]));
+    });
+
     test('4xx é definitivo: a chave seguinte é nova', () async {
       final keys = <String>[];
       when(
