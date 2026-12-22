@@ -463,6 +463,67 @@ void main() {
 
   testWidgets('editing is disabled while a save is in flight', (tester) async {
     final done = Completer<ProviderProfile>();
+    picker.next = pickedPhoto();
+    when(
+      () =>
+          api.createUpload(any(), idempotencyKey: any(named: 'idempotencyKey')),
+    ).thenAnswer((_) async => target('img-1'));
+    when(() => uploader.upload(any(), any())).thenAnswer((_) async => 'img-1');
+    when(
+      () => api.updateMyProviderProfile(
+        any(),
+        idempotencyKey: any(named: 'idempotencyKey'),
+      ),
+    ).thenAnswer((_) => done.future);
+    await pump(tester);
+    await tester.tap(find.byKey(const Key('profileAddPhoto')));
+    await tester.pumpAndSettle();
+    await typeHeadline(tester, 'Mudança');
+
+    await tester.tap(find.byKey(const Key('profileSaveButton')));
+    await tester.pump();
+
+    bool fieldEnabled(String key) =>
+        tester
+            .widget<TextField>(
+              find.descendant(
+                of: find.byKey(Key(key)),
+                matching: find.byType(TextField),
+              ),
+            )
+            .enabled!;
+    VoidCallback? onPressed(String key) =>
+        tester
+            .widget<OutlinedButton>(
+              find.descendant(
+                of: find.byKey(Key(key)),
+                matching: find.byType(OutlinedButton),
+              ),
+            )
+            .onPressed;
+    expect(fieldEnabled('profileBioField'), isFalse);
+    expect(fieldEnabled('profileHeadlineField'), isFalse);
+    expect(onPressed('profileAddPhoto'), isNull);
+    expect(onPressed('profileCategoriesButton'), isNull);
+    expect(onPressed('profileDistrictsButton'), isNull);
+    expect(
+      tester.widget<InputChip>(find.byKey(const Key('chip_c-plumb'))).onDeleted,
+      isNull,
+    );
+    expect(
+      tester.widget<IconButton>(find.byKey(const Key('photoRemove'))).onPressed,
+      isNull,
+    );
+    done.complete(profile(headline: 'Mudança'));
+    await tester.pumpAndSettle();
+    // Resposta do servidor reflete-se nos campos.
+    expect(find.text('Mudança'), findsOneWidget);
+  });
+
+  testWidgets('pull-to-refresh is ignored while a save is in flight', (
+    tester,
+  ) async {
+    final done = Completer<ProviderProfile>();
     when(
       () => api.updateMyProviderProfile(
         any(),
@@ -471,34 +532,46 @@ void main() {
     ).thenAnswer((_) => done.future);
     await pump(tester);
     await typeHeadline(tester, 'Mudança');
-
     await tester.tap(find.byKey(const Key('profileSaveButton')));
     await tester.pump();
 
-    expect(
-      tester
-          .widget<TextField>(
-            find.descendant(
-              of: find.byKey(const Key('profileBioField')),
-              matching: find.byType(TextField),
-            ),
-          )
-          .enabled,
-      isFalse,
+    unawaited(
+      tester.state<RefreshIndicatorState>(find.byType(RefreshIndicator)).show(),
     );
-    expect(
-      tester
-          .widget<OutlinedButton>(
-            find.descendant(
-              of: find.byKey(const Key('profileAddPhoto')),
-              matching: find.byType(OutlinedButton),
-            ),
-          )
-          .onPressed,
-      isNull,
-    );
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    expect(find.text('Descartar alterações?'), findsNothing);
+    verify(api.getMyProviderProfile).called(1);
+
     done.complete(profile(headline: 'Mudança'));
     await tester.pumpAndSettle();
+    expect(find.text('Alterações guardadas.'), findsOneWidget);
+  });
+
+  testWidgets('the save bar is gone while the profile reloads', (tester) async {
+    await pump(tester);
+    await typeHeadline(tester, 'Mudança');
+    final reload = Completer<ProviderProfile>();
+    var calls = 0;
+    when(api.getMyProviderProfile).thenAnswer((_) {
+      if (++calls == 1) return reload.future;
+      return Future.value(profile());
+    });
+
+    unawaited(
+      tester.state<RefreshIndicatorState>(find.byType(RefreshIndicator)).show(),
+    );
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    await tester.tap(find.byKey(const Key('confirmSheetConfirm')));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.byKey(const Key('profileSaveButton')), findsNothing);
+    reload.complete(profile());
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('profileSaveButton')), findsOneWidget);
   });
 
   testWidgets('names the categories the save will remove', (tester) async {

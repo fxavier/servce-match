@@ -214,6 +214,7 @@ class ProviderProfileEditor extends AutoDisposeAsyncNotifier<EditorState> {
   /// `PUT /v1/providers/me` (substituição total). Falhas ficam em
   /// [EditorState.saveError] para a UI as mostrar junto do botão.
   Future<bool> save() async {
+    if (state.isLoading) return false; // a recarregar: nada a guardar
     final s = _current;
     if (s == null || !s.canSave) return false;
     if (s.headline.trim().isEmpty) {
@@ -241,7 +242,7 @@ class ProviderProfileEditor extends AutoDisposeAsyncNotifier<EditorState> {
             ),
             idempotencyKey: key,
           );
-      if (!_live(gen)) return true;
+      if (!_live(gen)) return false;
       _saveKey = null;
       final fresh = _fromProfile(profile, s.categories, s.provinces);
       state = AsyncData(fresh.copyWith(saved: true));

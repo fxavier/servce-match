@@ -30,6 +30,7 @@ class ProviderProfileScreen extends ConsumerWidget {
     final async = ref.watch(providerProfileEditorProvider);
     final editor = async.valueOrNull;
     final dirty = editor?.dirty ?? false;
+    final saving = editor?.saving ?? false;
 
     Future<void> confirmLeave() async {
       final leave = await ConfirmSheet.show(
@@ -42,6 +43,9 @@ class ProviderProfileScreen extends ConsumerWidget {
     }
 
     Future<void> reload() async {
+      // Recarregar a meio de um PUT descartaria a resposta e poderia mostrar
+      // o perfil anterior.
+      if (saving) return;
       if (dirty) {
         final ok = await ConfirmSheet.show(
           context,
@@ -60,9 +64,9 @@ class ProviderProfileScreen extends ConsumerWidget {
     }
 
     return PopScope(
-      canPop: !dirty,
+      canPop: !dirty && !saving,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) confirmLeave();
+        if (!didPop && !saving) confirmLeave();
       },
       child: Scaffold(
         appBar: AppBar(title: Text(l10n.provider_profile_title)),
@@ -83,7 +87,9 @@ class ProviderProfileScreen extends ConsumerWidget {
             ),
           ],
         ),
-        bottomNavigationBar: editor == null ? null : _SaveBar(state: editor),
+        // Sem barra enquanto recarrega: o estado antigo já não vale.
+        bottomNavigationBar:
+            editor == null || async.isLoading ? null : _SaveBar(state: editor),
       ),
     );
   }
@@ -107,6 +113,11 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
   @override
   void didUpdateWidget(_EditorForm old) {
     super.didUpdateWidget(old);
+    // Depois de guardar, mostra os valores que o servidor devolveu.
+    if (old.state.saving && !widget.state.saving && widget.state.saved) {
+      _headline.text = widget.state.headline;
+      _bio.text = widget.state.bio;
+    }
     // "Guardar" sem frase de destaque: mostra o erro no campo.
     if (!old.state.headlineMissing && widget.state.headlineMissing) {
       WidgetsBinding.instance.addPostFrameCallback(
