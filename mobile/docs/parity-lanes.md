@@ -1,0 +1,112 @@
+# Paridade com o web — lanes paralelas
+
+A base (`feat/mobile-flutter/parity-base`) já contém tudo o que é partilhado.
+Cada lane escreve **só** no seu âmbito; o resto é leitura.
+
+## Âmbitos de escrita
+
+| Lane | Feature | Pode escrever |
+|---|---|---|
+| L1 | search | `lib/features/search/**`, `lib/l10n/parts/search.arb`, `test/features/search/**`, `test_goldens/search/**` |
+| L2 | chat | `lib/features/chat/**`, `lib/l10n/parts/chat.arb`, `test/features/chat/**`, `test_goldens/chat/**` |
+| L3 | provider_profile | `lib/features/provider_profile/**`, `lib/l10n/parts/provider_profile.arb`, `test/features/provider_profile/**`, `test_goldens/provider_profile/**` |
+| L4 | provider_work | `lib/features/provider_work/**`, `lib/l10n/parts/provider_work.arb`, `test/features/provider_work/**`, `test_goldens/provider_work/**` |
+| L5 | customer_flow + proposals | `lib/features/customer_flow/**`, `lib/features/proposals/**` (aceitar proposta e "Conversar" vivem no ecrã de propostas), `lib/l10n/parts/customer_flow.arb`, `test/features/customer_flow/**`, `test/features/proposals/**`, `test_goldens/customer_flow/**` |
+| L6 | subscription | `lib/features/subscription/**`, `lib/l10n/parts/subscription.arb`, `test/features/subscription/**`, `test_goldens/subscription/**` |
+
+Todas as lanes podem ainda fazer commit da saída de ferramentas:
+`lib/l10n/app_pt.arb`, `lib/l10n/generated/**` e os `*.g.dart`/`*.freezed.dart`
+**dentro do seu âmbito** (`dart run build_runner build --delete-conflicting-outputs`).
+
+## Ficheiros proibidos (para todas as lanes)
+
+`lib/app/router.dart`, `lib/app/app.dart`, `lib/app/app_shell.dart`,
+`lib/app/feature_registry.dart`, `lib/app/feature_routes.dart`,
+`lib/app/route_paths.dart`, `pubspec.yaml`/`pubspec.lock`, `lib/l10n/app_pt.arb`
+**à mão**, `lib/l10n/parts/core.arb`, `lib/core/**`, `lib/shared/**`,
+`lib/core/network/generated/**`, `ios/**`, `android/**`, `tool/**`,
+`test/widget_helpers/**` e `test_goldens/golden_harness.dart` (+ os testes na
+raiz de `test_goldens/`).
+
+Faltou algo na base (um widget, um método do cliente, uma dependência, uma
+constante de rota)? **Para e reporta** — não contornes. Faltou algo no contrato?
+Pedido ao `api-contract`; nunca `docs/api/**`.
+
+## Rotas e separadores
+
+* Cada feature expõe **um** valor `FeatureRoutes` em
+  `lib/features/<f>/<f>_routes.dart` (já existe, vazio, para as 5 features
+  novas). A lane substitui `const xRoutes = FeatureRoutes.empty` pelo seu valor:
+
+  ```dart
+  final chatRoutes = FeatureRoutes(
+    routes: (rootKey) => [            // por cima do shell
+      GoRoute(parentNavigatorKey: rootKey,
+              path: conversationRoutePattern,
+              builder: (c, s) => ChatScreen(id: s.pathParameters['conversationId']!)),
+    ],
+    tabs: [                           // 0..n separadores
+      ShellTab(feature: 'chat', id: 'conversations',
+               roles: {ShellRole.customer}, order: 20,
+               label: (l10n) => l10n.chat_tab, icon: Icons.chat_bubble_outline,
+               selectedIcon: Icons.chat_bubble, rootPath: conversationsPath,
+               routes: [GoRoute(path: conversationsPath, builder: ...)]),
+    ],
+  );
+  ```
+* Ordem na barra (`order`): Início 0 · feature 10 · feature 20 · Conta 100.
+  Cliente: Início · Pedidos (`customer_flow`, 10) · Conversas (`chat`, 20) ·
+  Conta. Prestador: Painel · Pedidos (`provider_work`, 10) · Propostas
+  (`provider_work`, 20) · Conta. A chave do destino é `nav_<feature>_<id>`.
+* Para navegar para um ecrã **de outra feature** usa as constantes de
+  `lib/app/route_paths.dart` (`conversationPath(id)`, `conversationsPath`,
+  `newRequestPath(categoryId:)`, `proposalsRoutePath(id)`,
+  `providerProfilePath(id)`, `subscriptionPath`, `bookingPath(id)`,
+  `myProviderProfilePath`) com `context.push(...)`. Uma feature **nunca**
+  importa a `presentation` de outra. A feature dona de cada caminho regista a
+  `GoRoute` (padrões: `conversationRoutePattern`, `providerProfileRoutePattern`,
+  `bookingRoutePattern`).
+* Teste de navegação: `pumpRouterApp(tester, roles, registry: [...])` em
+  `test/widget_helpers/pump_router_app.dart` injeta um registo de teste.
+
+## Textos (ARB)
+
+Edita só `lib/l10n/parts/<feature>.arb`, com chaves `<feature>_…`
+(`chat_title`, `provider_work_empty`). Depois:
+
+```bash
+dart run tool/merge_arb.dart && flutter gen-l10n
+```
+
+e faz commit da parte + `lib/l10n/app_pt.arb` + `lib/l10n/generated/**`.
+Detalhes e regras em `lib/l10n/parts/README.md`. Em conflito de merge nos
+ficheiros gerados, volta a correr o comando; nunca resolvas à mão.
+
+## Peças partilhadas disponíveis
+
+* `PaginatedListView<T>` + `PaginatedController<T>` (`lib/shared/`): lista por
+  cursor com esqueleto, vazio, erro/offline, pull-to-refresh e "carregar mais".
+* `mapProblem(error)` → `MappedProblem{kind,…}` e `problemMessage(l10n, p)`:
+  403 (com `isSubscriptionRequired`), 404, 409 (`retryAfter`), 422, 429,
+  offline, server (`correlationId`). `ErrorState` já os usa.
+* `StatusBadge.request/.proposal/.subscription/.booking/.chargeAttempt`.
+* `AppPoller` / `Polling` / `pollWhileAlive` (`lib/shared/polling/`): só com a
+  app em primeiro plano; `Duration.zero` desativa nos testes.
+* `SignedUploader` (`lib/core/network/signed_upload.dart`): `PUT` ao URL
+  pré-assinado sem token, devolve o `imageId`. `image_picker` já está no
+  `pubspec.yaml`.
+* `ServiMatchApi` cobre todas as operações não-admin do contrato; parâmetros
+  `status` em query são `String` (`RequestStatus.wireValue`).
+
+## Testes
+
+`flutter analyze --fatal-infos`, `flutter test` e `flutter test test_goldens`
+têm de ficar verdes. Os *goldens* vivem **fora** de `test/`, em
+`mobile/test_goldens/<feature>/` (a CI corre em Ubuntu e os *goldens* geram-se
+em macOS — decisão já aprovada), e **não** se regeneram sem motivo explicado.
+Um *golden* de lane: `test_goldens/<feature>/<nome>_golden_test.dart` com
+`import '../golden_harness.dart';` e `goldenMatrix(...)`; os PNG ficam em
+`test_goldens/<feature>/goldens/` (verificado). Atualizar só os da tua lane:
+`flutter test --update-goldens test_goldens/<feature>`, sempre em macOS.
+Sem cores/tamanhos literais fora de `lib/core/theme/`; todo o texto por
+`AppLocalizations`.
