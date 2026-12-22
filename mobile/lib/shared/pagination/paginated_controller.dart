@@ -98,6 +98,20 @@ class PaginatedController<T> extends ChangeNotifier {
       if (_stale(generation)) return;
       final fresh = {for (final item in page.items) idOf(item): item};
       final existing = {for (final item in _items) idOf(item)};
+      // Sem sobreposição e com mais páginas: chegou mais do que uma página
+      // desde o último refresco e juntar deixaria um buraco. Recomeça (como
+      // refresh(), reutilizando a página já pedida).
+      if (_items.isNotEmpty &&
+          page.nextCursor != null &&
+          !page.items.any((i) => existing.contains(idOf(i)))) {
+        _generation++;
+        _loadingMore = false;
+        _loadMoreFailed = false;
+        _items = List.unmodifiable(page.items);
+        _nextCursor = page.nextCursor;
+        _notify();
+        return;
+      }
       final merged = [
         for (final item in page.items)
           if (!existing.contains(idOf(item))) item,

@@ -108,7 +108,10 @@ ficheiros gerados, volta a correr o comando; nunca resolvas à mão.
   `controller.mergeFirstPage((item) => item.id)` — **não** `refresh()`, que
   recomeça e descarta as páginas antigas já carregadas. O merge substitui no
   sítio os itens com o mesmo id, põe os novos à frente e mantém o resto e o
-  cursor.
+  cursor. Exceção: se a primeira página tem `nextCursor` e nenhum dos seus ids
+  estava carregado (chegou mais de uma página desde o último refresco), juntar
+  deixaria um buraco; nesse caso a lista é substituída pela primeira página
+  (como `refresh()`).
 * `SignedUploader` (`lib/core/network/signed_upload.dart`): `PUT` ao URL
   pré-assinado sem token, devolve o `imageId`. `image_picker` já está no
   `pubspec.yaml`. Antes de qualquer pedido lança `UploadRejectedException`

@@ -266,6 +266,48 @@ void main() {
       },
     );
 
+    test('página cheia sem sobreposição: recomeça, sem buraco', () async {
+      var head = page([
+        ['m2', 'b'],
+        ['m1', 'a'],
+      ], next: 'older');
+      final c = PaginatedController<(String, String)>(
+        fetchPage: (cursor) async => cursor == null
+            ? head
+            : page([
+                ['m0', 'z'],
+              ]),
+      );
+      await c.initialLoad;
+
+      // Chegou mais do que uma página: nenhum id da nova página é conhecido.
+      head = page([
+        ['m9', 'i'],
+        ['m8', 'h'],
+      ], next: 'between');
+      await c.mergeFirstPage((m) => m.$1);
+
+      expect(c.items.map((m) => m.$1), ['m9', 'm8']);
+      expect(c.nextCursor, 'between', reason: 'o buraco carrega-se a seguir');
+      c.dispose();
+    });
+
+    test('sem sobreposição mas sem mais páginas: junta', () async {
+      var head = page([
+        ['m1', 'a'],
+      ]);
+      final c = PaginatedController<(String, String)>(
+        fetchPage: (_) async => head,
+      );
+      await c.initialLoad;
+      head = page([
+        ['m2', 'b'],
+      ]);
+      await c.mergeFirstPage((m) => m.$1);
+      expect(c.items.map((m) => m.$1), ['m2', 'm1']);
+      c.dispose();
+    });
+
     test('sem alterações não notifica; falha não apaga nada', () async {
       var fail = false;
       final c = PaginatedController<(String, String)>(
