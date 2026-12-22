@@ -905,7 +905,12 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get provider_profile_save_confirm_title =>
-      'Substituir as fotos atuais?';
+      'Alguns itens vão ser removidos';
+
+  @override
+  String provider_profile_save_confirm_categories(String names) {
+    return 'Estas categorias não podem ser mantidas por esta edição e serão removidas: $names.';
+  }
 
   @override
   String provider_profile_save_confirm_message(int count) {
@@ -921,7 +926,7 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get provider_profile_save_confirm_action => 'Guardar e substituir';
+  String get provider_profile_save_confirm_action => 'Guardar mesmo assim';
 
   @override
   String get provider_profile_discard_title => 'Descartar alterações?';

@@ -74,6 +74,7 @@ class EditorState {
     required this.categories,
     required this.provinces,
     required this.zoneLabels,
+    this.unmatchedCategories = const [],
     required this.headline,
     required this.bio,
     required this.categoryIds,
@@ -95,6 +96,11 @@ class EditorState {
   /// Rótulos dos distritos já gravados (recurso se a lista de regiões não
   /// os trouxer).
   final Map<String, String> zoneLabels;
+
+  /// Nomes em `categoryNames` que o catálogo (`GET /v1/categories`, só
+  /// ativas e de topo) não tem: não se conseguem reenviar, logo o `PUT`
+  /// remove-os. Avisa-se antes de guardar.
+  final List<String> unmatchedCategories;
   final String headline;
   final String bio;
   final Set<String> categoryIds;
@@ -151,6 +157,7 @@ class EditorState {
     categories: categories,
     provinces: provinces,
     zoneLabels: zoneLabels ?? this.zoneLabels,
+    unmatchedCategories: unmatchedCategories,
     headline: headline ?? this.headline,
     bio: bio ?? this.bio,
     categoryIds: categoryIds ?? this.categoryIds,

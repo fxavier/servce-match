@@ -18,6 +18,13 @@ const _uuid = Uuid();
 class ProviderProfileEditor extends AutoDisposeAsyncNotifier<EditorState> {
   bool _disposed = false;
 
+  /// Cada `build()` (inclui refresh/invalidate) abre uma geração nova: o
+  /// Riverpod reutiliza esta instância, por isso `_disposed` repõe-se aqui e
+  /// as operações em voo de uma geração anterior são descartadas.
+  int _gen = 0;
+
+  bool _live(int gen) => !_disposed && gen == _gen;
+
   /// `Idempotency-Key` da intenção "guardar" em curso: criada à primeira
   /// tentativa, reutilizada em cada retry (rede, timeout), descartada com
   /// uma resposta definitiva do servidor ou quando o conteúdo muda.
@@ -25,6 +32,9 @@ class ProviderProfileEditor extends AutoDisposeAsyncNotifier<EditorState> {
 
   @override
   Future<EditorState> build() async {
+    _disposed = false;
+    _gen++;
+    _saveKey = null;
     ref.onDispose(() => _disposed = true);
     final repo = ref.read(providerProfileRepositoryProvider);
     final results = await Future.wait<Object>([
@@ -50,6 +60,11 @@ class ProviderProfileEditor extends AutoDisposeAsyncNotifier<EditorState> {
       for (final c in categories)
         if (profile.categoryNames.contains(c.name)) c.id,
     };
+    final known = {for (final c in categories) c.name};
+    final unmatched = [
+      for (final n in profile.categoryNames)
+        if (!known.contains(n)) n,
+    ];
     final regionCodes = {for (final z in profile.zones) z.regionCode};
     final photos = [
       for (final url in profile.portfolioImageUrls)
@@ -65,6 +80,7 @@ class ProviderProfileEditor extends AutoDisposeAsyncNotifier<EditorState> {
       profile: profile,
       categories: categories,
       provinces: provinces,
+      unmatchedCategories: unmatched,
       zoneLabels: {for (final z in profile.zones) z.regionCode: z.label},
       headline: headline,
       bio: bio,
@@ -85,7 +101,7 @@ class ProviderProfileEditor extends AutoDisposeAsyncNotifier<EditorState> {
 
   void _edit(EditorState Function(EditorState s) change) {
     final s = _current;
-    if (s == null) return;
+    if (s == null || s.saving) return;
     _saveKey = null; // outro conteúdo = outra intenção
     state = AsyncData(
       change(s).copyWith(
@@ -117,15 +133,17 @@ class ProviderProfileEditor extends AutoDisposeAsyncNotifier<EditorState> {
   );
 
   Future<void> addPhoto() async {
+    if (_current?.saving ?? true) return;
+    final gen = _gen;
     final picker = ref.read(portfolioPhotoPickerProvider);
     PickedPhoto? picked;
     try {
       picked = await picker.pick();
     } on PlatformException {
-      _setIfLoaded((s) => s.copyWith(pickFailed: true));
+      if (_live(gen)) _setIfLoaded((s) => s.copyWith(pickFailed: true));
       return;
     }
-    if (picked == null || _disposed) return;
+    if (picked == null || !_live(gen) || _current?.saving == true) return;
     final photo = PortfolioPhoto(
       localId: _uuid.v4(),
       status: PhotoStatus.uploading,
@@ -134,20 +152,22 @@ class ProviderProfileEditor extends AutoDisposeAsyncNotifier<EditorState> {
       contentType: picked.contentType,
     );
     _edit((s) => s.copyWith(photos: [...s.photos, photo]));
-    await _upload(photo.localId);
+    await _upload(photo.localId, gen);
   }
 
   /// Retry de um envio falhado: novo `POST /v1/uploads` (novo alvo e nova
   /// chave), nunca o alvo anterior.
   Future<void> retryPhoto(String localId) async {
+    if (_current?.saving ?? true) return;
+    final gen = _gen;
     _replacePhoto(
       localId,
       (p) => p.copyWith(status: PhotoStatus.uploading, clearError: true),
     );
-    await _upload(localId);
+    await _upload(localId, gen);
   }
 
-  Future<void> _upload(String localId) async {
+  Future<void> _upload(String localId, int gen) async {
     final photo =
         _current?.photos.where((p) => p.localId == localId).firstOrNull;
     if (photo == null || photo.bytes == null) return;
@@ -160,11 +180,13 @@ class ProviderProfileEditor extends AutoDisposeAsyncNotifier<EditorState> {
             fileName: photo.fileName,
             idempotencyKey: _uuid.v4(),
           );
+      if (!_live(gen)) return;
       _replacePhoto(
         localId,
         (p) => p.copyWith(status: PhotoStatus.uploaded, imageId: imageId),
       );
     } catch (e) {
+      if (!_live(gen)) return;
       _replacePhoto(
         localId,
         (p) => p.copyWith(status: PhotoStatus.failed, error: e),
@@ -198,30 +220,34 @@ class ProviderProfileEditor extends AutoDisposeAsyncNotifier<EditorState> {
       state = AsyncData(s.copyWith(headlineMissing: true));
       return false;
     }
+    final gen = _gen;
     final key = _saveKey ??= _uuid.v4();
     state = AsyncData(
       s.copyWith(saving: true, clearSaveError: true, saved: false),
     );
     try {
+      // `bio` não é obrigatório no corpo, mas a substituição é total: vazio
+      // envia-se como "" (sem `minLength` no contrato), nunca omitido.
       final bio = s.bio.trim();
       final profile = await ref
           .read(providerProfileRepositoryProvider)
           .update(
             UpdateProviderProfile(
               headline: s.headline.trim(),
-              bio: bio.isEmpty ? null : bio,
+              bio: bio,
               categoryIds: s.categoryIds.toList(),
               regionCodes: s.regionCodes.toList(),
               portfolioImageIds: s.photoIdsToSend,
             ),
             idempotencyKey: key,
           );
+      if (!_live(gen)) return true;
       _saveKey = null;
-      if (_disposed) return true;
       final fresh = _fromProfile(profile, s.categories, s.provinces);
       state = AsyncData(fresh.copyWith(saved: true));
       return true;
     } catch (e) {
+      if (!_live(gen)) return false;
       final cause = unwrapAppException(e);
       // Resposta definitiva do servidor (4xx/5xx): a intenção acabou. Sem
       // rede ou resposta ilegível: o retry reutiliza a chave.

@@ -197,6 +197,7 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
                 const SizedBox(height: AppSpacing.lg),
               ],
               AppTextField(
+                enabled: !s.saving,
                 fieldKey: const Key('profileHeadlineField'),
                 label: l10n.provider_profile_headline_label,
                 hint: l10n.provider_profile_headline_hint,
@@ -214,6 +215,7 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
               ),
               const SizedBox(height: AppSpacing.lg),
               AppTextField(
+                enabled: !s.saving,
                 fieldKey: const Key('profileBioField'),
                 label: l10n.provider_profile_bio_label,
                 helper: l10n.provider_profile_bio_helper,
@@ -227,6 +229,7 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
               ),
               const SizedBox(height: AppSpacing.xl),
               _ChipSection(
+                enabled: !s.saving,
                 title: l10n.provider_profile_categories_title,
                 emptyText: l10n.provider_profile_categories_empty,
                 labels: {
@@ -245,6 +248,7 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
               ),
               const SizedBox(height: AppSpacing.xl),
               _ChipSection(
+                enabled: !s.saving,
                 title: l10n.provider_profile_districts_title,
                 emptyText: l10n.provider_profile_districts_empty,
                 labels: {
@@ -263,6 +267,7 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
               ),
               const SizedBox(height: AppSpacing.xl),
               PortfolioSection(
+                enabled: !s.saving,
                 state: s,
                 onAdd: _editor.addPhoto,
                 onRetry: _editor.retryPhoto,
@@ -283,6 +288,7 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
 
 class _ChipSection extends StatelessWidget {
   const _ChipSection({
+    required this.enabled,
     required this.title,
     required this.emptyText,
     required this.labels,
@@ -297,6 +303,7 @@ class _ChipSection extends StatelessWidget {
   final Map<String, String> labels;
   final Key actionKey;
   final String actionLabel;
+  final bool enabled;
   final VoidCallback onAction;
   final ValueChanged<String> onRemove;
 
@@ -325,7 +332,7 @@ class _ChipSection extends StatelessWidget {
                   deleteButtonTooltipMessage: l10n.provider_profile_remove_item(
                     entry.value,
                   ),
-                  onDeleted: () => onRemove(entry.key),
+                  onDeleted: enabled ? () => onRemove(entry.key) : null,
                 ),
             ],
           ),
@@ -336,7 +343,7 @@ class _ChipSection extends StatelessWidget {
             key: actionKey,
             label: actionLabel,
             variant: AppButtonVariant.outline,
-            onPressed: onAction,
+            onPressed: enabled ? onAction : null,
           ),
         ),
       ],
@@ -359,13 +366,19 @@ class _SaveBar extends ConsumerWidget {
     final error = state.saveError;
 
     Future<void> save() async {
-      if (state.existingPhotoCount > 0) {
+      final warnings = [
+        if (state.existingPhotoCount > 0)
+          l10n.provider_profile_save_confirm_message(state.existingPhotoCount),
+        if (state.unmatchedCategories.isNotEmpty)
+          l10n.provider_profile_save_confirm_categories(
+            state.unmatchedCategories.join(', '),
+          ),
+      ];
+      if (warnings.isNotEmpty) {
         final ok = await ConfirmSheet.show(
           context,
           title: l10n.provider_profile_save_confirm_title,
-          message: l10n.provider_profile_save_confirm_message(
-            state.existingPhotoCount,
-          ),
+          message: warnings.join('\n\n'),
           confirmLabel: l10n.provider_profile_save_confirm_action,
         );
         if (!ok) return;

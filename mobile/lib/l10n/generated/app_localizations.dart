@@ -1627,8 +1627,14 @@ abstract class AppLocalizations {
   /// No description provided for @provider_profile_save_confirm_title.
   ///
   /// In pt, this message translates to:
-  /// **'Substituir as fotos atuais?'**
+  /// **'Alguns itens vão ser removidos'**
   String get provider_profile_save_confirm_title;
+
+  /// No description provided for @provider_profile_save_confirm_categories.
+  ///
+  /// In pt, this message translates to:
+  /// **'Estas categorias não podem ser mantidas por esta edição e serão removidas: {names}.'**
+  String provider_profile_save_confirm_categories(String names);
 
   /// No description provided for @provider_profile_save_confirm_message.
   ///
@@ -1639,7 +1645,7 @@ abstract class AppLocalizations {
   /// No description provided for @provider_profile_save_confirm_action.
   ///
   /// In pt, this message translates to:
-  /// **'Guardar e substituir'**
+  /// **'Guardar mesmo assim'**
   String get provider_profile_save_confirm_action;
 
   /// No description provided for @provider_profile_discard_title.

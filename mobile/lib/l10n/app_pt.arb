@@ -476,7 +476,15 @@
   "provider_profile_save": "Guardar alterações",
   "provider_profile_saving": "A guardar",
   "provider_profile_saved": "Alterações guardadas.",
-  "provider_profile_save_confirm_title": "Substituir as fotos atuais?",
+  "provider_profile_save_confirm_title": "Alguns itens vão ser removidos",
+  "provider_profile_save_confirm_categories": "Estas categorias não podem ser mantidas por esta edição e serão removidas: {names}.",
+  "@provider_profile_save_confirm_categories": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
   "provider_profile_save_confirm_message": "{count, plural, =1{A foto que já tens no portefólio não pode ser mantida individualmente} other{As {count} fotos que já tens no portefólio não podem ser mantidas individualmente}}. Ao guardar, o portefólio fica só com as fotos novas desta edição.",
   "@provider_profile_save_confirm_message": {
     "placeholders": {
@@ -485,7 +493,7 @@
       }
     }
   },
-  "provider_profile_save_confirm_action": "Guardar e substituir",
+  "provider_profile_save_confirm_action": "Guardar mesmo assim",
   "provider_profile_discard_title": "Descartar alterações?",
   "provider_profile_discard_message": "Tens alterações por guardar. Se saíres, perdem-se.",
   "provider_profile_discard_action": "Descartar",

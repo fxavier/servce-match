@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/core/network/app_exception.dart';
@@ -376,7 +378,7 @@ void main() {
       await typeHeadline(tester, 'Mudança');
       await tester.tap(find.byKey(const Key('profileSaveButton')));
       await tester.pumpAndSettle();
-      expect(find.text('Substituir as fotos atuais?'), findsOneWidget);
+      expect(find.text('Alguns itens vão ser removidos'), findsOneWidget);
       verifyNever(
         () => api.updateMyProviderProfile(
           any(),
@@ -432,6 +434,105 @@ void main() {
     await tester.tap(find.byKey(const Key('confirmSheetConfirm')));
     await tester.pumpAndSettle();
     expect(find.byType(ProviderProfileScreen), findsNothing);
+  });
+
+  testWidgets('after a reload the notifier still adds photos and saves', (
+    tester,
+  ) async {
+    stubUpdateOk();
+    picker.next = pickedPhoto();
+    when(
+      () =>
+          api.createUpload(any(), idempotencyKey: any(named: 'idempotencyKey')),
+    ).thenAnswer((_) async => target('img-9'));
+    when(() => uploader.upload(any(), any())).thenAnswer((_) async => 'img-9');
+    await pump(tester);
+
+    await tester.fling(find.byType(ListView).first, const Offset(0, 500), 1000);
+    await tester.pumpAndSettle();
+    expect(find.text('Canalizador de confiança'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('profileAddPhoto')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('photoRemove')), findsOneWidget);
+    await tapSave(tester);
+
+    expect(lastBody().portfolioImageIds, ['img-9']);
+    expect(find.text('Alterações guardadas.'), findsOneWidget);
+  });
+
+  testWidgets('editing is disabled while a save is in flight', (tester) async {
+    final done = Completer<ProviderProfile>();
+    when(
+      () => api.updateMyProviderProfile(
+        any(),
+        idempotencyKey: any(named: 'idempotencyKey'),
+      ),
+    ).thenAnswer((_) => done.future);
+    await pump(tester);
+    await typeHeadline(tester, 'Mudança');
+
+    await tester.tap(find.byKey(const Key('profileSaveButton')));
+    await tester.pump();
+
+    expect(
+      tester
+          .widget<TextField>(
+            find.descendant(
+              of: find.byKey(const Key('profileBioField')),
+              matching: find.byType(TextField),
+            ),
+          )
+          .enabled,
+      isFalse,
+    );
+    expect(
+      tester
+          .widget<OutlinedButton>(
+            find.descendant(
+              of: find.byKey(const Key('profileAddPhoto')),
+              matching: find.byType(OutlinedButton),
+            ),
+          )
+          .onPressed,
+      isNull,
+    );
+    done.complete(profile(headline: 'Mudança'));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('names the categories the save will remove', (tester) async {
+    stubUpdateOk();
+    api = apiWith(
+      mine: profile(categoryNames: const ['Canalização', 'Rega de jardins']),
+    );
+    stubUpdateOk();
+    await pump(tester);
+
+    await typeHeadline(tester, 'Mudança');
+    await tester.tap(find.byKey(const Key('profileSaveButton')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Rega de jardins'), findsOneWidget);
+    verifyNever(
+      () => api.updateMyProviderProfile(
+        any(),
+        idempotencyKey: any(named: 'idempotencyKey'),
+      ),
+    );
+    await tester.tap(find.byKey(const Key('confirmSheetConfirm')));
+    await tester.pumpAndSettle();
+    expect(lastBody().categoryIds, ['c-plumb']);
+  });
+
+  testWidgets('an emptied bio is sent as an empty string', (tester) async {
+    stubUpdateOk();
+    await pump(tester);
+
+    await tester.enterText(find.byKey(const Key('profileBioField')), '');
+    await tester.pump();
+    await tapSave(tester);
+
+    expect(lastBody().bio, '');
   });
 
   testWidgets('load failure shows the error with a retry that reloads', (

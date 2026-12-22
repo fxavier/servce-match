@@ -18,9 +18,12 @@ class PortfolioSection extends StatelessWidget {
     required this.onAdd,
     required this.onRetry,
     required this.onRemove,
+    this.enabled = true,
     super.key,
   });
 
+  /// `false` durante o envio do perfil: nada se edita a meio de um `PUT`.
+  final bool enabled;
   final EditorState state;
   final VoidCallback onAdd;
   final ValueChanged<String> onRetry;
@@ -58,11 +61,12 @@ class PortfolioSection extends StatelessWidget {
                 spacing: AppSpacing.sm,
                 runSpacing: AppSpacing.sm,
                 children: [
-                  for (final (i, photo) in state.photos.indexed)
+                  for (final photo in state.photos)
                     SizedBox.square(
                       dimension: tile,
                       child: _PhotoTile(
-                        key: Key('photoTile_$i'),
+                        key: Key('photoTile_${photo.localId}'),
+                        enabled: enabled,
                         photo: photo,
                         onRetry: () => onRetry(photo.localId),
                         onRemove: () => onRemove(photo.localId),
@@ -94,7 +98,7 @@ class PortfolioSection extends StatelessWidget {
             label: l10n.provider_profile_portfolio_add,
             icon: Icons.add_photo_alternate_outlined,
             variant: AppButtonVariant.outline,
-            onPressed: onAdd,
+            onPressed: enabled ? onAdd : null,
           ),
         ),
       ],
@@ -107,9 +111,11 @@ class _PhotoTile extends StatelessWidget {
     required this.photo,
     required this.onRetry,
     required this.onRemove,
+    required this.enabled,
     super.key,
   });
 
+  final bool enabled;
   final PortfolioPhoto photo;
   final VoidCallback onRetry;
   final VoidCallback onRemove;
@@ -165,7 +171,7 @@ class _PhotoTile extends StatelessWidget {
               label: l10n.provider_profile_portfolio_retry,
               child: InkWell(
                 key: const Key('photoRetry'),
-                onTap: onRetry,
+                onTap: enabled ? onRetry : null,
                 child: const ColoredBox(
                   color: AppPalette.scrim,
                   child: Center(
@@ -179,7 +185,7 @@ class _PhotoTile extends StatelessWidget {
             child: IconButton(
               key: const Key('photoRemove'),
               tooltip: l10n.provider_profile_portfolio_remove,
-              onPressed: onRemove,
+              onPressed: enabled ? onRemove : null,
               icon: const Icon(Icons.close_rounded),
               style: IconButton.styleFrom(
                 backgroundColor: AppPalette.scrim,
