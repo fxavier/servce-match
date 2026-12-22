@@ -23,3 +23,18 @@ enum RequestStatus {
   @JsonValue('__unknown__')
   unknown,
 }
+
+/// Valor de fio de [RequestStatus], para os parâmetros de query `status`
+/// (o retrofit não aplica `@JsonValue` a enums em `@Query`).
+extension RequestStatusWire on RequestStatus {
+  String get wireValue => switch (this) {
+    RequestStatus.draft => 'DRAFT',
+    RequestStatus.published => 'PUBLISHED',
+    RequestStatus.inNegotiation => 'IN_NEGOTIATION',
+    RequestStatus.confirmed => 'CONFIRMED',
+    RequestStatus.inProgress => 'IN_PROGRESS',
+    RequestStatus.completed => 'COMPLETED',
+    RequestStatus.cancelled => 'CANCELLED',
+    RequestStatus.unknown => '__unknown__',
+  };
+}

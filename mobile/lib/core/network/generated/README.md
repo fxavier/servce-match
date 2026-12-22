@@ -34,23 +34,45 @@ normal de trabalho com `retrofit` em Dart, que **sempre** exige uma
 interface anotada manualmente (não existe geração 100% automática da
 interface a partir do OpenAPI para esta combinação).
 
-Cobertura atual (suficiente para autenticar → criar pedido → ver
-propostas): `getAppVersionStatus`, `registerDeviceToken`,
-`deleteDeviceToken`, `listCategories`, `listRegions`, `createRequest`, `getRequest`,
-`publishRequest`, `listRequestProposals`.
+Cobertura atual: todas as operações do contrato usadas pela app (clientes
+e prestadores), **exceto as de administração** (`decideProviderApproval`,
+`listAllSubscriptionPlans`, `updateSubscriptionPlan`, `listAdminPayments`,
+`resolvePaymentReview`), bloqueadas por ADR pendente, e `paymentWebhook`
+(só servidor-a-servidor):
 
-Por implementar em rondas seguintes (mesma abordagem, mesmo comando): as
-restantes operações do contrato (`createProposal`, `acceptProposal`,
-`listProviderInbox`, `searchProviders`, chat, bookings, reviews,
-subscrições). Se a equipa adotar um gerador OpenAPI dedicado no futuro,
-substitui-se este diretório por inteiro — os consumidores (`features/**`)
-só dependem de `models/models.dart` e `servimatch_api.dart`, nunca dos
-ficheiros `.g.dart`/`.freezed.dart` diretamente.
+- App/dispositivo: `getAppVersionStatus`, `registerDeviceToken`,
+  `deleteDeviceToken`
+- Catálogo: `listCategories`, `listRegions`, `listSubscriptionPlans`
+- Uploads: `createUpload` (o `PUT` ao storage vive em
+  `core/network/signed_upload.dart`, fora deste cliente, sem token)
+- Pedidos: `createRequest`, `getRequest`, `publishRequest`, `listMyRequests`
+- Propostas: `listRequestProposals`, `createProposal`, `listMyProposals`,
+  `acceptProposal`
+- Prestadores: `searchProviders`, `getProvider`, `listProviderReviews`,
+  `getMyProviderProfile`, `updateMyProviderProfile`, `listProviderInbox`
+- Chat: `listConversations`, `listMessages`, `sendMessage`
+- Marcações/avaliações: `getBooking`, `completeBooking`, `createReview`
+- Subscrições: `createSubscription`, `getMySubscription`,
+  `payMySubscriptionNow`, `changeMyPayer`, `declareNonRenewal`,
+  `withdrawNonRenewal`
+
+Notas de forma: parâmetros `status` (enum em query) são `String` — usar
+`RequestStatus.wireValue`; os `allOf` do contrato (`ProviderProfile`,
+`BookingDetail`, `CreateSubscription`) estão achatados num único modelo;
+`RatingDistribution` mapeia as chaves JSON `"5"`…`"1"` para
+`fiveStars`…`oneStar`. O `Idempotency-Key` é obrigatório em todos os
+métodos novos (`registerDeviceToken` e `payMySubscriptionNow` mantêm-no
+opcional por compatibilidade com o código existente). Se a equipa adotar um
+gerador OpenAPI dedicado no futuro, substitui-se este diretório por inteiro —
+os consumidores (`features/**`) só dependem de `models/models.dart` e
+`servimatch_api.dart`, nunca dos ficheiros `.g.dart`/`.freezed.dart`
+diretamente. O teste `test/core/network/servimatch_api_operations_test.dart`
+verifica método, caminho, query, `Idempotency-Key` e corpo de cada operação.
 
 ## Aviso conhecido do gerador (`toJson()`)
 
 `dart run build_runner build` avisa, para os `@Body()` (`RegisterDeviceToken`,
-`CreateServiceRequest`): *"must provide a `toJson()` method which return a
+`CreateServiceRequest`, e os restantes corpos): *"must provide a `toJson()` method which return a
 Map"*. É uma limitação de ordenação de fases entre `retrofit_generator` e
 `freezed`/`json_serializable` (o primeiro resolve `servimatch_api.dart`
 antes de os `.freezed.dart` dos modelos existirem nessa passagem) — os
