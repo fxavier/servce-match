@@ -1,0 +1,353 @@
+{
+  "@@locale": "pt",
+  "appTitle": "ServiMatch",
+  "commonRetry": "Tentar novamente",
+  "commonCancel": "Cancelar",
+  "commonSave": "Guardar",
+  "commonLoading": "A carregar...",
+  "commonOfflineTitle": "Sem ligação à internet",
+  "commonOfflineMessage": "Verifica a tua ligação e tenta novamente.",
+  "commonGenericErrorTitle": "Algo correu mal",
+  "commonGenericErrorMessage": "Não foi possível concluir o pedido. Tenta novamente.",
+  "commonEmptyTitle": "Nada para mostrar",
+  "commonUnknown": "Desconhecido",
+  "authLoginTitle": "Entrar no ServiMatch",
+  "authLoginSubtitle": "Encontra prestadores de confiança perto de ti.",
+  "authLoginButton": "Entrar",
+  "authLoggingIn": "A abrir sessão...",
+  "authCancelled": "Início de sessão cancelado.",
+  "authSessionExpired": "A tua sessão expirou. Entra novamente.",
+  "authLogout": "Terminar sessão",
+  "versionUpdateRequiredTitle": "Atualização necessária",
+  "versionUpdateRequiredMessage": "Esta versão da app já não é suportada. Atualiza para continuares a usar o ServiMatch.",
+  "versionUpdateButton": "Atualizar agora",
+  "versionUpdateRecommendedMessage": "Existe uma nova versão do ServiMatch disponível.",
+  "homeCustomerGreeting": "Olá, {name}",
+  "@homeCustomerGreeting": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeCreateRequestCta": "Publicar pedido",
+  "homeSearchProvidersCta": "Procurar profissionais",
+  "homeProviderComingSoonTitle": "Área do prestador",
+  "homeProviderComingSoonMessage": "A caixa de entrada de pedidos para prestadores chega numa próxima versão.",
+  "requestFormTitle": "Publicar um pedido",
+  "requestFormCategoryLabel": "Categoria",
+  "requestFormTitleLabel": "Título do pedido",
+  "requestFormDescriptionLabel": "Descrição",
+  "requestFormCityLabel": "Localidade",
+  "requestFormProvinceLabel": "Província",
+  "requestFormDistrictLabel": "Distrito",
+  "requestFormLine1Label": "Rua/avenida e bairro",
+  "requestFormLine2Label": "Ponto de referência",
+  "requestFormUrgencyLabel": "Urgência",
+  "requestFormSubmit": "Publicar pedido",
+  "requestFormSubmitting": "A publicar...",
+  "requestFormSuccess": "Pedido publicado com sucesso.",
+  "requestFormValidationRequired": "Campo obrigatório.",
+  "requestFormValidationTitleLength": "O título deve ter entre 3 e 140 carateres.",
+  "urgencyLow": "Sem pressa",
+  "urgencyNormal": "Normal",
+  "urgencyHigh": "Alta",
+  "urgencyUrgent": "Urgente",
+  "proposalsTitle": "Orçamentos",
+  "proposalsEmptyMessage": "Assim que um prestador enviar um orçamento, aparece aqui.",
+  "proposalsCountLabel": "{count, plural, =0{Sem propostas} one{1 proposta} other{{count} propostas}}",
+  "@proposalsCountLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "proposalPriceLabel": "Preço",
+  "proposalLeadTimeLabel": "{days, plural, one{Prazo: 1 dia} other{Prazo: {days} dias}}",
+  "@proposalLeadTimeLabel": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "subscriptionRequiredTitle": "Subscrição necessária",
+  "subscriptionRequiredMessage": "Precisas de uma subscrição ativa para usar esta funcionalidade.",
+  "homeProviderSubscriptionCta": "A minha subscrição",
+  "subscriptionTitle": "A minha subscrição",
+  "subscriptionNoneTitle": "Sem subscrição",
+  "subscriptionNoneMessage": "Ainda não tens uma subscrição. Escolhe um plano para começar a receber pedidos.",
+  "subscriptionStatusLabel": "Estado",
+  "subscriptionStatusPending": "Pendente",
+  "subscriptionStatusActive": "Ativa",
+  "subscriptionStatusPastDue": "Pagamento em atraso",
+  "subscriptionStatusCancelled": "Cancelada",
+  "subscriptionStatusUnknown": "Estado desconhecido",
+  "subscriptionPriceLabel": "Preço mensal",
+  "subscriptionPeriodEndLabel": "Período até",
+  "subscriptionPayerLabel": "Pagador",
+  "subscriptionPayerNone": "Sem pagador definido",
+  "subscriptionGraceActive": "Em período de graça até {date}.",
+  "@subscriptionGraceActive": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "subscriptionGraceEnded": "O período de graça terminou. A subscrição vai ser cancelada se não pagares.",
+  "subscriptionManageOnWeb": "A mudança de plano e a não renovação fazem-se no site.",
+  "walletMpesa": "M-Pesa",
+  "walletEmola": "e-Mola",
+  "walletMkesh": "mKesh",
+  "walletUnknown": "Carteira móvel",
+  "payerSetCta": "Definir pagador",
+  "payerChangeCta": "Alterar pagador",
+  "payerFormTitle": "Número pagador",
+  "payerFormMsisdnLabel": "Número de telemóvel",
+  "payerFormMsisdnHint": "84 000 0012",
+  "payerFormMsisdnInvalid": "Indica um número móvel válido de Moçambique (82 a 87).",
+  "payerFormWalletLabel": "Carteira móvel",
+  "payerFormSave": "Guardar pagador",
+  "payerSaved": "Pagador atualizado.",
+  "payerConflictMessage": "Há um pedido de pagamento em curso. Aguarda que seja concluído ou expire antes de mudar o pagador.",
+  "checkoutPayNowCta": "Pagar agora",
+  "checkoutNeedsPayer": "Define um pagador para poderes pagar.",
+  "checkoutSending": "A enviar o pedido de pagamento...",
+  "checkoutWaitingTitle": "Confirma no telemóvel",
+  "checkoutWaitingMessage": "Enviámos um pedido de pagamento para {phone} ({wallet}). Confirma-o no teu telemóvel.",
+  "@checkoutWaitingMessage": {
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      },
+      "wallet": {
+        "type": "String"
+      }
+    }
+  },
+  "checkoutWaitingUntil": "Aguardamos a confirmação até {time}.",
+  "@checkoutWaitingUntil": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "checkoutPaidMessage": "Pagamento confirmado. A tua subscrição está ativa.",
+  "checkoutExpiredTitle": "O pedido de pagamento expirou",
+  "checkoutExpiredMessage": "Não recebemos a confirmação a tempo. Podes pedir um novo pagamento.",
+  "checkoutRetryCta": "Pedir novo pagamento",
+  "checkoutRejectedMessage": "O pagamento foi recusado (saldo, conta ou limite). Verifica a tua carteira ou muda o pagador.",
+  "checkoutUnknownMessage": "Ainda não há uma resposta conclusiva. O estado atualiza-se sozinho; consulta esta página daqui a pouco.",
+  "checkoutRateLimitedMessage": "Atingiste o limite de pedidos de pagamento. Tenta novamente daqui a {minutes, plural, one{1 minuto} other{{minutes} minutos}}.",
+  "@checkoutRateLimitedMessage": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "checkoutRateLimitedNoWait": "Atingiste o limite de pedidos de pagamento. Tenta novamente mais tarde.",
+  "checkoutNothingToPayMessage": "Não há nada para pagar neste momento.",
+  "commonConfirm": "Confirmar",
+  "commonStatusUnknown": "Estado desconhecido",
+  "requestStatusDraft": "Rascunho",
+  "requestStatusPublished": "Publicado",
+  "requestStatusInNegotiation": "Em negociação",
+  "requestStatusConfirmed": "Confirmado",
+  "requestStatusInProgress": "Em curso",
+  "requestStatusCompleted": "Concluído",
+  "requestStatusCancelled": "Cancelado",
+  "requestCancelledNotice": "Pedido cancelado",
+  "proposalStatusSent": "Enviada",
+  "proposalStatusAccepted": "Aceite",
+  "proposalStatusRejected": "Rejeitada",
+  "proposalStatusCancelled": "Cancelada",
+  "proposalStatusExpired": "Expirada",
+  "proposalStatusSuperseded": "Substituída",
+  "requestStepperSemantics": "Estado do pedido: {label}, passo {step} de {total}",
+  "@requestStepperSemantics": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "step": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "requestStepperProgress": "{step} de {total}",
+  "@requestStepperProgress": {
+    "placeholders": {
+      "step": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "errorReference": "REF {id}",
+  "@errorReference": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "ratingSemantics": "{value} de 5 estrelas",
+  "@ratingSemantics": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "pickerSearchHint": "Pesquisar",
+  "pickerNoResults": "Sem resultados para esta pesquisa.",
+  "navHome": "Início",
+  "navDashboard": "Painel",
+  "navAccount": "Conta",
+  "accountTitle": "Conta",
+  "accountRoleCustomer": "Cliente",
+  "accountRoleProvider": "Prestador",
+  "accountAppearance": "Aparência",
+  "themeSystem": "Sistema",
+  "themeLight": "Claro",
+  "themeDark": "Escuro",
+  "accountProviderProfile": "O meu perfil",
+  "accountProviderProfileHint": "Destaque, categorias, zonas e portfólio",
+  "accountSubscription": "Subscrição",
+  "accountSubscriptionHint": "Estado, pagador e pagamentos",
+  "versionUpdateLater": "Agora não",
+  "versionUpdateShort": "Atualizar",
+  "homeCustomerEyebrow": "O meu painel",
+  "homeCustomerIntroTitle": "Recebe orçamentos de profissionais verificados",
+  "homeCustomerIntroMessage": "Publica o teu pedido e começa a receber orçamentos. Comparas e escolhes o que te convém.",
+  "homeProviderEyebrow": "Painel do prestador",
+  "homeProviderSubscriptionLabel": "Estado da subscrição",
+  "homeProviderPeriodEnd": "Período até {date}",
+  "@homeProviderPeriodEnd": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "commonNext": "Seguinte",
+  "commonBack": "Voltar",
+  "commonClose": "Fechar",
+  "commonEdit": "Editar",
+  "commonChoose": "Escolher",
+  "requestWizardEyebrow": "Novo pedido",
+  "requestWizardProgress": "Passo {step} de {total} · {label}",
+  "@requestWizardProgress": {
+    "placeholders": {
+      "step": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "requestStepCategory": "Categoria",
+  "requestStepDetails": "Descrição",
+  "requestStepAddress": "Morada",
+  "requestStepReview": "Rever",
+  "requestFormTitleHint": "Ex.: Fuga de água por baixo do lava-loiça",
+  "requestFormDescriptionHelper": "Opcional, mas ajuda a receber orçamentos mais precisos.",
+  "requestFormLine1Hint": "Av. Julius Nyerere, bairro da Polana",
+  "requestFormLine2Helper": "Opcional. Ex.: junto à farmácia.",
+  "requestFormDistrictNeedsProvince": "Escolhe primeiro a província.",
+  "requestFormOfflineDisabled": "Sem ligação à internet. Liga-te para publicar o pedido; o rascunho fica guardado.",
+  "requestReviewNotProvided": "Não indicado",
+  "proposalsEmptyTitle": "Ainda sem propostas",
+  "proposalsRequestEyebrow": "Pedido",
+  "proposalsRequestCategory": "Categoria: {name}",
+  "@proposalsRequestCategory": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "proposalsRequestAddress": "Morada: {address}",
+  "@proposalsRequestAddress": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "proposalProviderFallback": "Prestador",
+  "proposalReceivedAt": "Recebida {date}",
+  "@proposalReceivedAt": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "providerVerified": "Verificado",
+  "providerPremium": "Premium",
+  "subscriptionPlanEyebrow": "Plano",
+  "subscriptionPriceMonthly": "por mês",
+  "subscriptionPeriodEnd": "Período até {date}",
+  "@subscriptionPeriodEnd": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "subscriptionOpenWeb": "Abrir no site",
+  "subscriptionSeePlans": "Ver planos no site",
+  "payerConfirmTitle": "Alterar o número pagador?",
+  "payerConfirmMessage": "Os próximos pedidos de pagamento vão para {phone} ({wallet}).",
+  "@payerConfirmMessage": {
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      },
+      "wallet": {
+        "type": "String"
+      }
+    }
+  },
+  "bookingStatusConfirmed": "Confirmada",
+  "bookingStatusInProgress": "Em curso",
+  "bookingStatusCompleted": "Concluída",
+  "bookingStatusCancelled": "Cancelada",
+  "bookingStatusNoShow": "Não compareceu",
+  "chargeStatusPushSent": "Pedido enviado",
+  "chargeStatusAlreadyPending": "Pedido em curso",
+  "chargeStatusPayerRejected": "Pagamento recusado",
+  "chargeStatusOutcomeUnknown": "Por confirmar",
+  "problemUnauthorized": "A tua sessão expirou. Entra novamente.",
+  "problemBadRequest": "Os dados enviados não são válidos. Verifica e tenta novamente.",
+  "problemForbidden": "Não tens permissão para fazer isto.",
+  "problemSubscriptionRequired": "Precisas de uma subscrição ativa para fazer isto.",
+  "problemNotFound": "Não encontrámos o que procuras. Pode já não existir.",
+  "problemConflict": "Isto já não é possível no estado atual. Atualiza e tenta novamente.",
+  "problemUnprocessable": "Não foi possível aceitar estes dados. Verifica e tenta novamente.",
+  "problemRateLimited": "Demasiados pedidos. Aguarda um pouco e tenta novamente.",
+  "problemServer": "Algo correu mal do nosso lado. Tenta novamente daqui a pouco.",
+  "problemUploadTooLarge": "O ficheiro é demasiado grande. Escolhe um mais pequeno.",
+  "problemUploadTooLargeLimit": "O ficheiro é demasiado grande (máximo {limit} MB). Escolhe um mais pequeno.",
+  "@problemUploadTooLargeLimit": {
+    "placeholders": {
+      "limit": {
+        "type": "String"
+      }
+    }
+  }
+}

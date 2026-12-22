@@ -21,6 +21,7 @@ import '../../../shared/widgets/request_status_stepper.dart';
 import '../../../shared/widgets/segmented_choice.dart';
 import '../../../shared/widgets/skeleton_list.dart';
 import '../../../shared/widgets/status_badge.dart';
+import '../../../shared/widgets/urgency_label.dart';
 
 // ponytail: catálogo só de debug (rota registada apenas com kDebugMode);
 // os textos de exemplo não passam pelo l10n de propósito.
@@ -188,12 +189,7 @@ class _FormState extends State<_Form> {
             UrgencyLevel.urgent,
           ],
           selected: _urgency,
-          labelOf: (u) => switch (u) {
-            UrgencyLevel.low => l10n.urgencyLow,
-            UrgencyLevel.normal => l10n.urgencyNormal,
-            UrgencyLevel.high => l10n.urgencyHigh,
-            _ => l10n.urgencyUrgent,
-          },
+          labelOf: (u) => urgencyLabel(l10n, u),
           onChanged: (u) => setState(() => _urgency = u),
         ),
       ],

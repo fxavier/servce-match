@@ -9,12 +9,15 @@ import 'package:mobile/core/auth/auth_repository.dart';
 import 'package:mobile/core/auth/models/app_user.dart';
 import 'package:mobile/core/auth/models/auth_session.dart';
 import 'package:mobile/core/auth/models/user_role.dart';
+import 'package:mobile/core/network/dio_provider.dart';
 import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/core/theme/theme_mode_controller.dart';
 import 'package:mobile/l10n/generated/app_localizations.dart';
 import 'package:mobile/shared/connectivity/connectivity_provider.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../widget_helpers/pump_router_app.dart' show HermeticNetwork;
 
 class _MockAuthRepository extends Mock implements AuthRepository {}
 
@@ -45,6 +48,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          dioProvider.overrideWithValue(HermeticNetwork().dio),
           authRepositoryProvider.overrideWithValue(repository),
           sharedPreferencesProvider.overrideWithValue(prefs),
           connectivityStreamProvider.overrideWith(
@@ -87,6 +91,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Ana Machava'), findsOneWidget);
     expect(find.byKey(const Key('accountSubscriptionTile')), findsNothing);
+    expect(find.byKey(const Key('accountProviderProfileTile')), findsNothing);
   });
 
   testWidgets('prestador: Painel e Conta, com Subscrição na Conta', (
@@ -98,6 +103,7 @@ void main() {
     await tester.tap(find.byKey(const Key('navAccount')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('accountSubscriptionTile')), findsOneWidget);
+    expect(find.byKey(const Key('accountProviderProfileTile')), findsOneWidget);
   });
 
   testWidgets('Conta: escolher o tema escuro aplica-o e guarda-o', (

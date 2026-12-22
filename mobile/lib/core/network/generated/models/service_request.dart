@@ -19,7 +19,7 @@ class ServiceRequest with _$ServiceRequest {
     required String title,
     String? description,
     Address? address,
-    UrgencyLevel? urgency,
+    @JsonKey(unknownEnumValue: UrgencyLevel.unknown) UrgencyLevel? urgency,
     String? availability,
     @JsonKey(unknownEnumValue: RequestStatus.unknown)
     required RequestStatus status,

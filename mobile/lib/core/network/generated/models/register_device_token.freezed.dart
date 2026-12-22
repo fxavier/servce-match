@@ -140,7 +140,8 @@ class __$$RegisterDeviceTokenImplCopyWithImpl<$Res>
 }
 
 /// @nodoc
-@JsonSerializable()
+
+@JsonSerializable(includeIfNull: false)
 class _$RegisterDeviceTokenImpl implements _RegisterDeviceToken {
   const _$RegisterDeviceTokenImpl({
     required this.token,

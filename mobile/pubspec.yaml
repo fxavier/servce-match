@@ -43,6 +43,7 @@ dependencies:
 
   # Preferência de tema (só visual — não é segredo, não vai para secure storage)
   shared_preferences: ^2.3.3
+  image_picker: ^1.2.1
 
 dev_dependencies:
   flutter_test:
@@ -57,6 +58,7 @@ dev_dependencies:
   retrofit_generator: ^9.1.5
 
   mocktail: ^1.0.4
+  yaml: ^3.1.4
 
 flutter:
   uses-material-design: true

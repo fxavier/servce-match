@@ -5,28 +5,29 @@ import 'package:go_router/go_router.dart';
 
 import '../core/auth/auth_controller.dart';
 import '../core/auth/models/auth_state.dart';
-import '../features/account/presentation/account_screen.dart';
 import '../features/authentication/presentation/login_screen.dart';
-import '../features/debug/presentation/design_system_screen.dart';
-import '../features/home/presentation/home_screen.dart';
-import '../features/proposals/presentation/proposals_screen.dart';
-import '../features/requests/presentation/create_request_screen.dart';
-import '../features/subscription/presentation/subscription_screen.dart';
 import '../shared/widgets/brand_splash.dart';
 import 'app_shell.dart';
+import 'feature_registry.dart';
+import 'feature_routes.dart';
+import 'route_paths.dart';
 
-/// Deep link para o ecrã de propostas de um pedido — reutilizável por um
-/// push de "nova proposta" quando o `core/push` estiver ligado ao FCM
-/// (ADR-0008: "deep links via go_router").
-String proposalsRoutePath(String requestId) => '/requests/$requestId/proposals';
-
-/// Catálogo de componentes (só debug).
-const designSystemRoutePath = '/debug/design-system';
-
+/// Router da app. Só conhece o ciclo de sessão (`/splash`, `/login`); tudo o
+/// resto — separadores e ecrãs por cima do shell — vem do registo de
+/// features (`feature_registry.dart`).
 final goRouterProvider = Provider<GoRouter>((ref) {
   final authState = ref.watch(authControllerProvider);
+  final registry = ref.watch(featureRegistryProvider);
   // Chave nova por instância: o router é recriado quando a sessão muda.
   final rootKey = GlobalKey<NavigatorState>();
+
+  // Os separadores dependem do perfil; o router é recriado quando a sessão
+  // muda, por isso o perfil é fixo durante a vida desta instância.
+  final role = ShellRole.of(switch (authState) {
+    AuthStateAuthenticated(:final user) => user,
+    _ => null,
+  });
+  final tabs = tabsFor(role, registry);
 
   return GoRouter(
     navigatorKey: rootKey,
@@ -41,64 +42,29 @@ final goRouterProvider = Provider<GoRouter>((ref) {
         case AuthStateUnauthenticated():
           return location == '/login' ? null : '/login';
         case AuthStateAuthenticated():
-          if (location == '/login' || location == '/splash') return '/home';
+          if (location == '/login' || location == '/splash') return homePath;
           return null;
       }
     },
     routes: [
-      if (kDebugMode)
-        GoRoute(
-          path: designSystemRoutePath,
-          builder: (context, state) => const DesignSystemScreen(),
-        ),
       GoRoute(
         path: '/splash',
         // Enquanto o AuthController restaura a sessão do secure storage.
         builder: (context, state) => const BrandSplash(),
       ),
-      GoRoute(
-        path: '/login',
-        builder: (context, state) => const LoginScreen(),
-      ),
+      GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
       StatefulShellRoute.indexedStack(
-        builder: (context, state, shell) => AppShell(shell: shell),
+        builder: (context, state, shell) => AppShell(shell: shell, tabs: tabs),
         branches: [
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/home',
-                builder: (context, state) => const HomeScreen(),
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/account',
-                builder: (context, state) => const AccountScreen(),
-              ),
-            ],
-          ),
+          for (final tab in tabs)
+            StatefulShellBranch(
+              initialLocation: tab.rootPath,
+              routes: tab.routes,
+            ),
         ],
       ),
       // Fluxos em ecrã inteiro, por cima da barra de navegação.
-      GoRoute(
-        parentNavigatorKey: rootKey,
-        path: '/requests/new',
-        builder: (context, state) => const CreateRequestScreen(),
-      ),
-      GoRoute(
-        parentNavigatorKey: rootKey,
-        path: '/subscription',
-        builder: (context, state) => const SubscriptionScreen(),
-      ),
-      GoRoute(
-        parentNavigatorKey: rootKey,
-        path: '/requests/:requestId/proposals',
-        builder: (context, state) => ProposalsScreen(
-          requestId: state.pathParameters['requestId']!,
-        ),
-      ),
+      for (final feature in registry) ...feature.routes(rootKey),
     ],
   );
 });

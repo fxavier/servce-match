@@ -40,3 +40,9 @@ String? normalizeMsisdn(String input) {
   final candidate = '+258$digits';
   return _msisdnPattern.hasMatch(candidate) ? candidate : null;
 }
+
+/// Declarar/retirar a não renovação só se oferece com a subscrição `ACTIVE`
+/// ou `PAST_DUE` (o servidor responde `409` nas outras); a UI só espelha.
+bool canManageRenewal(Subscription s) =>
+    s.status == SubscriptionStatus.active ||
+    s.status == SubscriptionStatus.pastDue;

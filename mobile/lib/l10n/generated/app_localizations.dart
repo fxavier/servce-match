@@ -238,6 +238,12 @@ abstract class AppLocalizations {
   /// **'Publicar pedido'**
   String get homeCreateRequestCta;
 
+  /// No description provided for @homeSearchProvidersCta.
+  ///
+  /// In pt, this message translates to:
+  /// **'Procurar profissionais'**
+  String get homeSearchProvidersCta;
+
   /// No description provided for @homeProviderComingSoonTitle.
   ///
   /// In pt, this message translates to:
@@ -427,7 +433,7 @@ abstract class AppLocalizations {
   /// No description provided for @subscriptionNoneMessage.
   ///
   /// In pt, this message translates to:
-  /// **'Ainda não tens uma subscrição. Escolhe um plano no site do ServiMatch.'**
+  /// **'Ainda não tens uma subscrição. Escolhe um plano para começar a receber pedidos.'**
   String get subscriptionNoneMessage;
 
   /// No description provided for @subscriptionStatusLabel.
@@ -874,6 +880,18 @@ abstract class AppLocalizations {
   /// **'Escuro'**
   String get themeDark;
 
+  /// No description provided for @accountProviderProfile.
+  ///
+  /// In pt, this message translates to:
+  /// **'O meu perfil'**
+  String get accountProviderProfile;
+
+  /// No description provided for @accountProviderProfileHint.
+  ///
+  /// In pt, this message translates to:
+  /// **'Destaque, categorias, zonas e portfólio'**
+  String get accountProviderProfileHint;
+
   /// No description provided for @accountSubscription.
   ///
   /// In pt, this message translates to:
@@ -1131,6 +1149,1554 @@ abstract class AppLocalizations {
   /// In pt, this message translates to:
   /// **'Os próximos pedidos de pagamento vão para {phone} ({wallet}).'**
   String payerConfirmMessage(String phone, String wallet);
+
+  /// No description provided for @bookingStatusConfirmed.
+  ///
+  /// In pt, this message translates to:
+  /// **'Confirmada'**
+  String get bookingStatusConfirmed;
+
+  /// No description provided for @bookingStatusInProgress.
+  ///
+  /// In pt, this message translates to:
+  /// **'Em curso'**
+  String get bookingStatusInProgress;
+
+  /// No description provided for @bookingStatusCompleted.
+  ///
+  /// In pt, this message translates to:
+  /// **'Concluída'**
+  String get bookingStatusCompleted;
+
+  /// No description provided for @bookingStatusCancelled.
+  ///
+  /// In pt, this message translates to:
+  /// **'Cancelada'**
+  String get bookingStatusCancelled;
+
+  /// No description provided for @bookingStatusNoShow.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não compareceu'**
+  String get bookingStatusNoShow;
+
+  /// No description provided for @chargeStatusPushSent.
+  ///
+  /// In pt, this message translates to:
+  /// **'Pedido enviado'**
+  String get chargeStatusPushSent;
+
+  /// No description provided for @chargeStatusAlreadyPending.
+  ///
+  /// In pt, this message translates to:
+  /// **'Pedido em curso'**
+  String get chargeStatusAlreadyPending;
+
+  /// No description provided for @chargeStatusPayerRejected.
+  ///
+  /// In pt, this message translates to:
+  /// **'Pagamento recusado'**
+  String get chargeStatusPayerRejected;
+
+  /// No description provided for @chargeStatusOutcomeUnknown.
+  ///
+  /// In pt, this message translates to:
+  /// **'Por confirmar'**
+  String get chargeStatusOutcomeUnknown;
+
+  /// No description provided for @problemUnauthorized.
+  ///
+  /// In pt, this message translates to:
+  /// **'A tua sessão expirou. Entra novamente.'**
+  String get problemUnauthorized;
+
+  /// No description provided for @problemBadRequest.
+  ///
+  /// In pt, this message translates to:
+  /// **'Os dados enviados não são válidos. Verifica e tenta novamente.'**
+  String get problemBadRequest;
+
+  /// No description provided for @problemForbidden.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não tens permissão para fazer isto.'**
+  String get problemForbidden;
+
+  /// No description provided for @problemSubscriptionRequired.
+  ///
+  /// In pt, this message translates to:
+  /// **'Precisas de uma subscrição ativa para fazer isto.'**
+  String get problemSubscriptionRequired;
+
+  /// No description provided for @problemNotFound.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não encontrámos o que procuras. Pode já não existir.'**
+  String get problemNotFound;
+
+  /// No description provided for @problemConflict.
+  ///
+  /// In pt, this message translates to:
+  /// **'Isto já não é possível no estado atual. Atualiza e tenta novamente.'**
+  String get problemConflict;
+
+  /// No description provided for @problemUnprocessable.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não foi possível aceitar estes dados. Verifica e tenta novamente.'**
+  String get problemUnprocessable;
+
+  /// No description provided for @problemRateLimited.
+  ///
+  /// In pt, this message translates to:
+  /// **'Demasiados pedidos. Aguarda um pouco e tenta novamente.'**
+  String get problemRateLimited;
+
+  /// No description provided for @problemServer.
+  ///
+  /// In pt, this message translates to:
+  /// **'Algo correu mal do nosso lado. Tenta novamente daqui a pouco.'**
+  String get problemServer;
+
+  /// No description provided for @problemUploadTooLarge.
+  ///
+  /// In pt, this message translates to:
+  /// **'O ficheiro é demasiado grande. Escolhe um mais pequeno.'**
+  String get problemUploadTooLarge;
+
+  /// No description provided for @problemUploadTooLargeLimit.
+  ///
+  /// In pt, this message translates to:
+  /// **'O ficheiro é demasiado grande (máximo {limit} MB). Escolhe um mais pequeno.'**
+  String problemUploadTooLargeLimit(String limit);
+
+  /// No description provided for @chat_tab.
+  ///
+  /// In pt, this message translates to:
+  /// **'Conversas'**
+  String get chat_tab;
+
+  /// No description provided for @chat_listTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Conversas'**
+  String get chat_listTitle;
+
+  /// No description provided for @chat_threadTitleFallback.
+  ///
+  /// In pt, this message translates to:
+  /// **'Conversa'**
+  String get chat_threadTitleFallback;
+
+  /// No description provided for @chat_listEmptyTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ainda não tens conversas'**
+  String get chat_listEmptyTitle;
+
+  /// No description provided for @chat_listEmptyMessage.
+  ///
+  /// In pt, this message translates to:
+  /// **'As conversas começam quando uma proposta é aceite. Volta aqui para falar com a outra parte.'**
+  String get chat_listEmptyMessage;
+
+  /// No description provided for @chat_listNoMessages.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ainda sem mensagens'**
+  String get chat_listNoMessages;
+
+  /// No description provided for @chat_unreadBadge.
+  ///
+  /// In pt, this message translates to:
+  /// **'{count, plural, =1{1 mensagem por ler} other{{count} mensagens por ler}}'**
+  String chat_unreadBadge(int count);
+
+  /// No description provided for @chat_conversationSemantics.
+  ///
+  /// In pt, this message translates to:
+  /// **'Conversa com {name}, sobre {title}'**
+  String chat_conversationSemantics(String name, String title);
+
+  /// No description provided for @chat_threadEmptyTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ainda sem mensagens'**
+  String get chat_threadEmptyTitle;
+
+  /// No description provided for @chat_threadEmptyMessage.
+  ///
+  /// In pt, this message translates to:
+  /// **'Escreve a primeira mensagem para começar a conversa.'**
+  String get chat_threadEmptyMessage;
+
+  /// No description provided for @chat_composerLabel.
+  ///
+  /// In pt, this message translates to:
+  /// **'Escrever mensagem'**
+  String get chat_composerLabel;
+
+  /// No description provided for @chat_composerHint.
+  ///
+  /// In pt, this message translates to:
+  /// **'Escreve uma mensagem…'**
+  String get chat_composerHint;
+
+  /// No description provided for @chat_send.
+  ///
+  /// In pt, this message translates to:
+  /// **'Enviar mensagem'**
+  String get chat_send;
+
+  /// No description provided for @chat_statusSending.
+  ///
+  /// In pt, this message translates to:
+  /// **'A enviar…'**
+  String get chat_statusSending;
+
+  /// No description provided for @chat_statusFailed.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não enviada'**
+  String get chat_statusFailed;
+
+  /// No description provided for @chat_statusSent.
+  ///
+  /// In pt, this message translates to:
+  /// **'Enviada'**
+  String get chat_statusSent;
+
+  /// No description provided for @chat_statusRead.
+  ///
+  /// In pt, this message translates to:
+  /// **'Lida'**
+  String get chat_statusRead;
+
+  /// No description provided for @chat_retrySend.
+  ///
+  /// In pt, this message translates to:
+  /// **'Tentar novamente'**
+  String get chat_retrySend;
+
+  /// No description provided for @chat_pendingSemantics.
+  ///
+  /// In pt, this message translates to:
+  /// **'{sender}, {status}: {body}'**
+  String chat_pendingSemantics(String sender, String status, String body);
+
+  /// No description provided for @chat_olderRetry.
+  ///
+  /// In pt, this message translates to:
+  /// **'Tentar novamente'**
+  String get chat_olderRetry;
+
+  /// No description provided for @chat_subscribeCta.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ver subscrição'**
+  String get chat_subscribeCta;
+
+  /// No description provided for @chat_messageSemanticsNeutral.
+  ///
+  /// In pt, this message translates to:
+  /// **'{time}: {body}'**
+  String chat_messageSemanticsNeutral(String time, String body);
+
+  /// No description provided for @chat_olderLoading.
+  ///
+  /// In pt, this message translates to:
+  /// **'A carregar mensagens anteriores'**
+  String get chat_olderLoading;
+
+  /// No description provided for @chat_mine.
+  ///
+  /// In pt, this message translates to:
+  /// **'Tu'**
+  String get chat_mine;
+
+  /// No description provided for @chat_otherParty.
+  ///
+  /// In pt, this message translates to:
+  /// **'Outra parte'**
+  String get chat_otherParty;
+
+  /// No description provided for @chat_messageSemantics.
+  ///
+  /// In pt, this message translates to:
+  /// **'{sender}, {time}: {body}'**
+  String chat_messageSemantics(String sender, String time, String body);
+
+  /// No description provided for @customer_flow_tab.
+  ///
+  /// In pt, this message translates to:
+  /// **'Pedidos'**
+  String get customer_flow_tab;
+
+  /// No description provided for @customer_flow_my_requests_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Os meus pedidos'**
+  String get customer_flow_my_requests_title;
+
+  /// No description provided for @customer_flow_new_request_action.
+  ///
+  /// In pt, this message translates to:
+  /// **'Publicar um pedido'**
+  String get customer_flow_new_request_action;
+
+  /// No description provided for @customer_flow_filter_label.
+  ///
+  /// In pt, this message translates to:
+  /// **'Filtrar por estado'**
+  String get customer_flow_filter_label;
+
+  /// No description provided for @customer_flow_filter_all.
+  ///
+  /// In pt, this message translates to:
+  /// **'Todos'**
+  String get customer_flow_filter_all;
+
+  /// No description provided for @customer_flow_empty_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ainda não tens pedidos'**
+  String get customer_flow_empty_title;
+
+  /// No description provided for @customer_flow_empty_message.
+  ///
+  /// In pt, this message translates to:
+  /// **'Publica o teu primeiro pedido e recebe orçamentos de prestadores.'**
+  String get customer_flow_empty_message;
+
+  /// No description provided for @customer_flow_empty_cta.
+  ///
+  /// In pt, this message translates to:
+  /// **'Publicar um pedido'**
+  String get customer_flow_empty_cta;
+
+  /// No description provided for @customer_flow_empty_filtered_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sem pedidos para este filtro'**
+  String get customer_flow_empty_filtered_title;
+
+  /// No description provided for @customer_flow_empty_filtered_message.
+  ///
+  /// In pt, this message translates to:
+  /// **'Experimenta outro estado ou volta a ver todos.'**
+  String get customer_flow_empty_filtered_message;
+
+  /// No description provided for @customer_flow_empty_filtered_cta.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ver todos'**
+  String get customer_flow_empty_filtered_cta;
+
+  /// No description provided for @customer_flow_request_created.
+  ///
+  /// In pt, this message translates to:
+  /// **'Criado {date}'**
+  String customer_flow_request_created(String date);
+
+  /// No description provided for @customer_flow_sort_label.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ordenar por'**
+  String get customer_flow_sort_label;
+
+  /// No description provided for @customer_flow_sort_price.
+  ///
+  /// In pt, this message translates to:
+  /// **'Preço'**
+  String get customer_flow_sort_price;
+
+  /// No description provided for @customer_flow_sort_lead_time.
+  ///
+  /// In pt, this message translates to:
+  /// **'Prazo'**
+  String get customer_flow_sort_lead_time;
+
+  /// No description provided for @customer_flow_sort_rating.
+  ///
+  /// In pt, this message translates to:
+  /// **'Avaliação'**
+  String get customer_flow_sort_rating;
+
+  /// No description provided for @customer_flow_accept_action.
+  ///
+  /// In pt, this message translates to:
+  /// **'Aceitar'**
+  String get customer_flow_accept_action;
+
+  /// No description provided for @customer_flow_accept_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Aceitar esta proposta?'**
+  String get customer_flow_accept_title;
+
+  /// No description provided for @customer_flow_accept_message.
+  ///
+  /// In pt, this message translates to:
+  /// **'As restantes propostas deste pedido deixam de estar disponíveis.'**
+  String get customer_flow_accept_message;
+
+  /// No description provided for @customer_flow_accept_confirm.
+  ///
+  /// In pt, this message translates to:
+  /// **'Aceitar proposta'**
+  String get customer_flow_accept_confirm;
+
+  /// No description provided for @customer_flow_accept_success.
+  ///
+  /// In pt, this message translates to:
+  /// **'Proposta aceite. O prestador foi informado.'**
+  String get customer_flow_accept_success;
+
+  /// No description provided for @customer_flow_accept_summary_provider.
+  ///
+  /// In pt, this message translates to:
+  /// **'Prestador'**
+  String get customer_flow_accept_summary_provider;
+
+  /// No description provided for @customer_flow_accept_summary_price.
+  ///
+  /// In pt, this message translates to:
+  /// **'Preço'**
+  String get customer_flow_accept_summary_price;
+
+  /// No description provided for @customer_flow_accept_summary_lead_time.
+  ///
+  /// In pt, this message translates to:
+  /// **'Prazo'**
+  String get customer_flow_accept_summary_lead_time;
+
+  /// No description provided for @customer_flow_accept_failed_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não foi possível aceitar a proposta'**
+  String get customer_flow_accept_failed_title;
+
+  /// No description provided for @customer_flow_booking_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Marcação'**
+  String get customer_flow_booking_title;
+
+  /// No description provided for @customer_flow_booking_eyebrow.
+  ///
+  /// In pt, this message translates to:
+  /// **'Serviço'**
+  String get customer_flow_booking_eyebrow;
+
+  /// No description provided for @customer_flow_booking_provider.
+  ///
+  /// In pt, this message translates to:
+  /// **'Com {name}'**
+  String customer_flow_booking_provider(String name);
+
+  /// No description provided for @customer_flow_booking_start.
+  ///
+  /// In pt, this message translates to:
+  /// **'Início previsto: {date}'**
+  String customer_flow_booking_start(String date);
+
+  /// No description provided for @customer_flow_booking_end.
+  ///
+  /// In pt, this message translates to:
+  /// **'Fim previsto: {date}'**
+  String customer_flow_booking_end(String date);
+
+  /// No description provided for @customer_flow_booking_completed_at.
+  ///
+  /// In pt, this message translates to:
+  /// **'Concluída em {date}'**
+  String customer_flow_booking_completed_at(String date);
+
+  /// No description provided for @customer_flow_complete_action.
+  ///
+  /// In pt, this message translates to:
+  /// **'Concluir serviço'**
+  String get customer_flow_complete_action;
+
+  /// No description provided for @customer_flow_complete_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Concluir o serviço?'**
+  String get customer_flow_complete_title;
+
+  /// No description provided for @customer_flow_complete_message.
+  ///
+  /// In pt, this message translates to:
+  /// **'Confirma que o serviço foi realizado. Depois podes avaliar o prestador.'**
+  String get customer_flow_complete_message;
+
+  /// No description provided for @customer_flow_complete_confirm.
+  ///
+  /// In pt, this message translates to:
+  /// **'Concluir'**
+  String get customer_flow_complete_confirm;
+
+  /// No description provided for @customer_flow_complete_success.
+  ///
+  /// In pt, this message translates to:
+  /// **'Serviço concluído.'**
+  String get customer_flow_complete_success;
+
+  /// No description provided for @customer_flow_complete_failed_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não foi possível concluir o serviço'**
+  String get customer_flow_complete_failed_title;
+
+  /// No description provided for @customer_flow_review_action.
+  ///
+  /// In pt, this message translates to:
+  /// **'Avaliar'**
+  String get customer_flow_review_action;
+
+  /// No description provided for @customer_flow_review_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Avaliar prestador'**
+  String get customer_flow_review_title;
+
+  /// No description provided for @customer_flow_review_heading.
+  ///
+  /// In pt, this message translates to:
+  /// **'Como correu com {name}?'**
+  String customer_flow_review_heading(String name);
+
+  /// No description provided for @customer_flow_review_rating_label.
+  ///
+  /// In pt, this message translates to:
+  /// **'Avaliação'**
+  String get customer_flow_review_rating_label;
+
+  /// No description provided for @customer_flow_review_star.
+  ///
+  /// In pt, this message translates to:
+  /// **'{count, plural, one{1 estrela} other{{count} estrelas}}'**
+  String customer_flow_review_star(int count);
+
+  /// No description provided for @customer_flow_review_comment_label.
+  ///
+  /// In pt, this message translates to:
+  /// **'Comentário (opcional)'**
+  String get customer_flow_review_comment_label;
+
+  /// No description provided for @customer_flow_review_submit.
+  ///
+  /// In pt, this message translates to:
+  /// **'Enviar avaliação'**
+  String get customer_flow_review_submit;
+
+  /// No description provided for @customer_flow_review_not_ready.
+  ///
+  /// In pt, this message translates to:
+  /// **'Esta marcação ainda não pode ser avaliada. Só é possível avaliar depois de concluída.'**
+  String get customer_flow_review_not_ready;
+
+  /// No description provided for @customer_flow_review_done_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Obrigado pela avaliação!'**
+  String get customer_flow_review_done_title;
+
+  /// No description provided for @customer_flow_review_done_message.
+  ///
+  /// In pt, this message translates to:
+  /// **'A tua opinião ajuda outros clientes a escolher.'**
+  String get customer_flow_review_done_message;
+
+  /// No description provided for @customer_flow_review_done_cta.
+  ///
+  /// In pt, this message translates to:
+  /// **'Voltar aos meus pedidos'**
+  String get customer_flow_review_done_cta;
+
+  /// No description provided for @customer_flow_review_already.
+  ///
+  /// In pt, this message translates to:
+  /// **'Já avaliaste esta marcação.'**
+  String get customer_flow_review_already;
+
+  /// No description provided for @customer_flow_review_failed_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não foi possível enviar a avaliação'**
+  String get customer_flow_review_failed_title;
+
+  /// No description provided for @provider_profile_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'O meu perfil'**
+  String get provider_profile_title;
+
+  /// No description provided for @provider_profile_verified.
+  ///
+  /// In pt, this message translates to:
+  /// **'Perfil verificado'**
+  String get provider_profile_verified;
+
+  /// No description provided for @provider_profile_not_verified.
+  ///
+  /// In pt, this message translates to:
+  /// **'Perfil ainda não verificado'**
+  String get provider_profile_not_verified;
+
+  /// No description provided for @provider_profile_headline_label.
+  ///
+  /// In pt, this message translates to:
+  /// **'Frase de destaque'**
+  String get provider_profile_headline_label;
+
+  /// No description provided for @provider_profile_headline_hint.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ex.: Canalizador com 10 anos de experiência'**
+  String get provider_profile_headline_hint;
+
+  /// No description provided for @provider_profile_headline_required.
+  ///
+  /// In pt, this message translates to:
+  /// **'Escreve uma frase de destaque.'**
+  String get provider_profile_headline_required;
+
+  /// No description provided for @provider_profile_bio_label.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sobre o teu trabalho'**
+  String get provider_profile_bio_label;
+
+  /// No description provided for @provider_profile_bio_helper.
+  ///
+  /// In pt, this message translates to:
+  /// **'Visível no teu perfil público.'**
+  String get provider_profile_bio_helper;
+
+  /// No description provided for @provider_profile_categories_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Categorias'**
+  String get provider_profile_categories_title;
+
+  /// No description provided for @provider_profile_categories_empty.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ainda não escolheste categorias.'**
+  String get provider_profile_categories_empty;
+
+  /// No description provided for @provider_profile_categories_choose.
+  ///
+  /// In pt, this message translates to:
+  /// **'Escolher categorias'**
+  String get provider_profile_categories_choose;
+
+  /// No description provided for @provider_profile_categories_edit.
+  ///
+  /// In pt, this message translates to:
+  /// **'Alterar categorias'**
+  String get provider_profile_categories_edit;
+
+  /// No description provided for @provider_profile_districts_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Distritos de atuação'**
+  String get provider_profile_districts_title;
+
+  /// No description provided for @provider_profile_districts_empty.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ainda não escolheste distritos.'**
+  String get provider_profile_districts_empty;
+
+  /// No description provided for @provider_profile_districts_choose.
+  ///
+  /// In pt, this message translates to:
+  /// **'Escolher distritos'**
+  String get provider_profile_districts_choose;
+
+  /// No description provided for @provider_profile_districts_edit.
+  ///
+  /// In pt, this message translates to:
+  /// **'Alterar distritos'**
+  String get provider_profile_districts_edit;
+
+  /// No description provided for @provider_profile_plan_hint.
+  ///
+  /// In pt, this message translates to:
+  /// **'Categorias, distritos e fotos estão limitados pelo teu plano.'**
+  String get provider_profile_plan_hint;
+
+  /// No description provided for @provider_profile_picker_done.
+  ///
+  /// In pt, this message translates to:
+  /// **'Concluir'**
+  String get provider_profile_picker_done;
+
+  /// No description provided for @provider_profile_picker_selected.
+  ///
+  /// In pt, this message translates to:
+  /// **'{count, plural, =0{Nenhuma selecionada} =1{1 selecionada} other{{count} selecionadas}}'**
+  String provider_profile_picker_selected(int count);
+
+  /// No description provided for @provider_profile_remove_item.
+  ///
+  /// In pt, this message translates to:
+  /// **'Remover {name}'**
+  String provider_profile_remove_item(String name);
+
+  /// No description provided for @provider_profile_portfolio_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Portefólio'**
+  String get provider_profile_portfolio_title;
+
+  /// No description provided for @provider_profile_portfolio_empty.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ainda não tens fotos. Mostra o teu trabalho aos clientes.'**
+  String get provider_profile_portfolio_empty;
+
+  /// No description provided for @provider_profile_portfolio_add.
+  ///
+  /// In pt, this message translates to:
+  /// **'Adicionar foto'**
+  String get provider_profile_portfolio_add;
+
+  /// No description provided for @provider_profile_portfolio_uploading.
+  ///
+  /// In pt, this message translates to:
+  /// **'A enviar foto'**
+  String get provider_profile_portfolio_uploading;
+
+  /// No description provided for @provider_profile_portfolio_failed.
+  ///
+  /// In pt, this message translates to:
+  /// **'Falhou o envio. Toca para tentar novamente.'**
+  String get provider_profile_portfolio_failed;
+
+  /// No description provided for @provider_profile_portfolio_retry.
+  ///
+  /// In pt, this message translates to:
+  /// **'Tentar enviar de novo'**
+  String get provider_profile_portfolio_retry;
+
+  /// No description provided for @provider_profile_portfolio_remove.
+  ///
+  /// In pt, this message translates to:
+  /// **'Remover foto'**
+  String get provider_profile_portfolio_remove;
+
+  /// No description provided for @provider_profile_portfolio_photo.
+  ///
+  /// In pt, this message translates to:
+  /// **'Foto do portefólio'**
+  String get provider_profile_portfolio_photo;
+
+  /// No description provided for @provider_profile_portfolio_pick_failed.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não foi possível abrir a galeria.'**
+  String get provider_profile_portfolio_pick_failed;
+
+  /// No description provided for @provider_profile_portfolio_unsupported_type.
+  ///
+  /// In pt, this message translates to:
+  /// **'Formato de foto não suportado. Escolhe uma imagem JPEG, PNG ou WebP.'**
+  String get provider_profile_portfolio_unsupported_type;
+
+  /// No description provided for @provider_profile_portfolio_pending.
+  ///
+  /// In pt, this message translates to:
+  /// **'Aguarda o fim do envio das fotos ou remove as que falharam para guardar.'**
+  String get provider_profile_portfolio_pending;
+
+  /// No description provided for @provider_profile_save.
+  ///
+  /// In pt, this message translates to:
+  /// **'Guardar alterações'**
+  String get provider_profile_save;
+
+  /// No description provided for @provider_profile_saving.
+  ///
+  /// In pt, this message translates to:
+  /// **'A guardar'**
+  String get provider_profile_saving;
+
+  /// No description provided for @provider_profile_saved.
+  ///
+  /// In pt, this message translates to:
+  /// **'Alterações guardadas.'**
+  String get provider_profile_saved;
+
+  /// No description provided for @provider_profile_save_confirm_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Alguns itens vão ser removidos'**
+  String get provider_profile_save_confirm_title;
+
+  /// No description provided for @provider_profile_save_confirm_categories.
+  ///
+  /// In pt, this message translates to:
+  /// **'Estas categorias não podem ser mantidas por esta edição e serão removidas: {names}.'**
+  String provider_profile_save_confirm_categories(String names);
+
+  /// No description provided for @provider_profile_save_confirm_message.
+  ///
+  /// In pt, this message translates to:
+  /// **'{count, plural, =1{A foto que já tens no portefólio não pode ser mantida individualmente} other{As {count} fotos que já tens no portefólio não podem ser mantidas individualmente}}. Ao guardar, o portefólio fica só com as fotos novas desta edição.'**
+  String provider_profile_save_confirm_message(int count);
+
+  /// No description provided for @provider_profile_save_confirm_action.
+  ///
+  /// In pt, this message translates to:
+  /// **'Guardar mesmo assim'**
+  String get provider_profile_save_confirm_action;
+
+  /// No description provided for @provider_profile_discard_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Descartar alterações?'**
+  String get provider_profile_discard_title;
+
+  /// No description provided for @provider_profile_discard_message.
+  ///
+  /// In pt, this message translates to:
+  /// **'Tens alterações por guardar. Se saíres, perdem-se.'**
+  String get provider_profile_discard_message;
+
+  /// No description provided for @provider_profile_discard_action.
+  ///
+  /// In pt, this message translates to:
+  /// **'Descartar'**
+  String get provider_profile_discard_action;
+
+  /// No description provided for @provider_profile_reload_message.
+  ///
+  /// In pt, this message translates to:
+  /// **'Tens alterações por guardar. Ao recarregar, perdem-se.'**
+  String get provider_profile_reload_message;
+
+  /// No description provided for @provider_work_tab_requests.
+  ///
+  /// In pt, this message translates to:
+  /// **'Pedidos'**
+  String get provider_work_tab_requests;
+
+  /// No description provided for @provider_work_tab_proposals.
+  ///
+  /// In pt, this message translates to:
+  /// **'Propostas'**
+  String get provider_work_tab_proposals;
+
+  /// No description provided for @provider_work_inbox_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Pedidos elegíveis'**
+  String get provider_work_inbox_title;
+
+  /// No description provided for @provider_work_inbox_empty_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sem pedidos elegíveis de momento'**
+  String get provider_work_inbox_empty_title;
+
+  /// No description provided for @provider_work_inbox_empty_message.
+  ///
+  /// In pt, this message translates to:
+  /// **'Assim que houver um pedido novo na tua categoria e zona, aparece aqui.'**
+  String get provider_work_inbox_empty_message;
+
+  /// No description provided for @provider_work_published_at.
+  ///
+  /// In pt, this message translates to:
+  /// **'Publicado {date}'**
+  String provider_work_published_at(String date);
+
+  /// No description provided for @provider_work_proposal_count.
+  ///
+  /// In pt, this message translates to:
+  /// **'{count, plural, =0{Sem propostas} one{1 proposta} other{{count} propostas}}'**
+  String provider_work_proposal_count(int count);
+
+  /// No description provided for @provider_work_zone_unknown.
+  ///
+  /// In pt, this message translates to:
+  /// **'Zona não indicada'**
+  String get provider_work_zone_unknown;
+
+  /// No description provided for @provider_work_detail_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Pedido'**
+  String get provider_work_detail_title;
+
+  /// No description provided for @provider_work_detail_zone.
+  ///
+  /// In pt, this message translates to:
+  /// **'Zona'**
+  String get provider_work_detail_zone;
+
+  /// No description provided for @provider_work_detail_zone_note.
+  ///
+  /// In pt, this message translates to:
+  /// **'Só mostramos a zona do pedido, não a morada exata.'**
+  String get provider_work_detail_zone_note;
+
+  /// No description provided for @provider_work_detail_description.
+  ///
+  /// In pt, this message translates to:
+  /// **'Descrição'**
+  String get provider_work_detail_description;
+
+  /// No description provided for @provider_work_detail_urgency.
+  ///
+  /// In pt, this message translates to:
+  /// **'Urgência'**
+  String get provider_work_detail_urgency;
+
+  /// No description provided for @provider_work_detail_photos.
+  ///
+  /// In pt, this message translates to:
+  /// **'Fotografias'**
+  String get provider_work_detail_photos;
+
+  /// No description provided for @provider_work_detail_photo_label.
+  ///
+  /// In pt, this message translates to:
+  /// **'Fotografia do pedido'**
+  String get provider_work_detail_photo_label;
+
+  /// No description provided for @provider_work_detail_closed.
+  ///
+  /// In pt, this message translates to:
+  /// **'Este pedido já não recebe propostas.'**
+  String get provider_work_detail_closed;
+
+  /// No description provided for @provider_work_send_cta.
+  ///
+  /// In pt, this message translates to:
+  /// **'Enviar orçamento'**
+  String get provider_work_send_cta;
+
+  /// No description provided for @provider_work_send_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Enviar orçamento'**
+  String get provider_work_send_title;
+
+  /// No description provided for @provider_work_send_request_label.
+  ///
+  /// In pt, this message translates to:
+  /// **'Pedido: {title}'**
+  String provider_work_send_request_label(String title);
+
+  /// No description provided for @provider_work_send_price_label.
+  ///
+  /// In pt, this message translates to:
+  /// **'Preço (MZN)'**
+  String get provider_work_send_price_label;
+
+  /// No description provided for @provider_work_send_price_hint.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ex.: 1500,00'**
+  String get provider_work_send_price_hint;
+
+  /// No description provided for @provider_work_send_price_invalid.
+  ///
+  /// In pt, this message translates to:
+  /// **'Introduz um preço válido, por exemplo 1500,00.'**
+  String get provider_work_send_price_invalid;
+
+  /// No description provided for @provider_work_send_description_label.
+  ///
+  /// In pt, this message translates to:
+  /// **'Descrição do orçamento'**
+  String get provider_work_send_description_label;
+
+  /// No description provided for @provider_work_send_description_required.
+  ///
+  /// In pt, this message translates to:
+  /// **'Descreve o que está incluído no orçamento.'**
+  String get provider_work_send_description_required;
+
+  /// No description provided for @provider_work_send_lead_time_label.
+  ///
+  /// In pt, this message translates to:
+  /// **'Prazo estimado (dias)'**
+  String get provider_work_send_lead_time_label;
+
+  /// No description provided for @provider_work_send_lead_time_invalid.
+  ///
+  /// In pt, this message translates to:
+  /// **'Indica um número de dias inteiro, por exemplo 3.'**
+  String get provider_work_send_lead_time_invalid;
+
+  /// No description provided for @provider_work_send_valid_until_label.
+  ///
+  /// In pt, this message translates to:
+  /// **'Válido até (opcional)'**
+  String get provider_work_send_valid_until_label;
+
+  /// No description provided for @provider_work_send_valid_until_none.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sem data limite'**
+  String get provider_work_send_valid_until_none;
+
+  /// No description provided for @provider_work_send_valid_until_clear.
+  ///
+  /// In pt, this message translates to:
+  /// **'Remover data limite'**
+  String get provider_work_send_valid_until_clear;
+
+  /// No description provided for @provider_work_send_preview_action.
+  ///
+  /// In pt, this message translates to:
+  /// **'Pré-visualizar'**
+  String get provider_work_send_preview_action;
+
+  /// No description provided for @provider_work_send_preview_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Assim vê o cliente'**
+  String get provider_work_send_preview_title;
+
+  /// No description provided for @provider_work_send_preview_provider_fallback.
+  ///
+  /// In pt, this message translates to:
+  /// **'O teu perfil'**
+  String get provider_work_send_preview_provider_fallback;
+
+  /// No description provided for @provider_work_send_preview_valid_until.
+  ///
+  /// In pt, this message translates to:
+  /// **'Válido até {date}'**
+  String provider_work_send_preview_valid_until(String date);
+
+  /// No description provided for @provider_work_send_edit.
+  ///
+  /// In pt, this message translates to:
+  /// **'Editar'**
+  String get provider_work_send_edit;
+
+  /// No description provided for @provider_work_send_submit.
+  ///
+  /// In pt, this message translates to:
+  /// **'Enviar orçamento'**
+  String get provider_work_send_submit;
+
+  /// No description provided for @provider_work_send_sent.
+  ///
+  /// In pt, this message translates to:
+  /// **'Orçamento enviado.'**
+  String get provider_work_send_sent;
+
+  /// No description provided for @provider_work_mine_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'As minhas propostas'**
+  String get provider_work_mine_title;
+
+  /// No description provided for @provider_work_mine_empty_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ainda sem propostas enviadas'**
+  String get provider_work_mine_empty_title;
+
+  /// No description provided for @provider_work_mine_empty_message.
+  ///
+  /// In pt, this message translates to:
+  /// **'As propostas que enviares aparecem aqui com o respetivo estado.'**
+  String get provider_work_mine_empty_message;
+
+  /// No description provided for @provider_work_mine_request_fallback.
+  ///
+  /// In pt, this message translates to:
+  /// **'Pedido sem título'**
+  String get provider_work_mine_request_fallback;
+
+  /// No description provided for @provider_work_mine_sent_at.
+  ///
+  /// In pt, this message translates to:
+  /// **'Enviada {date}'**
+  String provider_work_mine_sent_at(String date);
+
+  /// No description provided for @provider_work_mine_valid_until.
+  ///
+  /// In pt, this message translates to:
+  /// **'Válida até {date}'**
+  String provider_work_mine_valid_until(String date);
+
+  /// No description provided for @provider_work_gate_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Subscrição inativa ou perfil por aprovar'**
+  String get provider_work_gate_title;
+
+  /// No description provided for @provider_work_gate_message.
+  ///
+  /// In pt, this message translates to:
+  /// **'Para ver pedidos e enviar orçamentos, o teu perfil tem de estar aprovado e a subscrição ativa.'**
+  String get provider_work_gate_message;
+
+  /// No description provided for @provider_work_gate_subscription_action.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ver a subscrição'**
+  String get provider_work_gate_subscription_action;
+
+  /// No description provided for @provider_work_gate_profile_action.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ver o meu perfil'**
+  String get provider_work_gate_profile_action;
+
+  /// No description provided for @search_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Encontrar prestadores'**
+  String get search_title;
+
+  /// No description provided for @search_hint.
+  ///
+  /// In pt, this message translates to:
+  /// **'Pesquisar por serviço ou nome'**
+  String get search_hint;
+
+  /// No description provided for @search_filtersButton.
+  ///
+  /// In pt, this message translates to:
+  /// **'Filtros'**
+  String get search_filtersButton;
+
+  /// No description provided for @search_filtersButtonCount.
+  ///
+  /// In pt, this message translates to:
+  /// **'Filtros ({count})'**
+  String search_filtersButtonCount(int count);
+
+  /// No description provided for @search_filtersTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Filtros'**
+  String get search_filtersTitle;
+
+  /// No description provided for @search_filtersApply.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ver resultados'**
+  String get search_filtersApply;
+
+  /// No description provided for @search_filtersClear.
+  ///
+  /// In pt, this message translates to:
+  /// **'Limpar filtros'**
+  String get search_filtersClear;
+
+  /// No description provided for @search_categoriesAction.
+  ///
+  /// In pt, this message translates to:
+  /// **'Categorias'**
+  String get search_categoriesAction;
+
+  /// No description provided for @search_filterCategory.
+  ///
+  /// In pt, this message translates to:
+  /// **'Categoria'**
+  String get search_filterCategory;
+
+  /// No description provided for @search_filterProvince.
+  ///
+  /// In pt, this message translates to:
+  /// **'Província'**
+  String get search_filterProvince;
+
+  /// No description provided for @search_filterDistrict.
+  ///
+  /// In pt, this message translates to:
+  /// **'Distrito'**
+  String get search_filterDistrict;
+
+  /// No description provided for @search_filterDistrictHint.
+  ///
+  /// In pt, this message translates to:
+  /// **'Escolha primeiro a província'**
+  String get search_filterDistrictHint;
+
+  /// No description provided for @search_filterMinRating.
+  ///
+  /// In pt, this message translates to:
+  /// **'Avaliação mínima'**
+  String get search_filterMinRating;
+
+  /// No description provided for @search_ratingAny.
+  ///
+  /// In pt, this message translates to:
+  /// **'Qualquer'**
+  String get search_ratingAny;
+
+  /// No description provided for @search_rating4.
+  ///
+  /// In pt, this message translates to:
+  /// **'4,0 ou mais'**
+  String get search_rating4;
+
+  /// No description provided for @search_rating45.
+  ///
+  /// In pt, this message translates to:
+  /// **'4,5 ou mais'**
+  String get search_rating45;
+
+  /// No description provided for @search_filterBadges.
+  ///
+  /// In pt, this message translates to:
+  /// **'Selos'**
+  String get search_filterBadges;
+
+  /// No description provided for @search_verified.
+  ///
+  /// In pt, this message translates to:
+  /// **'Verificado'**
+  String get search_verified;
+
+  /// No description provided for @search_premium.
+  ///
+  /// In pt, this message translates to:
+  /// **'Premium'**
+  String get search_premium;
+
+  /// No description provided for @search_sortLabel.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ordenar por'**
+  String get search_sortLabel;
+
+  /// No description provided for @search_sortRelevance.
+  ///
+  /// In pt, this message translates to:
+  /// **'Relevância'**
+  String get search_sortRelevance;
+
+  /// No description provided for @search_sortRating.
+  ///
+  /// In pt, this message translates to:
+  /// **'Melhor avaliação'**
+  String get search_sortRating;
+
+  /// No description provided for @search_removeFilter.
+  ///
+  /// In pt, this message translates to:
+  /// **'Remover filtro {name}'**
+  String search_removeFilter(String name);
+
+  /// No description provided for @search_emptyTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sem prestadores para estes filtros'**
+  String get search_emptyTitle;
+
+  /// No description provided for @search_emptyFiltered.
+  ///
+  /// In pt, this message translates to:
+  /// **'Tente alargar os filtros escolhidos.'**
+  String get search_emptyFiltered;
+
+  /// No description provided for @search_emptyNone.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ainda não há prestadores disponíveis.'**
+  String get search_emptyNone;
+
+  /// No description provided for @search_noReviewsYet.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ainda sem avaliações'**
+  String get search_noReviewsYet;
+
+  /// No description provided for @search_categoriesTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Todas as categorias'**
+  String get search_categoriesTitle;
+
+  /// No description provided for @search_categoriesIntro.
+  ///
+  /// In pt, this message translates to:
+  /// **'Escolha uma categoria para ver os prestadores disponíveis.'**
+  String get search_categoriesIntro;
+
+  /// No description provided for @search_categoriesEmptyTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sem categorias disponíveis'**
+  String get search_categoriesEmptyTitle;
+
+  /// No description provided for @search_categoriesEmptyDescription.
+  ///
+  /// In pt, this message translates to:
+  /// **'Volte a tentar dentro de momentos.'**
+  String get search_categoriesEmptyDescription;
+
+  /// No description provided for @search_categoriesSeeProviders.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ver prestadores de {name}'**
+  String search_categoriesSeeProviders(String name);
+
+  /// No description provided for @search_providerTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Prestador'**
+  String get search_providerTitle;
+
+  /// No description provided for @search_aboutTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sobre'**
+  String get search_aboutTitle;
+
+  /// No description provided for @search_noBio.
+  ///
+  /// In pt, this message translates to:
+  /// **'Este prestador ainda não adicionou uma descrição.'**
+  String get search_noBio;
+
+  /// No description provided for @search_zonesTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Zonas de atuação'**
+  String get search_zonesTitle;
+
+  /// No description provided for @search_portfolioTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Trabalhos realizados'**
+  String get search_portfolioTitle;
+
+  /// No description provided for @search_reviewsTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Avaliações ({count})'**
+  String search_reviewsTitle(int count);
+
+  /// No description provided for @search_reviewsEmptyTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ainda sem avaliações'**
+  String get search_reviewsEmptyTitle;
+
+  /// No description provided for @search_reviewsEmptyDescription.
+  ///
+  /// In pt, this message translates to:
+  /// **'Este prestador ainda não tem avaliações.'**
+  String get search_reviewsEmptyDescription;
+
+  /// No description provided for @search_distributionRow.
+  ///
+  /// In pt, this message translates to:
+  /// **'{stars} estrelas: {count}'**
+  String search_distributionRow(int stars, int count);
+
+  /// No description provided for @search_providerResponse.
+  ///
+  /// In pt, this message translates to:
+  /// **'Resposta do prestador'**
+  String get search_providerResponse;
+
+  /// No description provided for @search_memberSince.
+  ///
+  /// In pt, this message translates to:
+  /// **'No ServiMatch desde {date}'**
+  String search_memberSince(String date);
+
+  /// No description provided for @search_requestQuote.
+  ///
+  /// In pt, this message translates to:
+  /// **'Pedir orçamento'**
+  String get search_requestQuote;
+
+  /// No description provided for @search_chooseCategoryTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Para que serviço?'**
+  String get search_chooseCategoryTitle;
+
+  /// No description provided for @subscription_see_plans.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ver planos'**
+  String get subscription_see_plans;
+
+  /// No description provided for @subscription_plans_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Planos'**
+  String get subscription_plans_title;
+
+  /// No description provided for @subscription_plans_intro.
+  ///
+  /// In pt, this message translates to:
+  /// **'Escolhe o plano do teu negócio. O pagamento é pedido por push no teu telemóvel.'**
+  String get subscription_plans_intro;
+
+  /// No description provided for @subscription_plans_empty_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sem planos disponíveis'**
+  String get subscription_plans_empty_title;
+
+  /// No description provided for @subscription_plans_empty_message.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não há planos ativos neste momento. Tenta mais tarde.'**
+  String get subscription_plans_empty_message;
+
+  /// No description provided for @subscription_interval_monthly.
+  ///
+  /// In pt, this message translates to:
+  /// **'por mês'**
+  String get subscription_interval_monthly;
+
+  /// No description provided for @subscription_interval_unknown.
+  ///
+  /// In pt, this message translates to:
+  /// **'por período'**
+  String get subscription_interval_unknown;
+
+  /// No description provided for @subscription_plan_categories_unlimited.
+  ///
+  /// In pt, this message translates to:
+  /// **'Categorias ilimitadas'**
+  String get subscription_plan_categories_unlimited;
+
+  /// No description provided for @subscription_plan_categories_max.
+  ///
+  /// In pt, this message translates to:
+  /// **'{count, plural, one{Até 1 categoria} other{Até {count} categorias}}'**
+  String subscription_plan_categories_max(int count);
+
+  /// No description provided for @subscription_plan_areas_unlimited.
+  ///
+  /// In pt, this message translates to:
+  /// **'Zonas de atuação ilimitadas'**
+  String get subscription_plan_areas_unlimited;
+
+  /// No description provided for @subscription_plan_areas_max.
+  ///
+  /// In pt, this message translates to:
+  /// **'{count, plural, one{Até 1 zona de atuação} other{Até {count} zonas de atuação}}'**
+  String subscription_plan_areas_max(int count);
+
+  /// No description provided for @subscription_plan_boost.
+  ///
+  /// In pt, this message translates to:
+  /// **'Mais destaque nos resultados de pesquisa'**
+  String get subscription_plan_boost;
+
+  /// No description provided for @subscription_plan_badge.
+  ///
+  /// In pt, this message translates to:
+  /// **'Selo de prestador no perfil'**
+  String get subscription_plan_badge;
+
+  /// No description provided for @subscription_plan_choose.
+  ///
+  /// In pt, this message translates to:
+  /// **'Escolher este plano'**
+  String get subscription_plan_choose;
+
+  /// No description provided for @subscription_subscribe_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Subscrever {plan}'**
+  String subscription_subscribe_title(String plan);
+
+  /// No description provided for @subscription_subscribe_hint.
+  ///
+  /// In pt, this message translates to:
+  /// **'Enviamos um pedido de pagamento por push para este número. Tens 15 minutos para o confirmar no telemóvel.'**
+  String get subscription_subscribe_hint;
+
+  /// No description provided for @subscription_subscribe_cta.
+  ///
+  /// In pt, this message translates to:
+  /// **'Enviar pedido de pagamento'**
+  String get subscription_subscribe_cta;
+
+  /// No description provided for @subscription_push_active.
+  ///
+  /// In pt, this message translates to:
+  /// **'Já existe um pedido de pagamento em curso. Conclui-o no telemóvel ou aguarda que expire.'**
+  String get subscription_push_active;
+
+  /// No description provided for @subscription_change_payer_cta.
+  ///
+  /// In pt, this message translates to:
+  /// **'Mudar de pagador'**
+  String get subscription_change_payer_cta;
+
+  /// No description provided for @subscription_non_renewal_cta.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não renovar'**
+  String get subscription_non_renewal_cta;
+
+  /// No description provided for @subscription_resume_renewal_cta.
+  ///
+  /// In pt, this message translates to:
+  /// **'Retomar renovação'**
+  String get subscription_resume_renewal_cta;
+
+  /// No description provided for @subscription_non_renewal_confirm_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não renovar a subscrição?'**
+  String get subscription_non_renewal_confirm_title;
+
+  /// No description provided for @subscription_non_renewal_confirm_message.
+  ///
+  /// In pt, this message translates to:
+  /// **'A subscrição mantém-se ativa até {date} e termina nessa data, sem nova cobrança. Podes retomar a renovação antes disso.'**
+  String subscription_non_renewal_confirm_message(String date);
+
+  /// No description provided for @subscription_non_renewal_confirm_message_no_date.
+  ///
+  /// In pt, this message translates to:
+  /// **'A subscrição mantém-se ativa até ao fim do período atual e termina nessa data, sem nova cobrança. Podes retomar a renovação antes disso.'**
+  String get subscription_non_renewal_confirm_message_no_date;
+
+  /// No description provided for @subscription_non_renewal_active.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não vai renovar. O acesso mantém-se até {date}.'**
+  String subscription_non_renewal_active(String date);
+
+  /// No description provided for @subscription_non_renewal_active_no_date.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não vai renovar. O acesso mantém-se até ao fim do período atual.'**
+  String get subscription_non_renewal_active_no_date;
+
+  /// No description provided for @subscription_non_renewal_declared.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não renovação registada.'**
+  String get subscription_non_renewal_declared;
+
+  /// No description provided for @subscription_renewal_resumed.
+  ///
+  /// In pt, this message translates to:
+  /// **'Renovação retomada.'**
+  String get subscription_renewal_resumed;
+
+  /// No description provided for @subscription_change_plan_on_web.
+  ///
+  /// In pt, this message translates to:
+  /// **'A mudança de plano faz-se no site.'**
+  String get subscription_change_plan_on_web;
 }
 
 class _AppLocalizationsDelegate

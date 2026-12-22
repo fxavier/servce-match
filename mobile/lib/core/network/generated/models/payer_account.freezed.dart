@@ -22,7 +22,10 @@ PayerAccount _$PayerAccountFromJson(Map<String, dynamic> json) {
 /// @nodoc
 mixin _$PayerAccount {
   String get payerMsisdn => throw _privateConstructorUsedError;
-  @JsonKey(unknownEnumValue: PaymentWallet.unknown)
+  @JsonKey(
+    unknownEnumValue: PaymentWallet.unknown,
+    toJson: PaymentWallet.toWire,
+  )
   PaymentWallet get wallet => throw _privateConstructorUsedError;
 
   /// Serializes this PayerAccount to a JSON map.
@@ -44,7 +47,11 @@ abstract class $PayerAccountCopyWith<$Res> {
   @useResult
   $Res call({
     String payerMsisdn,
-    @JsonKey(unknownEnumValue: PaymentWallet.unknown) PaymentWallet wallet,
+    @JsonKey(
+      unknownEnumValue: PaymentWallet.unknown,
+      toJson: PaymentWallet.toWire,
+    )
+    PaymentWallet wallet,
   });
 }
 
@@ -92,7 +99,11 @@ abstract class _$$PayerAccountImplCopyWith<$Res>
   @useResult
   $Res call({
     String payerMsisdn,
-    @JsonKey(unknownEnumValue: PaymentWallet.unknown) PaymentWallet wallet,
+    @JsonKey(
+      unknownEnumValue: PaymentWallet.unknown,
+      toJson: PaymentWallet.toWire,
+    )
+    PaymentWallet wallet,
   });
 }
 
@@ -128,12 +139,17 @@ class __$$PayerAccountImplCopyWithImpl<$Res>
 }
 
 /// @nodoc
-@JsonSerializable()
-class _$PayerAccountImpl implements _PayerAccount {
+
+@JsonSerializable(includeIfNull: false)
+class _$PayerAccountImpl extends _PayerAccount {
   const _$PayerAccountImpl({
     required this.payerMsisdn,
-    @JsonKey(unknownEnumValue: PaymentWallet.unknown) required this.wallet,
-  });
+    @JsonKey(
+      unknownEnumValue: PaymentWallet.unknown,
+      toJson: PaymentWallet.toWire,
+    )
+    required this.wallet,
+  }) : super._();
 
   factory _$PayerAccountImpl.fromJson(Map<String, dynamic> json) =>
       _$$PayerAccountImplFromJson(json);
@@ -141,13 +157,11 @@ class _$PayerAccountImpl implements _PayerAccount {
   @override
   final String payerMsisdn;
   @override
-  @JsonKey(unknownEnumValue: PaymentWallet.unknown)
+  @JsonKey(
+    unknownEnumValue: PaymentWallet.unknown,
+    toJson: PaymentWallet.toWire,
+  )
   final PaymentWallet wallet;
-
-  @override
-  String toString() {
-    return 'PayerAccount(payerMsisdn: $payerMsisdn, wallet: $wallet)';
-  }
 
   @override
   bool operator ==(Object other) {
@@ -177,12 +191,16 @@ class _$PayerAccountImpl implements _PayerAccount {
   }
 }
 
-abstract class _PayerAccount implements PayerAccount {
+abstract class _PayerAccount extends PayerAccount {
   const factory _PayerAccount({
     required final String payerMsisdn,
-    @JsonKey(unknownEnumValue: PaymentWallet.unknown)
+    @JsonKey(
+      unknownEnumValue: PaymentWallet.unknown,
+      toJson: PaymentWallet.toWire,
+    )
     required final PaymentWallet wallet,
   }) = _$PayerAccountImpl;
+  const _PayerAccount._() : super._();
 
   factory _PayerAccount.fromJson(Map<String, dynamic> json) =
       _$PayerAccountImpl.fromJson;
@@ -190,7 +208,10 @@ abstract class _PayerAccount implements PayerAccount {
   @override
   String get payerMsisdn;
   @override
-  @JsonKey(unknownEnumValue: PaymentWallet.unknown)
+  @JsonKey(
+    unknownEnumValue: PaymentWallet.unknown,
+    toJson: PaymentWallet.toWire,
+  )
   PaymentWallet get wallet;
 
   /// Create a copy of PayerAccount

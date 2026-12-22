@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/core/network/app_exception.dart';
 import 'package:mobile/core/network/interceptors/correlation_interceptor.dart';
 import 'package:mobile/core/network/interceptors/error_interceptor.dart';
+import 'package:mobile/core/network/problem_mapping.dart';
 
 /// Adaptador falso: em vez de bater na rede, devolve/lança exatamente o que
 /// o teste pedir — permite exercitar `ErrorInterceptor` através do
@@ -141,4 +142,44 @@ void main() {
       expect((appException as UnexpectedApiException).statusCode, 500);
     },
   );
+
+  Future<Object?> failWith(int status, Map<String, Object?> body) async {
+    final dio = _dioWith(
+      _FakeAdapter.response(
+        statusCode: status,
+        contentType: 'application/problem+json',
+        body: jsonEncode(body),
+      ),
+    );
+    try {
+      await dio.get('/v1/x');
+    } on DioException catch (e) {
+      return e.error;
+    }
+    return null;
+  }
+
+  test('o código HTTP manda: 403 sem `status` no corpo mapeia para forbidden '
+      'e mantém a subscrição necessária', () async {
+    final error = await failWith(403, {
+      'type': 'https://errors.servimatch.pt/subscription-required',
+      'title': 'Subscrição necessária',
+    });
+    expect(error, isA<ServerProblemException>());
+    expect((error! as ServerProblemException).statusCode, 403);
+    final mapped = mapProblem(error);
+    expect(mapped.kind, ProblemKind.forbidden);
+    expect(mapped.statusCode, 403);
+    expect(mapped.isSubscriptionRequired, isTrue);
+  });
+
+  test('422 sem `status` no corpo mapeia para unprocessable', () async {
+    final error = await failWith(422, {'title': 'Limite do plano'});
+    expect(mapProblem(error!).kind, ProblemKind.unprocessable);
+  });
+
+  test('o `status` errado do corpo não vence o código HTTP', () async {
+    final error = await failWith(404, {'title': 'x', 'status': 500});
+    expect(mapProblem(error!).kind, ProblemKind.notFound);
+  });
 }

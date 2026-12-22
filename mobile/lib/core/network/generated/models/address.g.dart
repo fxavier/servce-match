@@ -22,11 +22,11 @@ _$AddressImpl _$$AddressImplFromJson(Map<String, dynamic> json) =>
 
 Map<String, dynamic> _$$AddressImplToJson(_$AddressImpl instance) =>
     <String, dynamic>{
-      'line1': instance.line1,
-      'line2': instance.line2,
-      'city': instance.city,
-      'regionCode': instance.regionCode,
-      'provinceCode': instance.provinceCode,
-      'country': instance.country,
-      'location': instance.location,
+      if (instance.line1 case final value?) 'line1': value,
+      if (instance.line2 case final value?) 'line2': value,
+      if (instance.city case final value?) 'city': value,
+      if (instance.regionCode case final value?) 'regionCode': value,
+      if (instance.provinceCode case final value?) 'provinceCode': value,
+      if (instance.country case final value?) 'country': value,
+      if (instance.location case final value?) 'location': value,
     };

@@ -24,9 +24,14 @@ class ServerProblemException extends AppException {
     this.problem, {
     this.correlationId,
     this.retryAfter,
+    this.statusCode,
   });
 
   final ProblemDetails problem;
+
+  /// Código HTTP da resposta (autoridade sobre `problem.status`, que o corpo
+  /// pode omitir ou trazer errado).
+  final int? statusCode;
 
   /// Extraído do cabeçalho de resposta `X-Correlation-Id` (ou gerado pelo
   /// cliente se o servidor não o devolver) — nunca do email/PII do
@@ -50,6 +55,17 @@ class UnexpectedApiException extends AppException {
 
   final String message;
   final int? statusCode;
+}
+
+/// Upload recusado **antes** de qualquer pedido porque o ficheiro excede
+/// `UploadTarget.maxSizeBytes`: escolher um ficheiro mais pequeno. (A expiração
+/// do URL não se verifica no dispositivo: o relógio pode estar errado e quem
+/// decide é o storage.)
+class UploadRejectedException extends AppException {
+  const UploadRejectedException({this.maxSizeBytes});
+
+  /// Limite que o ficheiro excedeu, se conhecido.
+  final int? maxSizeBytes;
 }
 
 /// Extrai o [AppException] que o `ErrorInterceptor` anexou a um

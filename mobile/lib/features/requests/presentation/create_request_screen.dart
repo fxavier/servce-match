@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../app/route_paths.dart';
 import '../../../core/network/generated/models/models.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -19,6 +20,7 @@ import '../../../shared/widgets/offline_banner.dart';
 import '../../../shared/widgets/picker_field.dart';
 import '../../../shared/widgets/segmented_choice.dart';
 import '../../../shared/widgets/skeleton_list.dart';
+import '../../../shared/widgets/urgency_label.dart';
 import '../../regions/data/regions_repository.dart';
 import '../data/request_repository.dart';
 import 'create_request_controller.dart';
@@ -28,8 +30,13 @@ import 'create_request_draft.dart';
 /// de um passo por ecrã: Categoria → Descrição → Morada → Rever. O botão
 /// "Seguinte" fica fixo por cima do teclado; o rascunho sobrevive a sair e
 /// voltar (`createRequestDraftProvider`).
+///
+/// [initialCategoryId] (`/requests/new?categoryId=…`) pré-seleciona a
+/// categoria assim que o catálogo carrega; um id desconhecido é ignorado.
 class CreateRequestScreen extends ConsumerStatefulWidget {
-  const CreateRequestScreen({super.key});
+  const CreateRequestScreen({this.initialCategoryId, super.key});
+
+  final String? initialCategoryId;
 
   @override
   ConsumerState<CreateRequestScreen> createState() =>
@@ -60,6 +67,30 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
     _city = TextEditingController(text: draft.city);
     _line1 = TextEditingController(text: draft.line1);
     _line2 = TextEditingController(text: draft.line2);
+    if (widget.initialCategoryId != null) {
+      ref.listenManual(
+        categoriesProvider,
+        (_, next) => _preselectCategory(next.valueOrNull),
+      );
+      // Catálogo já em cache: aplica depois do primeiro frame (não se mexe
+      // em providers durante o `build`).
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _preselectCategory(ref.read(categoriesProvider).valueOrNull),
+      );
+    }
+  }
+
+  var _categoryPreselected = false;
+
+  void _preselectCategory(List<Category>? categories) {
+    if (_categoryPreselected || categories == null || !mounted) return;
+    _categoryPreselected = true;
+    for (final category in categories) {
+      if (category.id == widget.initialCategoryId) {
+        _draft.update((d) => d.copyWith(category: category));
+        return;
+      }
+    }
   }
 
   @override
@@ -91,7 +122,12 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
     unawaited(
       ref
           .read(createRequestControllerProvider.notifier)
-          .submit(draft.toInput()),
+          .submit(
+            draft.toInput(),
+            idempotencyKey: _draft.keyForSubmit(),
+            createdRequestId: draft.createdRequestId,
+            draft: draft,
+          ),
     );
   }
 
@@ -117,7 +153,7 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(l10n.requestFormSuccess)));
       _draft.reset();
-      context.pushReplacement('/requests/${created.id}/proposals');
+      context.pushReplacement(proposalsRoutePath(created.id));
     });
 
     final body = switch (step) {
@@ -272,7 +308,7 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
             UrgencyLevel.urgent,
           ],
           selected: draft.urgency,
-          labelOf: (u) => _urgencyLabel(l10n, u),
+          labelOf: (u) => urgencyLabel(l10n, u),
           optionKeyOf: (u) => Key('urgency_${u.name}'),
           onChanged: (u) => _draft.update((d) => d.copyWith(urgency: u)),
         ),
@@ -417,7 +453,7 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
         section(l10n.requestStepDetails, 1, [
           draft.title,
           orNone(draft.description),
-          '${l10n.requestFormUrgencyLabel}: ${_urgencyLabel(l10n, draft.urgency)}',
+          '${l10n.requestFormUrgencyLabel}: ${urgencyLabel(l10n, draft.urgency)}',
         ]),
         section(
           l10n.requestStepAddress,
@@ -439,13 +475,6 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
     );
   }
 
-  static String _urgencyLabel(AppLocalizations l10n, UrgencyLevel u) =>
-      switch (u) {
-        UrgencyLevel.low => l10n.urgencyLow,
-        UrgencyLevel.normal => l10n.urgencyNormal,
-        UrgencyLevel.high => l10n.urgencyHigh,
-        _ => l10n.urgencyUrgent,
-      };
 }
 
 class _WizardProgress extends StatelessWidget {

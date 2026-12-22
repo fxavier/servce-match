@@ -58,6 +58,7 @@ void main() {
     expect(find.text('Olá, Ana'), findsOneWidget);
     expect(find.byKey(const Key('createRequestButton')), findsOneWidget);
     expect(find.text('Publicar pedido'), findsOneWidget);
+    expect(find.byKey(const Key('searchProvidersButton')), findsOneWidget);
   });
 
   testWidgets('prestador: mostra o estado da subscrição com rótulo pt', (
@@ -76,6 +77,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('createRequestButton')), findsNothing);
+    expect(find.byKey(const Key('searchProvidersButton')), findsNothing);
     expect(find.text('Pagamento em atraso'), findsOneWidget);
     expect(find.textContaining('PAST_DUE'), findsNothing);
   });

@@ -88,15 +88,17 @@ void main() {
     expect(find.text('Categoria: Canalização'), findsOneWidget);
     expect(find.text('Morada: Av. Julius Nyerere, Maputo'), findsOneWidget);
     expect(find.text('2 propostas'), findsOneWidget);
+    // Ordenadas por preço (omissão): a 2.ª página, mais barata, vem primeiro.
+    await tester.scrollUntilVisible(find.text('Canalizações Matola'), 200);
     expect(find.text('Canalizações Matola'), findsOneWidget);
     expect(find.text(formatMoney(120000, 'MZN')), findsOneWidget);
-    expect(find.text('Prazo: 1 dia'), findsNWidgets(2));
-    expect(find.text('Enviada'), findsNWidgets(2));
+    expect(find.text('Prazo: 1 dia'), findsWidgets);
+    expect(find.text('Enviada'), findsWidgets);
     // Nunca o valor cru do enum.
     expect(find.text('SENT'), findsNothing);
 
     // O rodapé visível pediu a 2.ª página, que se junta à 1.ª.
-    await tester.scrollUntilVisible(find.text('João Sitoe'), 200);
+    await tester.scrollUntilVisible(find.text('João Sitoe'), -200);
     expect(find.text(formatMoney(95000, 'MZN')), findsOneWidget);
     verify(() => api.listRequestProposals('req-1', cursor: 'c2')).called(1);
   });

@@ -31,6 +31,7 @@
     }
   },
   "homeCreateRequestCta": "Publicar pedido",
+  "homeSearchProvidersCta": "Procurar profissionais",
   "homeProviderComingSoonTitle": "Área do prestador",
   "homeProviderComingSoonMessage": "A caixa de entrada de pedidos para prestadores chega numa próxima versão.",
   "requestFormTitle": "Publicar um pedido",
@@ -76,7 +77,7 @@
   "homeProviderSubscriptionCta": "A minha subscrição",
   "subscriptionTitle": "A minha subscrição",
   "subscriptionNoneTitle": "Sem subscrição",
-  "subscriptionNoneMessage": "Ainda não tens uma subscrição. Escolhe um plano no site do ServiMatch.",
+  "subscriptionNoneMessage": "Ainda não tens uma subscrição. Escolhe um plano para começar a receber pedidos.",
   "subscriptionStatusLabel": "Estado",
   "subscriptionStatusPending": "Pendente",
   "subscriptionStatusActive": "Ativa",
@@ -219,6 +220,8 @@
   "themeSystem": "Sistema",
   "themeLight": "Claro",
   "themeDark": "Escuro",
+  "accountProviderProfile": "O meu perfil",
+  "accountProviderProfileHint": "Destaque, categorias, zonas e portfólio",
   "accountSubscription": "Subscrição",
   "accountSubscriptionHint": "Estado, pagador e pagamentos",
   "versionUpdateLater": "Agora não",
@@ -319,5 +322,522 @@
         "type": "String"
       }
     }
-  }
+  },
+  "bookingStatusConfirmed": "Confirmada",
+  "bookingStatusInProgress": "Em curso",
+  "bookingStatusCompleted": "Concluída",
+  "bookingStatusCancelled": "Cancelada",
+  "bookingStatusNoShow": "Não compareceu",
+  "chargeStatusPushSent": "Pedido enviado",
+  "chargeStatusAlreadyPending": "Pedido em curso",
+  "chargeStatusPayerRejected": "Pagamento recusado",
+  "chargeStatusOutcomeUnknown": "Por confirmar",
+  "problemUnauthorized": "A tua sessão expirou. Entra novamente.",
+  "problemBadRequest": "Os dados enviados não são válidos. Verifica e tenta novamente.",
+  "problemForbidden": "Não tens permissão para fazer isto.",
+  "problemSubscriptionRequired": "Precisas de uma subscrição ativa para fazer isto.",
+  "problemNotFound": "Não encontrámos o que procuras. Pode já não existir.",
+  "problemConflict": "Isto já não é possível no estado atual. Atualiza e tenta novamente.",
+  "problemUnprocessable": "Não foi possível aceitar estes dados. Verifica e tenta novamente.",
+  "problemRateLimited": "Demasiados pedidos. Aguarda um pouco e tenta novamente.",
+  "problemServer": "Algo correu mal do nosso lado. Tenta novamente daqui a pouco.",
+  "problemUploadTooLarge": "O ficheiro é demasiado grande. Escolhe um mais pequeno.",
+  "problemUploadTooLargeLimit": "O ficheiro é demasiado grande (máximo {limit} MB). Escolhe um mais pequeno.",
+  "@problemUploadTooLargeLimit": {
+    "placeholders": {
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "chat_tab": "Conversas",
+  "chat_listTitle": "Conversas",
+  "chat_threadTitleFallback": "Conversa",
+  "chat_listEmptyTitle": "Ainda não tens conversas",
+  "chat_listEmptyMessage": "As conversas começam quando uma proposta é aceite. Volta aqui para falar com a outra parte.",
+  "chat_listNoMessages": "Ainda sem mensagens",
+  "chat_unreadBadge": "{count, plural, =1{1 mensagem por ler} other{{count} mensagens por ler}}",
+  "@chat_unreadBadge": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chat_conversationSemantics": "Conversa com {name}, sobre {title}",
+  "@chat_conversationSemantics": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "chat_threadEmptyTitle": "Ainda sem mensagens",
+  "chat_threadEmptyMessage": "Escreve a primeira mensagem para começar a conversa.",
+  "chat_composerLabel": "Escrever mensagem",
+  "chat_composerHint": "Escreve uma mensagem…",
+  "chat_send": "Enviar mensagem",
+  "chat_statusSending": "A enviar…",
+  "chat_statusFailed": "Não enviada",
+  "chat_statusSent": "Enviada",
+  "chat_statusRead": "Lida",
+  "chat_retrySend": "Tentar novamente",
+  "chat_pendingSemantics": "{sender}, {status}: {body}",
+  "@chat_pendingSemantics": {
+    "placeholders": {
+      "sender": {
+        "type": "String"
+      },
+      "status": {
+        "type": "String"
+      },
+      "body": {
+        "type": "String"
+      }
+    }
+  },
+  "chat_olderRetry": "Tentar novamente",
+  "chat_subscribeCta": "Ver subscrição",
+  "chat_messageSemanticsNeutral": "{time}: {body}",
+  "@chat_messageSemanticsNeutral": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "body": {
+        "type": "String"
+      }
+    }
+  },
+  "chat_olderLoading": "A carregar mensagens anteriores",
+  "chat_mine": "Tu",
+  "chat_otherParty": "Outra parte",
+  "chat_messageSemantics": "{sender}, {time}: {body}",
+  "@chat_messageSemantics": {
+    "placeholders": {
+      "sender": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      },
+      "body": {
+        "type": "String"
+      }
+    }
+  },
+  "customer_flow_tab": "Pedidos",
+  "customer_flow_my_requests_title": "Os meus pedidos",
+  "customer_flow_new_request_action": "Publicar um pedido",
+  "customer_flow_filter_label": "Filtrar por estado",
+  "customer_flow_filter_all": "Todos",
+  "customer_flow_empty_title": "Ainda não tens pedidos",
+  "customer_flow_empty_message": "Publica o teu primeiro pedido e recebe orçamentos de prestadores.",
+  "customer_flow_empty_cta": "Publicar um pedido",
+  "customer_flow_empty_filtered_title": "Sem pedidos para este filtro",
+  "customer_flow_empty_filtered_message": "Experimenta outro estado ou volta a ver todos.",
+  "customer_flow_empty_filtered_cta": "Ver todos",
+  "customer_flow_request_created": "Criado {date}",
+  "@customer_flow_request_created": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "customer_flow_sort_label": "Ordenar por",
+  "customer_flow_sort_price": "Preço",
+  "customer_flow_sort_lead_time": "Prazo",
+  "customer_flow_sort_rating": "Avaliação",
+  "customer_flow_accept_action": "Aceitar",
+  "customer_flow_accept_title": "Aceitar esta proposta?",
+  "customer_flow_accept_message": "As restantes propostas deste pedido deixam de estar disponíveis.",
+  "customer_flow_accept_confirm": "Aceitar proposta",
+  "customer_flow_accept_success": "Proposta aceite. O prestador foi informado.",
+  "customer_flow_accept_summary_provider": "Prestador",
+  "customer_flow_accept_summary_price": "Preço",
+  "customer_flow_accept_summary_lead_time": "Prazo",
+  "customer_flow_accept_failed_title": "Não foi possível aceitar a proposta",
+  "customer_flow_booking_title": "Marcação",
+  "customer_flow_booking_eyebrow": "Serviço",
+  "customer_flow_booking_provider": "Com {name}",
+  "@customer_flow_booking_provider": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "customer_flow_booking_start": "Início previsto: {date}",
+  "@customer_flow_booking_start": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "customer_flow_booking_end": "Fim previsto: {date}",
+  "@customer_flow_booking_end": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "customer_flow_booking_completed_at": "Concluída em {date}",
+  "@customer_flow_booking_completed_at": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "customer_flow_complete_action": "Concluir serviço",
+  "customer_flow_complete_title": "Concluir o serviço?",
+  "customer_flow_complete_message": "Confirma que o serviço foi realizado. Depois podes avaliar o prestador.",
+  "customer_flow_complete_confirm": "Concluir",
+  "customer_flow_complete_success": "Serviço concluído.",
+  "customer_flow_complete_failed_title": "Não foi possível concluir o serviço",
+  "customer_flow_review_action": "Avaliar",
+  "customer_flow_review_title": "Avaliar prestador",
+  "customer_flow_review_heading": "Como correu com {name}?",
+  "@customer_flow_review_heading": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "customer_flow_review_rating_label": "Avaliação",
+  "customer_flow_review_star": "{count, plural, one{1 estrela} other{{count} estrelas}}",
+  "@customer_flow_review_star": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "customer_flow_review_comment_label": "Comentário (opcional)",
+  "customer_flow_review_submit": "Enviar avaliação",
+  "customer_flow_review_not_ready": "Esta marcação ainda não pode ser avaliada. Só é possível avaliar depois de concluída.",
+  "customer_flow_review_done_title": "Obrigado pela avaliação!",
+  "customer_flow_review_done_message": "A tua opinião ajuda outros clientes a escolher.",
+  "customer_flow_review_done_cta": "Voltar aos meus pedidos",
+  "customer_flow_review_already": "Já avaliaste esta marcação.",
+  "customer_flow_review_failed_title": "Não foi possível enviar a avaliação",
+  "provider_profile_title": "O meu perfil",
+  "provider_profile_verified": "Perfil verificado",
+  "provider_profile_not_verified": "Perfil ainda não verificado",
+  "provider_profile_headline_label": "Frase de destaque",
+  "provider_profile_headline_hint": "Ex.: Canalizador com 10 anos de experiência",
+  "provider_profile_headline_required": "Escreve uma frase de destaque.",
+  "provider_profile_bio_label": "Sobre o teu trabalho",
+  "provider_profile_bio_helper": "Visível no teu perfil público.",
+  "provider_profile_categories_title": "Categorias",
+  "provider_profile_categories_empty": "Ainda não escolheste categorias.",
+  "provider_profile_categories_choose": "Escolher categorias",
+  "provider_profile_categories_edit": "Alterar categorias",
+  "provider_profile_districts_title": "Distritos de atuação",
+  "provider_profile_districts_empty": "Ainda não escolheste distritos.",
+  "provider_profile_districts_choose": "Escolher distritos",
+  "provider_profile_districts_edit": "Alterar distritos",
+  "provider_profile_plan_hint": "Categorias, distritos e fotos estão limitados pelo teu plano.",
+  "provider_profile_picker_done": "Concluir",
+  "provider_profile_picker_selected": "{count, plural, =0{Nenhuma selecionada} =1{1 selecionada} other{{count} selecionadas}}",
+  "@provider_profile_picker_selected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "provider_profile_remove_item": "Remover {name}",
+  "@provider_profile_remove_item": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "provider_profile_portfolio_title": "Portefólio",
+  "provider_profile_portfolio_empty": "Ainda não tens fotos. Mostra o teu trabalho aos clientes.",
+  "provider_profile_portfolio_add": "Adicionar foto",
+  "provider_profile_portfolio_uploading": "A enviar foto",
+  "provider_profile_portfolio_failed": "Falhou o envio. Toca para tentar novamente.",
+  "provider_profile_portfolio_retry": "Tentar enviar de novo",
+  "provider_profile_portfolio_remove": "Remover foto",
+  "provider_profile_portfolio_photo": "Foto do portefólio",
+  "provider_profile_portfolio_pick_failed": "Não foi possível abrir a galeria.",
+  "provider_profile_portfolio_unsupported_type": "Formato de foto não suportado. Escolhe uma imagem JPEG, PNG ou WebP.",
+  "provider_profile_portfolio_pending": "Aguarda o fim do envio das fotos ou remove as que falharam para guardar.",
+  "provider_profile_save": "Guardar alterações",
+  "provider_profile_saving": "A guardar",
+  "provider_profile_saved": "Alterações guardadas.",
+  "provider_profile_save_confirm_title": "Alguns itens vão ser removidos",
+  "provider_profile_save_confirm_categories": "Estas categorias não podem ser mantidas por esta edição e serão removidas: {names}.",
+  "@provider_profile_save_confirm_categories": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "provider_profile_save_confirm_message": "{count, plural, =1{A foto que já tens no portefólio não pode ser mantida individualmente} other{As {count} fotos que já tens no portefólio não podem ser mantidas individualmente}}. Ao guardar, o portefólio fica só com as fotos novas desta edição.",
+  "@provider_profile_save_confirm_message": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "provider_profile_save_confirm_action": "Guardar mesmo assim",
+  "provider_profile_discard_title": "Descartar alterações?",
+  "provider_profile_discard_message": "Tens alterações por guardar. Se saíres, perdem-se.",
+  "provider_profile_discard_action": "Descartar",
+  "provider_profile_reload_message": "Tens alterações por guardar. Ao recarregar, perdem-se.",
+  "provider_work_tab_requests": "Pedidos",
+  "provider_work_tab_proposals": "Propostas",
+  "provider_work_inbox_title": "Pedidos elegíveis",
+  "provider_work_inbox_empty_title": "Sem pedidos elegíveis de momento",
+  "provider_work_inbox_empty_message": "Assim que houver um pedido novo na tua categoria e zona, aparece aqui.",
+  "provider_work_published_at": "Publicado {date}",
+  "@provider_work_published_at": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "provider_work_proposal_count": "{count, plural, =0{Sem propostas} one{1 proposta} other{{count} propostas}}",
+  "@provider_work_proposal_count": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "provider_work_zone_unknown": "Zona não indicada",
+  "provider_work_detail_title": "Pedido",
+  "provider_work_detail_zone": "Zona",
+  "provider_work_detail_zone_note": "Só mostramos a zona do pedido, não a morada exata.",
+  "provider_work_detail_description": "Descrição",
+  "provider_work_detail_urgency": "Urgência",
+  "provider_work_detail_photos": "Fotografias",
+  "provider_work_detail_photo_label": "Fotografia do pedido",
+  "provider_work_detail_closed": "Este pedido já não recebe propostas.",
+  "provider_work_send_cta": "Enviar orçamento",
+  "provider_work_send_title": "Enviar orçamento",
+  "provider_work_send_request_label": "Pedido: {title}",
+  "@provider_work_send_request_label": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "provider_work_send_price_label": "Preço (MZN)",
+  "provider_work_send_price_hint": "Ex.: 1500,00",
+  "provider_work_send_price_invalid": "Introduz um preço válido, por exemplo 1500,00.",
+  "provider_work_send_description_label": "Descrição do orçamento",
+  "provider_work_send_description_required": "Descreve o que está incluído no orçamento.",
+  "provider_work_send_lead_time_label": "Prazo estimado (dias)",
+  "provider_work_send_lead_time_invalid": "Indica um número de dias inteiro, por exemplo 3.",
+  "provider_work_send_valid_until_label": "Válido até (opcional)",
+  "provider_work_send_valid_until_none": "Sem data limite",
+  "provider_work_send_valid_until_clear": "Remover data limite",
+  "provider_work_send_preview_action": "Pré-visualizar",
+  "provider_work_send_preview_title": "Assim vê o cliente",
+  "provider_work_send_preview_provider_fallback": "O teu perfil",
+  "provider_work_send_preview_valid_until": "Válido até {date}",
+  "@provider_work_send_preview_valid_until": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "provider_work_send_edit": "Editar",
+  "provider_work_send_submit": "Enviar orçamento",
+  "provider_work_send_sent": "Orçamento enviado.",
+  "provider_work_mine_title": "As minhas propostas",
+  "provider_work_mine_empty_title": "Ainda sem propostas enviadas",
+  "provider_work_mine_empty_message": "As propostas que enviares aparecem aqui com o respetivo estado.",
+  "provider_work_mine_request_fallback": "Pedido sem título",
+  "provider_work_mine_sent_at": "Enviada {date}",
+  "@provider_work_mine_sent_at": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "provider_work_mine_valid_until": "Válida até {date}",
+  "@provider_work_mine_valid_until": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "provider_work_gate_title": "Subscrição inativa ou perfil por aprovar",
+  "provider_work_gate_message": "Para ver pedidos e enviar orçamentos, o teu perfil tem de estar aprovado e a subscrição ativa.",
+  "provider_work_gate_subscription_action": "Ver a subscrição",
+  "provider_work_gate_profile_action": "Ver o meu perfil",
+  "search_title": "Encontrar prestadores",
+  "search_hint": "Pesquisar por serviço ou nome",
+  "search_filtersButton": "Filtros",
+  "search_filtersButtonCount": "Filtros ({count})",
+  "@search_filtersButtonCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "search_filtersTitle": "Filtros",
+  "search_filtersApply": "Ver resultados",
+  "search_filtersClear": "Limpar filtros",
+  "search_categoriesAction": "Categorias",
+  "search_filterCategory": "Categoria",
+  "search_filterProvince": "Província",
+  "search_filterDistrict": "Distrito",
+  "search_filterDistrictHint": "Escolha primeiro a província",
+  "search_filterMinRating": "Avaliação mínima",
+  "search_ratingAny": "Qualquer",
+  "search_rating4": "4,0 ou mais",
+  "search_rating45": "4,5 ou mais",
+  "search_filterBadges": "Selos",
+  "search_verified": "Verificado",
+  "search_premium": "Premium",
+  "search_sortLabel": "Ordenar por",
+  "search_sortRelevance": "Relevância",
+  "search_sortRating": "Melhor avaliação",
+  "search_removeFilter": "Remover filtro {name}",
+  "@search_removeFilter": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "search_emptyTitle": "Sem prestadores para estes filtros",
+  "search_emptyFiltered": "Tente alargar os filtros escolhidos.",
+  "search_emptyNone": "Ainda não há prestadores disponíveis.",
+  "search_noReviewsYet": "Ainda sem avaliações",
+  "search_categoriesTitle": "Todas as categorias",
+  "search_categoriesIntro": "Escolha uma categoria para ver os prestadores disponíveis.",
+  "search_categoriesEmptyTitle": "Sem categorias disponíveis",
+  "search_categoriesEmptyDescription": "Volte a tentar dentro de momentos.",
+  "search_categoriesSeeProviders": "Ver prestadores de {name}",
+  "@search_categoriesSeeProviders": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "search_providerTitle": "Prestador",
+  "search_aboutTitle": "Sobre",
+  "search_noBio": "Este prestador ainda não adicionou uma descrição.",
+  "search_zonesTitle": "Zonas de atuação",
+  "search_portfolioTitle": "Trabalhos realizados",
+  "search_reviewsTitle": "Avaliações ({count})",
+  "@search_reviewsTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "search_reviewsEmptyTitle": "Ainda sem avaliações",
+  "search_reviewsEmptyDescription": "Este prestador ainda não tem avaliações.",
+  "search_distributionRow": "{stars} estrelas: {count}",
+  "@search_distributionRow": {
+    "placeholders": {
+      "stars": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "search_providerResponse": "Resposta do prestador",
+  "search_memberSince": "No ServiMatch desde {date}",
+  "@search_memberSince": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "search_requestQuote": "Pedir orçamento",
+  "search_chooseCategoryTitle": "Para que serviço?",
+  "subscription_see_plans": "Ver planos",
+  "subscription_plans_title": "Planos",
+  "subscription_plans_intro": "Escolhe o plano do teu negócio. O pagamento é pedido por push no teu telemóvel.",
+  "subscription_plans_empty_title": "Sem planos disponíveis",
+  "subscription_plans_empty_message": "Não há planos ativos neste momento. Tenta mais tarde.",
+  "subscription_interval_monthly": "por mês",
+  "subscription_interval_unknown": "por período",
+  "subscription_plan_categories_unlimited": "Categorias ilimitadas",
+  "subscription_plan_categories_max": "{count, plural, one{Até 1 categoria} other{Até {count} categorias}}",
+  "@subscription_plan_categories_max": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "subscription_plan_areas_unlimited": "Zonas de atuação ilimitadas",
+  "subscription_plan_areas_max": "{count, plural, one{Até 1 zona de atuação} other{Até {count} zonas de atuação}}",
+  "@subscription_plan_areas_max": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "subscription_plan_boost": "Mais destaque nos resultados de pesquisa",
+  "subscription_plan_badge": "Selo de prestador no perfil",
+  "subscription_plan_choose": "Escolher este plano",
+  "subscription_subscribe_title": "Subscrever {plan}",
+  "@subscription_subscribe_title": {
+    "placeholders": {
+      "plan": {
+        "type": "String"
+      }
+    }
+  },
+  "subscription_subscribe_hint": "Enviamos um pedido de pagamento por push para este número. Tens 15 minutos para o confirmar no telemóvel.",
+  "subscription_subscribe_cta": "Enviar pedido de pagamento",
+  "subscription_push_active": "Já existe um pedido de pagamento em curso. Conclui-o no telemóvel ou aguarda que expire.",
+  "subscription_change_payer_cta": "Mudar de pagador",
+  "subscription_non_renewal_cta": "Não renovar",
+  "subscription_resume_renewal_cta": "Retomar renovação",
+  "subscription_non_renewal_confirm_title": "Não renovar a subscrição?",
+  "subscription_non_renewal_confirm_message": "A subscrição mantém-se ativa até {date} e termina nessa data, sem nova cobrança. Podes retomar a renovação antes disso.",
+  "@subscription_non_renewal_confirm_message": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "subscription_non_renewal_confirm_message_no_date": "A subscrição mantém-se ativa até ao fim do período atual e termina nessa data, sem nova cobrança. Podes retomar a renovação antes disso.",
+  "subscription_non_renewal_active": "Não vai renovar. O acesso mantém-se até {date}.",
+  "@subscription_non_renewal_active": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "subscription_non_renewal_active_no_date": "Não vai renovar. O acesso mantém-se até ao fim do período atual.",
+  "subscription_non_renewal_declared": "Não renovação registada.",
+  "subscription_renewal_resumed": "Renovação retomada.",
+  "subscription_change_plan_on_web": "A mudança de plano faz-se no site."
 }

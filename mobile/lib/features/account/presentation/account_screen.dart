@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../app/route_paths.dart';
 import '../../../core/auth/auth_controller.dart';
 import '../../../core/auth/models/auth_state.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -59,9 +60,21 @@ class AccountScreen extends ConsumerWidget {
           if (user?.isProvider ?? false) ...[
             const SizedBox(height: AppSpacing.md),
             AppCard(
+              key: const Key('accountProviderProfileTile'),
+              padding: EdgeInsets.zero,
+              onTap: () => context.push(myProviderProfilePath),
+              child: ListTile(
+                leading: const Icon(Icons.badge_outlined),
+                title: Text(l10n.accountProviderProfile),
+                subtitle: Text(l10n.accountProviderProfileHint),
+                trailing: Icon(Icons.chevron_right_rounded, color: colors.muted),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            AppCard(
               key: const Key('accountSubscriptionTile'),
               padding: EdgeInsets.zero,
-              onTap: () => context.push('/subscription'),
+              onTap: () => context.push(subscriptionPath),
               child: ListTile(
                 leading: const Icon(Icons.receipt_long_outlined),
                 title: Text(l10n.accountSubscription),
@@ -99,7 +112,7 @@ class AccountScreen extends ConsumerWidget {
               label: 'Design system',
               variant: AppButtonVariant.ghost,
               expand: true,
-              onPressed: () => context.push('/debug/design-system'),
+              onPressed: () => context.push(designSystemRoutePath),
             ),
           ],
         ],

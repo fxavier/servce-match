@@ -50,10 +50,11 @@ void main() {
     WidgetTester tester, {
     Future<List<Province>> Function()? regions,
     bool online = true,
+    String? initialCategoryId,
   }) async {
     await pumpApp(
       tester,
-      const CreateRequestScreen(),
+      CreateRequestScreen(initialCategoryId: initialCategoryId),
       overrides: [
         serviMatchApiProvider.overrideWithValue(api),
         isOnlineProvider.overrideWithValue(online),
@@ -129,6 +130,36 @@ void main() {
     expect(find.textContaining('Passo 1 de 4'), findsOneWidget);
   });
 
+  testWidgets(
+    '?categoryId pré-seleciona a categoria quando o catálogo carrega',
+    (tester) async {
+      await pump(tester, initialCategoryId: 'cat-1');
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('categoryField')),
+          matching: find.text('Canalização'),
+        ),
+        findsOneWidget,
+      );
+      await next(tester);
+      // Avançou: a categoria pré-selecionada passou a validação.
+      expect(find.textContaining('Passo 2 de 4'), findsOneWidget);
+    },
+  );
+
+  testWidgets('?categoryId desconhecido é ignorado (caso de erro)', (
+    tester,
+  ) async {
+    await pump(tester, initialCategoryId: 'nao-existe');
+    await tester.pumpAndSettle();
+    await next(tester);
+
+    expect(errorIn('categoryField'), findsOneWidget);
+    expect(find.textContaining('Passo 1 de 4'), findsOneWidget);
+  });
+
   testWidgets('escolher a província filtra os distritos', (tester) async {
     await pump(tester);
     await toAddressStep(tester);
@@ -154,6 +185,117 @@ void main() {
     expect(errorIn('districtField'), findsOneWidget);
     expect(find.byKey(const Key('submitRequestButton')), findsNothing);
     expectNothingSent();
+  });
+
+  testWidgets(
+    'dois envios depois de uma falha usam a mesma Idempotency-Key',
+    (tester) async {
+      await pump(tester);
+      await pick(tester, 'categoryField', 'Canalização');
+      await next(tester);
+      await tester.enterText(
+        find.byKey(const Key('titleField')),
+        'Fuga de água',
+      );
+      await next(tester);
+      await fillAddressText(tester);
+      await pick(tester, 'provinceField', 'Gaza');
+      await pick(tester, 'districtField', 'Bilene');
+      await next(tester);
+
+      // setUp faz createRequest falhar: é a falha de rede a repetir.
+      await tester.tap(find.byKey(const Key('submitRequestButton')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('submitRequestButton')));
+      await tester.pumpAndSettle();
+
+      final keys = verify(
+        () => api.createRequest(
+          any(),
+          idempotencyKey: captureAny(named: 'idempotencyKey'),
+        ),
+      ).captured;
+      expect(keys, hasLength(2));
+      expect(keys[0], isNotEmpty);
+      expect(keys[0], keys[1]);
+    },
+  );
+
+  group('criado mas não publicado', () {
+    ServiceRequest created() => ServiceRequest(
+      id: 'req-1',
+      customerId: 'c',
+      title: 'Fuga de água',
+      status: RequestStatus.draft,
+      createdAt: DateTime.utc(2026, 1, 1),
+    );
+
+    Future<void> toReview(WidgetTester tester) async {
+      when(
+        () => api.createRequest(
+          any(),
+          idempotencyKey: any(named: 'idempotencyKey'),
+        ),
+      ).thenAnswer((_) async => created());
+      when(
+        () => api.publishRequest(any()),
+      ).thenThrow(Exception('publish falhou'));
+      await pump(tester);
+      await pick(tester, 'categoryField', 'Canalização');
+      await next(tester);
+      await tester.enterText(
+        find.byKey(const Key('titleField')),
+        'Fuga de água',
+      );
+      await next(tester);
+      await fillAddressText(tester);
+      await pick(tester, 'provinceField', 'Gaza');
+      await pick(tester, 'districtField', 'Bilene');
+      await next(tester);
+    }
+
+    Future<void> submit(WidgetTester tester) async {
+      await tester.tap(find.byKey(const Key('submitRequestButton')));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('conteúdo igual: o retry só volta a publicar o mesmo id', (
+      tester,
+    ) async {
+      await toReview(tester);
+      await submit(tester);
+      await submit(tester);
+
+      verify(
+        () => api.createRequest(
+          any(),
+          idempotencyKey: any(named: 'idempotencyKey'),
+        ),
+      ).called(1);
+      verify(() => api.publishRequest('req-1')).called(2);
+    });
+
+    testWidgets('conteúdo alterado: cria outro pedido com chave nova', (
+      tester,
+    ) async {
+      await toReview(tester);
+      await submit(tester);
+
+      await tester.binding.handlePopRoute(); // recua para a morada
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('cityField')), 'Matola');
+      await next(tester);
+      await submit(tester);
+
+      final keys = verify(
+        () => api.createRequest(
+          any(),
+          idempotencyKey: captureAny(named: 'idempotencyKey'),
+        ),
+      ).captured;
+      expect(keys, hasLength(2));
+      expect(keys[0], isNot(keys[1]));
+    });
   });
 
   testWidgets(

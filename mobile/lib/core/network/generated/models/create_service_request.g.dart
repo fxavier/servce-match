@@ -25,10 +25,10 @@ Map<String, dynamic> _$$CreateServiceRequestImplToJson(
 ) => <String, dynamic>{
   'categoryId': instance.categoryId,
   'title': instance.title,
-  'description': instance.description,
+  if (instance.description case final value?) 'description': value,
   'address': instance.address,
-  'urgency': _$UrgencyLevelEnumMap[instance.urgency],
-  'availability': instance.availability,
+  if (UrgencyLevel.toWire(instance.urgency) case final value?) 'urgency': value,
+  if (instance.availability case final value?) 'availability': value,
   'imageIds': instance.imageIds,
 };
 
@@ -37,4 +37,5 @@ const _$UrgencyLevelEnumMap = {
   UrgencyLevel.normal: 'NORMAL',
   UrgencyLevel.high: 'HIGH',
   UrgencyLevel.urgent: 'URGENT',
+  UrgencyLevel.unknown: '__unknown__',
 };

@@ -8,6 +8,7 @@ part 'register_device_token.g.dart';
 /// Espelha o schema `RegisterDeviceToken` de docs/api/openapi.yaml.
 @freezed
 class RegisterDeviceToken with _$RegisterDeviceToken {
+  @JsonSerializable(includeIfNull: false)
   const factory RegisterDeviceToken({
     required String token,
     required ApiPlatform platform,

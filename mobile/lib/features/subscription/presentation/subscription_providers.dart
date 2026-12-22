@@ -7,3 +7,9 @@ import '../data/subscription_repository.dart';
 final mySubscriptionProvider = FutureProvider.autoDispose<Subscription?>(
   (ref) => ref.watch(subscriptionRepositoryProvider).getMine(),
 );
+
+/// Planos ativos (`GET /v1/subscription-plans`, público).
+final subscriptionPlansProvider =
+    FutureProvider.autoDispose<List<SubscriptionPlan>>(
+      (ref) => ref.watch(subscriptionRepositoryProvider).listPlans(),
+    );
