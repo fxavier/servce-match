@@ -141,7 +141,7 @@ class __$$PayerAccountImplCopyWithImpl<$Res>
 /// @nodoc
 
 @JsonSerializable(includeIfNull: false)
-class _$PayerAccountImpl implements _PayerAccount {
+class _$PayerAccountImpl extends _PayerAccount {
   const _$PayerAccountImpl({
     required this.payerMsisdn,
     @JsonKey(
@@ -149,7 +149,7 @@ class _$PayerAccountImpl implements _PayerAccount {
       toJson: PaymentWallet.toWire,
     )
     required this.wallet,
-  });
+  }) : super._();
 
   factory _$PayerAccountImpl.fromJson(Map<String, dynamic> json) =>
       _$$PayerAccountImplFromJson(json);
@@ -162,11 +162,6 @@ class _$PayerAccountImpl implements _PayerAccount {
     toJson: PaymentWallet.toWire,
   )
   final PaymentWallet wallet;
-
-  @override
-  String toString() {
-    return 'PayerAccount(payerMsisdn: $payerMsisdn, wallet: $wallet)';
-  }
 
   @override
   bool operator ==(Object other) {
@@ -196,7 +191,7 @@ class _$PayerAccountImpl implements _PayerAccount {
   }
 }
 
-abstract class _PayerAccount implements PayerAccount {
+abstract class _PayerAccount extends PayerAccount {
   const factory _PayerAccount({
     required final String payerMsisdn,
     @JsonKey(
@@ -205,6 +200,7 @@ abstract class _PayerAccount implements PayerAccount {
     )
     required final PaymentWallet wallet,
   }) = _$PayerAccountImpl;
+  const _PayerAccount._() : super._();
 
   factory _PayerAccount.fromJson(Map<String, dynamic> json) =
       _$PayerAccountImpl.fromJson;

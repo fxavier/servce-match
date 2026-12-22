@@ -35,6 +35,7 @@
   "provider_profile_portfolio_remove": "Remover foto",
   "provider_profile_portfolio_photo": "Foto do portefólio",
   "provider_profile_portfolio_pick_failed": "Não foi possível abrir a galeria.",
+  "provider_profile_portfolio_unsupported_type": "Formato de foto não suportado. Escolhe uma imagem JPEG, PNG ou WebP.",
   "provider_profile_portfolio_pending": "Aguarda o fim do envio das fotos ou remove as que falharam para guardar.",
   "provider_profile_save": "Guardar alterações",
   "provider_profile_saving": "A guardar",

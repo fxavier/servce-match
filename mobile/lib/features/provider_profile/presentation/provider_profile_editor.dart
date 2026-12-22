@@ -4,8 +4,8 @@ import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
-import '../../../core/network/app_exception.dart';
 import '../../../core/network/generated/models/models.dart';
+import '../../../shared/idempotency/intent_key.dart';
 import '../data/portfolio_photo_picker.dart';
 import '../data/provider_profile_repository.dart';
 import '../domain/editor_state.dart';
@@ -25,16 +25,17 @@ class ProviderProfileEditor extends AutoDisposeAsyncNotifier<EditorState> {
 
   bool _live(int gen) => !_disposed && gen == _gen;
 
-  /// `Idempotency-Key` da intenção "guardar" em curso: criada à primeira
-  /// tentativa, reutilizada em cada retry (rede, timeout), descartada com
-  /// uma resposta definitiva do servidor ou quando o conteúdo muda.
-  String? _saveKey;
+  /// `Idempotency-Key` da intenção "guardar" (o corpo do `PUT` é a intenção):
+  /// regra partilhada do `IntentKey` — reutilizada em cada retry (rede,
+  /// timeout, 5xx) com o mesmo corpo, descartada com resposta definitiva
+  /// (2xx/4xx) ou quando o conteúdo muda.
+  final _saveKey = IntentKey();
 
   @override
   Future<EditorState> build() async {
     _disposed = false;
     _gen++;
-    _saveKey = null;
+    _saveKey.clear();
     ref.onDispose(() => _disposed = true);
     final repo = ref.read(providerProfileRepositoryProvider);
     final results = await Future.wait<Object>([
@@ -118,12 +119,12 @@ class ProviderProfileEditor extends AutoDisposeAsyncNotifier<EditorState> {
   void _edit(EditorState Function(EditorState s) change) {
     if (!editable) return;
     final s = loadedState!;
-    _saveKey = null; // outro conteúdo = outra intenção
     state = AsyncData(
       change(s).copyWith(
         saved: false,
         clearSaveError: true,
         pickFailed: false,
+        unsupportedPhoto: false,
         headlineMissing: false,
       ),
     );
@@ -160,12 +161,19 @@ class ProviderProfileEditor extends AutoDisposeAsyncNotifier<EditorState> {
       return;
     }
     if (picked == null || !_live(gen) || !editable) return;
+    final contentType = sniffImageContentType(picked.bytes);
+    if (contentType == null) {
+      // Formato que o contrato não admite: rejeita-se aqui, antes de qualquer
+      // `POST /v1/uploads`.
+      _setIfLoaded((s) => s.copyWith(unsupportedPhoto: true));
+      return;
+    }
     final photo = PortfolioPhoto(
       localId: _uuid.v4(),
       status: PhotoStatus.uploading,
       bytes: picked.bytes,
       fileName: picked.fileName,
-      contentType: picked.contentType,
+      contentType: contentType,
     );
     _edit((s) => s.copyWith(photos: [...s.photos, photo]));
     await _upload(photo.localId, gen);
@@ -186,13 +194,14 @@ class ProviderProfileEditor extends AutoDisposeAsyncNotifier<EditorState> {
   Future<void> _upload(String localId, int gen) async {
     final photo =
         loadedState?.photos.where((p) => p.localId == localId).firstOrNull;
-    if (photo == null || photo.bytes == null) return;
+    final contentType = photo?.contentType;
+    if (photo == null || photo.bytes == null || contentType == null) return;
     try {
       final imageId = await ref
           .read(providerProfileRepositoryProvider)
           .uploadPortfolioPhoto(
             bytes: photo.bytes!,
-            contentType: photo.contentType ?? 'image/jpeg',
+            contentType: contentType,
             fileName: photo.fileName,
             idempotencyKey: _uuid.v4(),
           );
@@ -238,7 +247,6 @@ class ProviderProfileEditor extends AutoDisposeAsyncNotifier<EditorState> {
       return false;
     }
     final gen = _gen;
-    final key = _saveKey ??= _uuid.v4();
     state = AsyncData(
       s.copyWith(saving: true, clearSaveError: true, saved: false),
     );
@@ -246,29 +254,26 @@ class ProviderProfileEditor extends AutoDisposeAsyncNotifier<EditorState> {
       // `bio` não é obrigatório no corpo, mas a substituição é total: vazio
       // envia-se como "" (sem `minLength` no contrato), nunca omitido.
       final bio = s.bio.trim();
+      final body = UpdateProviderProfile(
+        headline: s.headline.trim(),
+        bio: bio,
+        categoryIds: s.categoryIds.toList(),
+        regionCodes: s.regionCodes.toList(),
+        portfolioImageIds: s.photoIdsToSend,
+      );
       final profile = await ref
           .read(providerProfileRepositoryProvider)
-          .update(
-            UpdateProviderProfile(
-              headline: s.headline.trim(),
-              bio: bio,
-              categoryIds: s.categoryIds.toList(),
-              regionCodes: s.regionCodes.toList(),
-              portfolioImageIds: s.photoIdsToSend,
-            ),
-            idempotencyKey: key,
-          );
+          .update(body, idempotencyKey: _saveKey.take(body));
       if (!_live(gen)) return false;
-      _saveKey = null;
+      _saveKey.clear();
       final fresh = _fromProfile(profile, s.categories, s.provinces);
       state = AsyncData(fresh.copyWith(saved: true));
       return true;
     } catch (e) {
       if (!_live(gen)) return false;
-      final cause = unwrapAppException(e);
-      // Resposta definitiva do servidor (4xx/5xx): a intenção acabou. Sem
-      // rede ou resposta ilegível: o retry reutiliza a chave.
-      if (cause is ServerProblemException) _saveKey = null;
+      // 4xx é definitivo e descarta a chave; sem rede, timeout, resposta
+      // ilegível ou 5xx o resultado é incerto e o retry reutiliza-a.
+      _saveKey.settle(e);
       _setIfLoaded((c) => c.copyWith(saving: false, saveError: e));
       return false;
     }

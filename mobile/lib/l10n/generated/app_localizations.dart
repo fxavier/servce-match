@@ -1900,6 +1900,12 @@ abstract class AppLocalizations {
   /// **'Não foi possível abrir a galeria.'**
   String get provider_profile_portfolio_pick_failed;
 
+  /// No description provided for @provider_profile_portfolio_unsupported_type.
+  ///
+  /// In pt, this message translates to:
+  /// **'Formato de foto não suportado. Escolhe uma imagem JPEG, PNG ou WebP.'**
+  String get provider_profile_portfolio_unsupported_type;
+
   /// No description provided for @provider_profile_portfolio_pending.
   ///
   /// In pt, this message translates to:

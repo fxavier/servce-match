@@ -5,14 +5,9 @@ import 'package:image_picker/image_picker.dart';
 
 /// Foto escolhida na galeria, já em memória.
 class PickedPhoto {
-  const PickedPhoto({
-    required this.bytes,
-    required this.contentType,
-    this.fileName,
-  });
+  const PickedPhoto({required this.bytes, this.fileName});
 
   final Uint8List bytes;
-  final String contentType;
   final String? fileName;
 }
 
@@ -43,37 +38,29 @@ class GalleryPhotoPicker implements PortfolioPhotoPicker {
     );
     if (file == null) return null;
     final bytes = await file.readAsBytes();
-    return PickedPhoto(
-      bytes: bytes,
-      contentType: sniffContentType(bytes, file.name),
-      fileName: file.name,
-    );
+    return PickedPhoto(bytes: bytes, fileName: file.name);
   }
+}
 
-  /// O tipo declarado tem de bater com o conteúdo (o servidor valida os
-  /// *magic bytes*): o *picker* pode recodificar a imagem, por isso olha-se
-  /// aos bytes antes da extensão.
-  static String sniffContentType(Uint8List bytes, String name) {
-    bool starts(List<int> magic) =>
-        bytes.length >= magic.length &&
-        [
-          for (var i = 0; i < magic.length; i++) bytes[i] == magic[i],
-        ].every((b) => b);
-    if (starts(const [0xFF, 0xD8, 0xFF])) return 'image/jpeg';
-    if (starts(const [0x89, 0x50, 0x4E, 0x47])) return 'image/png';
-    if (starts(const [0x52, 0x49, 0x46, 0x46]) &&
-        bytes.length >= 12 &&
-        bytes[8] == 0x57 &&
-        bytes[9] == 0x45 &&
-        bytes[10] == 0x42 &&
-        bytes[11] == 0x50) {
-      return 'image/webp';
-    }
-    final lower = name.toLowerCase();
-    if (lower.endsWith('.png')) return 'image/png';
-    if (lower.endsWith('.webp')) return 'image/webp';
-    return 'image/jpeg';
+/// Tipos que o contrato aceita para fotos (`CreateUpload.contentType`).
+/// O tipo vem **só** dos *magic bytes*: nem a extensão nem o que o *picker*
+/// declara contam (o servidor valida os bytes e o tipo faz parte do URL
+/// assinado). `null` = formato não suportado: a foto nem sai do dispositivo.
+String? sniffImageContentType(Uint8List bytes) {
+  bool starts(List<int> magic, [int offset = 0]) =>
+      bytes.length >= offset + magic.length &&
+      [
+        for (var i = 0; i < magic.length; i++) bytes[offset + i] == magic[i],
+      ].every((b) => b);
+  if (starts(const [0xFF, 0xD8, 0xFF])) return 'image/jpeg';
+  if (starts(const [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])) {
+    return 'image/png';
   }
+  if (starts(const [0x52, 0x49, 0x46, 0x46]) &&
+      starts(const [0x57, 0x45, 0x42, 0x50], 8)) {
+    return 'image/webp';
+  }
+  return null;
 }
 
 final portfolioPhotoPickerProvider = Provider<PortfolioPhotoPicker>(

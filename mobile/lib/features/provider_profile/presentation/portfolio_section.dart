@@ -90,6 +90,13 @@ class PortfolioSection extends StatelessWidget {
           const SizedBox(height: AppSpacing.md),
           InlineNotice(message: l10n.provider_profile_portfolio_pick_failed),
         ],
+        if (state.unsupportedPhoto) ...[
+          const SizedBox(height: AppSpacing.md),
+          InlineNotice(
+            key: const Key('photoUnsupported'),
+            message: l10n.provider_profile_portfolio_unsupported_type,
+          ),
+        ],
         const SizedBox(height: AppSpacing.md),
         Align(
           alignment: AlignmentDirectional.centerStart,

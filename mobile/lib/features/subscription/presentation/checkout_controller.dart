@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:uuid/uuid.dart';
 
+import '../../../core/network/problem_mapping.dart';
+import '../../../shared/idempotency/intent_key.dart';
 import '../../../shared/polling/app_poller.dart';
 
 import '../../../core/network/app_exception.dart';
@@ -92,11 +93,18 @@ class CheckoutController extends AutoDisposeNotifier<CheckoutState> {
   AppPoller? _poller;
 
   /// Intenção em curso (subscrever ou pagar agora) com a sua
-  /// `Idempotency-Key`. Mantém-se enquanto não houver resposta definitiva
-  /// (rede, timeout, 5xx), para que um retry não duplique o push; descarta-se
-  /// numa resposta definitiva (sucesso ou 4xx) e em `reset`. Só em memória,
-  /// nunca registada nem persistida (o corpo de subscrever tem o número).
-  _Intent? _intent;
+  /// `Idempotency-Key`, no `IntentKey` partilhado: mantém-se enquanto não
+  /// houver resposta definitiva (rede, timeout, 5xx) para que um retry não
+  /// duplique o push; descarta-se numa resposta definitiva (sucesso ou 4xx) e
+  /// em `reset`. A intenção é `('pay', pagador)` ou `('subscribe', corpo)` e
+  /// ambas caducam à janela do push ([kPushWaitWindow]). Só em memória, nunca
+  /// registada nem persistida (o corpo de subscrever tem o número).
+  late final IntentKey _key = IntentKey(now: _now, ttl: kPushWaitWindow);
+
+  /// A última operação tentada (`'pay'` ou o [CreateSubscription]), à parte
+  /// da chave: `retry()` só repete **esta**, nunca outra. `null` quando a
+  /// resposta foi definitiva (sucesso ou 4xx) ou depois de `reset`.
+  Object? _op;
 
   @override
   CheckoutState build() {
@@ -116,21 +124,15 @@ class CheckoutController extends AutoDisposeNotifier<CheckoutState> {
   Future<void> pay() async {
     if (state is CheckoutSubmitting) return;
     final payer = ref.read(mySubscriptionProvider).valueOrNull?.payer;
-    final now = _now();
-    final current = _intent;
-    final intent =
-        current is _PayIntent &&
-                current.payer == payer &&
-                now.difference(current.createdAt) < kPushWaitWindow
-            ? current
-            : _PayIntent(const Uuid().v4(), payer, now);
-    _intent = intent;
+    final key = _key.take(('pay', payer));
+    _op = 'pay';
     state = const CheckoutSubmitting();
     try {
       final attempt = await ref
           .read(subscriptionRepositoryProvider)
-          .payNow(idempotencyKey: intent.key);
-      _intent = null; // resposta definitiva: próxima tentativa é nova
+          .payNow(idempotencyKey: key);
+      _key.clear(); // resposta definitiva: próxima tentativa é nova
+      _op = null;
       _onAttempt(attempt);
     } on Object catch (e) {
       _onFailure(unwrapAppException(e), subscribing: false);
@@ -141,18 +143,15 @@ class CheckoutController extends AutoDisposeNotifier<CheckoutState> {
   /// enquanto não houver resposta definitiva e enquanto o pedido for igual.
   Future<void> subscribe(CreateSubscription body) async {
     if (state is CheckoutSubmitting) return;
-    final current = _intent;
-    final intent =
-        current is _SubscribeIntent && current.body == body
-            ? current
-            : _SubscribeIntent(body, const Uuid().v4());
-    _intent = intent;
+    final key = _key.take(('subscribe', body));
+    _op = body;
     state = const CheckoutSubmitting();
     try {
       final result = await ref
           .read(subscriptionRepositoryProvider)
-          .subscribe(body, idempotencyKey: intent.key);
-      _intent = null;
+          .subscribe(body, idempotencyKey: key);
+      _key.clear();
+      _op = null;
       _onAttempt(
         ChargeAttempt(
           chargeStatus: result.chargeStatus,
@@ -166,12 +165,15 @@ class CheckoutController extends AutoDisposeNotifier<CheckoutState> {
   }
 
   /// Falha: 5xx e falhas sem resposta mantêm a intenção (e a chave) para
-  /// repetir; um 4xx é definitivo e descarta-a.
+  /// repetir; um 4xx é definitivo e descarta-a (`IntentKey.settle`).
   void _onFailure(Object error, {required bool subscribing}) {
+    _key.settle(error);
+    // Qualquer 4xx (com ou sem problem+json) é definitivo: nada a repetir.
+    final status = mapProblem(error).statusCode;
+    if (status != null && status >= 400 && status < 500) _op = null;
     if (error is ServerProblemException) {
       final code = error.statusCode ?? error.problem.status;
       if (code < 500) {
-        _intent = null;
         _onConflictOrProblem(error, subscribing: subscribing);
       } else {
         state = CheckoutFailed(error);
@@ -182,9 +184,12 @@ class CheckoutController extends AutoDisposeNotifier<CheckoutState> {
   }
 
   /// Repete a última intenção que falhou sem resposta (mesma chave).
-  Future<void> retry() => switch (_intent) {
-    _SubscribeIntent(:final body) => subscribe(body),
-    _ => pay(),
+  /// Nunca cai noutra operação: sem operação pendente (resposta definitiva),
+  /// não faz nada.
+  Future<void> retry() => switch (_op) {
+    final CreateSubscription body => subscribe(body),
+    'pay' => pay(),
+    _ => Future.value(),
   };
 
   /// Depois de um push expirado: nova intenção (chave nova) de cobrança.
@@ -278,7 +283,8 @@ class CheckoutController extends AutoDisposeNotifier<CheckoutState> {
   /// tentativa nova, com chave nova.
   void reset() {
     _stopPolling();
-    _intent = null;
+    _key.clear();
+    _op = null;
     state = const CheckoutIdle();
   }
 }
@@ -287,21 +293,3 @@ final checkoutControllerProvider =
     AutoDisposeNotifierProvider<CheckoutController, CheckoutState>(
       CheckoutController.new,
     );
-
-sealed class _Intent {
-  const _Intent(this.key);
-  final String key;
-}
-
-class _PayIntent extends _Intent {
-  const _PayIntent(super.key, this.payer, this.createdAt);
-
-  /// Pagador (mascarado pelo servidor) para o qual a intenção foi criada.
-  final MaskedPayer? payer;
-  final DateTime createdAt;
-}
-
-class _SubscribeIntent extends _Intent {
-  const _SubscribeIntent(this.body, super.key);
-  final CreateSubscription body;
-}

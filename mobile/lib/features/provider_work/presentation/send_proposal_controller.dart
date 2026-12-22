@@ -1,8 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:uuid/uuid.dart';
 
 import '../../../core/network/app_exception.dart';
 import '../../../core/network/generated/models/models.dart';
+import '../../../shared/idempotency/intent_key.dart';
 import '../data/provider_work_repository.dart';
 import 'provider_work_providers.dart';
 
@@ -39,44 +39,31 @@ class SendDone extends SendProposalState {
 /// intenção (chave nova). Vive só em memória.
 class SendProposalController
     extends AutoDisposeFamilyNotifier<SendProposalState, String> {
-  String? _key;
-  CreateProposal? _keyedBody;
+  final _key = IntentKey();
 
   @override
   SendProposalState build(String requestId) => const SendIdle();
 
   Future<void> send(CreateProposal body) async {
     if (state is SendSubmitting || state is SendDone) return;
-    if (_keyedBody != body) {
-      _key = null;
-      _keyedBody = body;
-    }
-    final key = _key ??= const Uuid().v4();
+    final key = _key.take(body);
     state = const SendSubmitting();
     try {
       final proposal = await ref
           .read(providerWorkRepositoryProvider)
           .createProposal(arg, body, idempotencyKey: key);
-      _clearIntent();
+      _key.clear();
       ref
         ..invalidate(providerInboxProvider)
         ..invalidate(myProposalsProvider);
       state = SendDone(proposal);
     } on Object catch (e) {
+      // Resposta definitiva (4xx): a próxima tentativa é nova. Um 5xx ou
+      // falha de rede é inconclusivo (pode ter gravado): mantém-se a chave.
+      _key.settle(e);
       final error = unwrapAppException(e);
-      // Resposta definitiva (4xx: o servidor decidiu): a próxima tentativa é
-      // nova. Um 5xx é inconclusivo (pode ter gravado): mantém-se a chave.
-      if (error is ServerProblemException &&
-          (error.statusCode ?? error.problem.status) < 500) {
-        _clearIntent();
-      }
       state = SendFailed(error);
     }
-  }
-
-  void _clearIntent() {
-    _key = null;
-    _keyedBody = null;
   }
 }
 

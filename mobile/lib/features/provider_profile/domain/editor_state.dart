@@ -85,6 +85,7 @@ class EditorState {
     this.saveError,
     this.saved = false,
     this.pickFailed = false,
+    this.unsupportedPhoto = false,
     this.headlineMissing = false,
   });
 
@@ -114,6 +115,9 @@ class EditorState {
   final Object? saveError;
   final bool saved;
   final bool pickFailed;
+
+  /// A foto escolhida não é JPEG, PNG nem WebP (verificado pelos bytes).
+  final bool unsupportedPhoto;
 
   /// Tentou guardar sem frase de destaque (mostra o erro no campo).
   final bool headlineMissing;
@@ -151,6 +155,7 @@ class EditorState {
     bool clearSaveError = false,
     bool? saved,
     bool? pickFailed,
+    bool? unsupportedPhoto,
     bool? headlineMissing,
   }) => EditorState(
     profile: profile ?? this.profile,
@@ -168,6 +173,7 @@ class EditorState {
     saveError: clearSaveError ? null : saveError ?? this.saveError,
     saved: saved ?? this.saved,
     pickFailed: pickFailed ?? this.pickFailed,
+    unsupportedPhoto: unsupportedPhoto ?? this.unsupportedPhoto,
     headlineMissing: headlineMissing ?? this.headlineMissing,
   );
 }

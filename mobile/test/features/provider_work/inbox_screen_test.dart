@@ -1,4 +1,6 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:mobile/core/network/app_exception.dart';
 import 'package:mobile/core/network/generated/models/models.dart';
 import 'package:mobile/features/provider_work/presentation/inbox_screen.dart';
@@ -112,6 +114,49 @@ void main() {
       expect(find.text('ecrã subscrição'), findsOneWidget);
     },
   );
+
+  testWidgets('voltar da subscrição refaz o pedido: sem refresh manual', (
+    tester,
+  ) async {
+    var subscribed = false;
+    when(() => api.listProviderInbox(cursor: null)).thenAnswer((_) async {
+      if (!subscribed) throw subscriptionRequired;
+      return ServiceRequestPage(
+        items: [request('r1', title: 'Pedido novo')],
+        page: const PageMeta(),
+      );
+    });
+    await pump(tester);
+    expect(find.byKey(const Key('gateSubscriptionAction')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('gateSubscriptionAction')));
+    await tester.pumpAndSettle();
+    expect(find.text('ecrã subscrição'), findsOneWidget);
+
+    subscribed = true; // o poll chegou a ACTIVE
+    GoRouter.of(tester.element(find.text('ecrã subscrição'))).pop();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Pedido novo'), findsOneWidget);
+    expect(find.byKey(const Key('gateSubscriptionAction')), findsNothing);
+  });
+
+  testWidgets('"Tentar novamente" no gate volta a pedir', (tester) async {
+    var subscribed = false;
+    when(() => api.listProviderInbox(cursor: null)).thenAnswer((_) async {
+      if (!subscribed) throw subscriptionRequired;
+      return ServiceRequestPage(
+        items: [request('r1', title: 'Pedido novo')],
+        page: const PageMeta(),
+      );
+    });
+    await pump(tester);
+    subscribed = true;
+    await tester.tap(find.byKey(const Key('gateRetryAction')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Pedido novo'), findsOneWidget);
+  });
 
   testWidgets('403 de aprovação leva ao perfil', (tester) async {
     when(() => api.listProviderInbox(cursor: null)).thenThrow(notApproved);

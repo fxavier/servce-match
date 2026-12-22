@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/generated/models/models.dart';
 import '../data/customer_flow_repository.dart';
 import '../domain/action_state.dart';
-import '../domain/intent_key.dart';
+import '../../../shared/idempotency/intent_key.dart';
 
 final bookingProvider = FutureProvider.autoDispose
     .family<BookingDetail, String>(
@@ -47,7 +47,6 @@ final completeBookingProvider = NotifierProvider.autoDispose
 /// Enviar a avaliação (1–5 + comentário opcional).
 class ReviewController extends AutoDisposeFamilyNotifier<ActionState, String> {
   final _key = IntentKey();
-  String? _intent;
 
   @override
   ActionState build(String bookingId) => const ActionState();
@@ -59,10 +58,8 @@ class ReviewController extends AutoDisposeFamilyNotifier<ActionState, String> {
   }) async {
     if (state.busy) return false;
     final trimmed = comment?.trim();
-    // Outro conteúdo = outra intenção: chave nova.
+    // Outro conteúdo = outra intenção: a chave só se reutiliza para o mesmo.
     final intent = '$targetId|$rating|$trimmed';
-    if (_intent != intent) _key.clear();
-    _intent = intent;
     state = const ActionState(busy: true);
     try {
       await ref
@@ -74,7 +71,7 @@ class ReviewController extends AutoDisposeFamilyNotifier<ActionState, String> {
               rating: rating,
               comment: (trimmed == null || trimmed.isEmpty) ? null : trimmed,
             ),
-            idempotencyKey: _key.take(),
+            idempotencyKey: _key.take(intent),
           );
       _key.clear();
       ref.invalidate(bookingProvider(arg));

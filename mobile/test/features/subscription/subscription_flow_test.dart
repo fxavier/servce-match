@@ -442,6 +442,24 @@ void main() {
       expect(find.byKey(const Key('checkoutResendButton')), findsNothing);
     });
 
+    testWidgets('4xx sem problem+json (proxy/WAF) não oferece repetir', (
+      tester,
+    ) async {
+      stubSubscribe(
+        (_) async =>
+            throw DioException(
+              requestOptions: RequestOptions(path: '/v1/subscriptions'),
+              error: const UnexpectedApiException('html', statusCode: 403),
+            ),
+      );
+      await pump(tester);
+      await openPlans(tester);
+      await fillPayerAndSend(tester);
+
+      expect(find.byKey(const Key('checkoutFailed')), findsOneWidget);
+      expect(find.byKey(const Key('checkoutResendButton')), findsNothing);
+    });
+
     testWidgets('cancelar a folha do pagador não envia nada', (tester) async {
       await pump(tester);
       await openPlans(tester);

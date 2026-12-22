@@ -32,11 +32,12 @@ class CreateRequestController
             input,
             idempotencyKey: idempotencyKey,
             createdRequestId: createdRequestId,
-            onCreated: draft == null
-                ? null
-                : (id) => notifier.markCreated(id, draft),
+            onCreated:
+                draft == null ? null : (id) => notifier.markCreated(id, draft),
           ),
     );
+    final error = state.error;
+    if (error != null) notifier.settleSubmit(error);
   }
 }
 

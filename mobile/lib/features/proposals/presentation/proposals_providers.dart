@@ -7,7 +7,7 @@ import '../../../core/network/problem_mapping.dart';
 import '../../../shared/pagination/paginated_controller.dart';
 import '../../customer_flow/data/customer_flow_repository.dart';
 import '../../customer_flow/domain/action_state.dart';
-import '../../customer_flow/domain/intent_key.dart';
+import '../../../shared/idempotency/intent_key.dart';
 import '../data/proposal_repository.dart';
 
 final requestDetailProvider = FutureProvider.autoDispose

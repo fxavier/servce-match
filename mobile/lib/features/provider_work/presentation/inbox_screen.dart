@@ -38,7 +38,11 @@ class InboxScreen extends ConsumerWidget {
               itemBuilder:
                   (context, request, _) => InboxRequestCard(request: request),
               errorBuilder:
-                  (context, error, retry) => providerErrorView(error, retry),
+                  (context, error, retry) => providerErrorView(
+                    error,
+                    retry,
+                    onGateReturn: () => ref.invalidate(providerInboxProvider),
+                  ),
               empty: EmptyState(
                 title: l10n.provider_work_inbox_empty_title,
                 description: l10n.provider_work_inbox_empty_message,
