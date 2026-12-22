@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -5,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../core/auth/auth_controller.dart';
 import '../core/auth/models/auth_state.dart';
 import '../features/authentication/presentation/login_screen.dart';
+import '../features/debug/presentation/design_system_screen.dart';
 import '../features/home/presentation/home_screen.dart';
 import '../features/proposals/presentation/proposals_screen.dart';
 import '../features/requests/presentation/create_request_screen.dart';
@@ -15,6 +17,9 @@ import '../features/subscription/presentation/subscription_screen.dart';
 /// (ADR-0008: "deep links via go_router").
 String proposalsRoutePath(String requestId) => '/requests/$requestId/proposals';
 
+/// Catálogo de componentes (só debug).
+const designSystemRoutePath = '/debug/design-system';
+
 final goRouterProvider = Provider<GoRouter>((ref) {
   final authState = ref.watch(authControllerProvider);
 
@@ -22,6 +27,8 @@ final goRouterProvider = Provider<GoRouter>((ref) {
     initialLocation: '/splash',
     redirect: (context, state) {
       final location = state.matchedLocation;
+      // Catálogo do design system: só em debug, acessível sem sessão.
+      if (kDebugMode && location == designSystemRoutePath) return null;
       switch (authState) {
         case AuthStateUnknown():
           return location == '/splash' ? null : '/splash';
@@ -33,6 +40,11 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       }
     },
     routes: [
+      if (kDebugMode)
+        GoRoute(
+          path: designSystemRoutePath,
+          builder: (context, state) => const DesignSystemScreen(),
+        ),
       GoRoute(
         path: '/splash',
         builder: (context, state) => const _SplashPlaceholder(),
