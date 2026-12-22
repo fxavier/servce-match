@@ -51,9 +51,8 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('mostra a mais recente em baixo, o título e o estado', (
-    tester,
-  ) async {
+  testWidgets('mostra a mais recente em baixo e, sem saber quem sou, '
+      'renderiza neutro (tudo à esquerda, sem Enviada/Lida)', (tester) async {
     stubList(
       () async => messagePage([
         message('m2', 'Combinado, até amanhã.', sender: meId),
@@ -69,8 +68,90 @@ void main() {
           tester.getTopLeft(find.text('Combinado, até amanhã.')).dy,
       isTrue,
     );
-    // Hora de Maputo e estado só nas minhas.
-    expect(find.textContaining('10:00 · Enviada'), findsOneWidget);
+    // Hora de Maputo; nenhum lado afirmado.
+    expect(find.textContaining('10:00'), findsNWidgets(2));
+    expect(find.textContaining('Enviada'), findsNothing);
+    expect(find.textContaining('Lida'), findsNothing);
+    expect(
+      tester.getTopLeft(find.text('Combinado, até amanhã.')).dx,
+      tester.getTopLeft(find.text('Posso passar amanhã às 9h.')).dx,
+    );
+  });
+
+  testWidgets('depois do primeiro envio aprende o users.id (senderId != sub) '
+      'e alinha as minhas à direita', (tester) async {
+    var serverHasSent = false;
+    final sent = message('m3', 'Boa tarde', sender: meId);
+    stubList(
+      () async => messagePage([
+        if (serverHasSent) sent,
+        message('m2', 'Combinado, até amanhã.', sender: meId),
+        message('m1', 'Posso passar amanhã às 9h.'),
+      ]),
+    );
+    when(
+      () => api.sendMessage(
+        'c1',
+        any(),
+        idempotencyKey: any(named: 'idempotencyKey'),
+      ),
+    ).thenAnswer((_) async => sent);
+    final container = await pump(tester);
+    expect(container.read(chatKnownSenderIdProvider), isNull);
+
+    serverHasSent = true;
+    await type(tester, 'Boa tarde');
+    await tester.pumpAndSettle();
+
+    expect(container.read(chatKnownSenderIdProvider), meId);
+    expect(find.textContaining('Enviada'), findsNWidgets(2));
+    expect(
+      tester.getTopLeft(find.text('Combinado, até amanhã.')).dx >
+          tester.getTopLeft(find.text('Posso passar amanhã às 9h.')).dx,
+      isTrue,
+    );
+  });
+
+  testWidgets('primeira carga em erro: o poll não recarrega', (tester) async {
+    var calls = 0;
+    stubList(() async {
+      calls++;
+      throw problemError(403);
+    });
+    final container = await pump(tester);
+    expect(calls, 1);
+
+    await container.read(threadProvider('c1')).poll();
+    await tester.pump();
+    expect(calls, 1);
+
+    await tester.tap(find.text('Tentar novamente'));
+    await tester.pumpAndSettle();
+    expect(calls, 2);
+  });
+
+  testWidgets('403 subscription-required mostra "Ver subscrição"', (
+    tester,
+  ) async {
+    stubList(() async => messagePage([message('m1', 'Olá!')]));
+    when(
+      () => api.sendMessage(
+        'c1',
+        any(),
+        idempotencyKey: any(named: 'idempotencyKey'),
+      ),
+    ).thenAnswer(
+      (_) async =>
+          throw problemError(
+            403,
+            type: 'https://errors.servimatch.pt/subscription-required',
+          ),
+    );
+    await pump(tester);
+    await type(tester, 'Olá a todos');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('chat_subscribe')), findsOneWidget);
+    expect(find.text('Ver subscrição'), findsOneWidget);
   });
 
   testWidgets('conversa sem mensagens mostra vazio e compositor', (

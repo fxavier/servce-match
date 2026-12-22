@@ -18,14 +18,23 @@ final conversationsPollIntervalProvider = Provider<Duration>(
   (ref) => const Duration(seconds: 15),
 );
 
-/// `sub` do utilizador autenticado = `senderId` das suas mensagens (o web
-/// compara da mesma forma). Só serve para alinhar balões; não é autoridade.
-final chatCurrentUserIdProvider = Provider<String?>(
-  (ref) => switch (ref.watch(authControllerProvider)) {
-    AuthStateAuthenticated(:final user) => user.subject,
-    _ => null,
-  },
-);
+/// `users.id` do utilizador autenticado, **aprendido** do `senderId` devolvido
+/// por um `sendMessage` bem-sucedido (201). Só em memória, vida da sessão:
+/// reinicia quando o `sub` muda ou a sessão termina.
+///
+/// ponytail: lacuna de contrato. `Message.senderId` é o `users.id` interno e
+/// o contrato não o expõe ao próprio (sem `/me`, sem `Message.mine`). O `sub`
+/// do JWT NÃO é esse id e nunca se compara com `senderId`. Pedido ao
+/// `api-contract`: `Message.mine: boolean` (aditivo) ou um id do chamador.
+/// Quando existir, apagar este provider.
+final chatKnownSenderIdProvider = StateProvider<String?>((ref) {
+  ref.watch(
+    authControllerProvider.select(
+      (s) => s is AuthStateAuthenticated ? s.user.subject : null,
+    ),
+  );
+  return null;
+});
 
 /// Conversas do utilizador, por cursor. Ordenadas por atividade pelo
 /// servidor: o polling usa `refresh()`, nunca `mergeFirstPage`.
@@ -47,5 +56,10 @@ final threadProvider = ChangeNotifierProvider.autoDispose
       (ref, conversationId) => ThreadController(
         repository: ref.watch(chatRepositoryProvider),
         conversationId: conversationId,
+        onSenderLearned: (id) {
+          if (ref.exists(chatKnownSenderIdProvider)) {
+            ref.read(chatKnownSenderIdProvider.notifier).state = id;
+          }
+        },
       ),
     );

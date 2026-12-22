@@ -59,6 +59,7 @@ class ThreadController extends ChangeNotifier {
   ThreadController({
     required this.repository,
     required this.conversationId,
+    this.onSenderLearned,
     Uuid uuid = const Uuid(),
   }) : _uuid = uuid {
     messages = PaginatedController<Message>(
@@ -75,6 +76,10 @@ class ThreadController extends ChangeNotifier {
   final ChatRepository repository;
   final String conversationId;
   final Uuid _uuid;
+
+  /// Chamado com o `senderId` de uma mensagem aceite: é o `users.id` do
+  /// próprio (única forma de o aprender; ver `chatKnownSenderIdProvider`).
+  final void Function(String senderId)? onSenderLearned;
 
   late final PaginatedController<Message> messages;
 
@@ -96,7 +101,13 @@ class ThreadController extends ChangeNotifier {
 
   /// Junta ao que está carregado as mensagens novas (refresco do polling).
   /// Listas ordenadas por criação: `mergeFirstPage`, nunca `refresh`.
-  Future<void> poll() => messages.mergeFirstPage((m) => m.id);
+  ///
+  /// Com a primeira carga em erro (ex. 403) não faz poll: evita recarregar
+  /// (e piscar esqueleto/erro) a cada tick; o retry do utilizador continua.
+  Future<void> poll() {
+    if (messages.status == PaginatedStatus.error) return Future.value();
+    return messages.mergeFirstPage((m) => m.id);
+  }
 
   /// Começa uma intenção de envio (uma chave por mensagem).
   void send(String text) {
@@ -142,6 +153,7 @@ class ThreadController extends ChangeNotifier {
       );
       _pending.removeWhere((p) => p.localId == localId);
       _accepted.add(sent);
+      if (!_disposed) onSenderLearned?.call(sent.senderId);
       _notify();
       // O poll traz-a depressa; pedir já poupa esperar pelo próximo tick.
       await poll();

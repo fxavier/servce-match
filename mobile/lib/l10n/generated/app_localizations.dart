@@ -1378,6 +1378,24 @@ abstract class AppLocalizations {
   /// **'Tentar novamente'**
   String get chat_retrySend;
 
+  /// No description provided for @chat_olderRetry.
+  ///
+  /// In pt, this message translates to:
+  /// **'Tentar novamente'**
+  String get chat_olderRetry;
+
+  /// No description provided for @chat_subscribeCta.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ver subscrição'**
+  String get chat_subscribeCta;
+
+  /// No description provided for @chat_messageSemanticsNeutral.
+  ///
+  /// In pt, this message translates to:
+  /// **'{time}: {body}'**
+  String chat_messageSemanticsNeutral(String time, String body);
+
   /// No description provided for @chat_olderLoading.
   ///
   /// In pt, this message translates to:

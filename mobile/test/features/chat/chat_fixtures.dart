@@ -68,12 +68,11 @@ DioException problemError(int status, {String? type}) => DioException(
   ),
 );
 
-/// Overrides herméticos: API falsa, online, polling desligado e utilizador
-/// [meId].
+/// Overrides herméticos: API falsa, online e polling desligado. [meId] é o
+/// `users.id` do utilizador nas mensagens; o `sub` do JWT é outro.
 List<Override> chatOverrides(ServiMatchApi api) => [
   serviMatchApiProvider.overrideWithValue(api),
   isOnlineProvider.overrideWithValue(true),
   threadPollIntervalProvider.overrideWithValue(Duration.zero),
   conversationsPollIntervalProvider.overrideWithValue(Duration.zero),
-  chatCurrentUserIdProvider.overrideWithValue(meId),
 ];

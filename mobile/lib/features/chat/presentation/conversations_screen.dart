@@ -6,6 +6,7 @@ import '../../../app/route_paths.dart';
 import '../../../core/network/generated/models/models.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../../shared/pagination/paginated_controller.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/offline_banner.dart';
@@ -31,7 +32,11 @@ class ConversationsScreen extends ConsumerWidget {
       appBar: AppBar(title: Text(l10n.chat_listTitle)),
       body: VisiblePolling(
         interval: ref.watch(conversationsPollIntervalProvider),
-        onTick: controller.refresh,
+        onTick: () async {
+          // Com a primeira carga em erro não recarrega a cada tick.
+          if (controller.status == PaginatedStatus.error) return;
+          await controller.refresh();
+        },
         child: Column(
           children: [
             const OfflineBanner(),

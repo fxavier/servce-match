@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../app/route_paths.dart';
 import '../../../core/locale/market_locale.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/network/generated/models/models.dart';
@@ -128,7 +130,7 @@ class _MessageList extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final me = ref.watch(chatCurrentUserIdProvider);
+    final me = ref.watch(chatKnownSenderIdProvider);
     final messages = thread.messages;
     final pending = thread.pending;
     final accepted = thread.accepted;
@@ -182,7 +184,8 @@ class _MessageList extends ConsumerWidget {
           ),
           Message m => _MessageBubble(
             message: m,
-            mine: m.senderId == me,
+            // null = ainda não sei quem sou: renderização neutra.
+            mine: me == null ? null : m.senderId == me,
             counterpartName: counterpartName,
           ),
           _ => const SizedBox.shrink(),
@@ -239,7 +242,7 @@ class _MessageBubble extends StatelessWidget {
   });
 
   final Message message;
-  final bool mine;
+  final bool? mine;
   final String? counterpartName;
 
   @override
@@ -247,23 +250,33 @@ class _MessageBubble extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final text = Theme.of(context).textTheme;
     final time = formatDateTime(message.sentAt);
+    // Regra enquanto `mine == null` (ver `chatKnownSenderIdProvider`): todas
+    // as mensagens à esquerda, sem cor de "minha", sem estado Enviada/Lida e
+    // sem nome do remetente; nenhum dos lados é afirmado.
+    final known = mine != null;
+    final isMine = mine ?? false;
     final status =
-        mine
+        isMine
             ? ' · ${message.readAt != null ? l10n.chat_statusRead : l10n.chat_statusSent}'
             : '';
     return Semantics(
       container: true,
       excludeSemantics: true,
-      label: l10n.chat_messageSemantics(
-        mine ? l10n.chat_mine : counterpartName ?? l10n.chat_otherParty,
-        time,
-        message.body,
-      ),
+      label:
+          !known
+              ? l10n.chat_messageSemanticsNeutral(time, message.body)
+              : l10n.chat_messageSemantics(
+                isMine
+                    ? l10n.chat_mine
+                    : counterpartName ?? l10n.chat_otherParty,
+                time,
+                message.body,
+              ),
       child: Column(
         crossAxisAlignment:
-            mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+            isMine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
         children: [
-          _Bubble(body: message.body, mine: mine),
+          _Bubble(body: message.body, mine: isMine),
           const SizedBox(height: AppSpacing.xs),
           Text('$time$status', style: text.bodySmall),
         ],
@@ -284,6 +297,11 @@ class _PendingBubble extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final colors = AppColors.of(context);
     final failed = pending.state == PendingState.failed;
+    final subscriptionRequired =
+        failed &&
+        mapProblem(
+          pending.error ?? const OfflineException(),
+        ).isSubscriptionRequired;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
@@ -299,6 +317,15 @@ class _PendingBubble extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.sm),
+          if (subscriptionRequired) ...[
+            AppButton(
+              key: const Key('chat_subscribe'),
+              label: l10n.chat_subscribeCta,
+              icon: Icons.workspace_premium_outlined,
+              onPressed: () => context.push(subscriptionPath),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+          ],
           AppButton(
             key: Key('chat_retry_${pending.localId}'),
             label: l10n.chat_retrySend,
@@ -339,7 +366,7 @@ class _OlderFooterState extends State<_OlderFooter> {
       return Center(
         child: AppButton(
           key: const Key('chat_older_retry'),
-          label: l10n.chat_retrySend,
+          label: l10n.chat_olderRetry,
           variant: AppButtonVariant.outline,
           onPressed: widget.onShown,
         ),

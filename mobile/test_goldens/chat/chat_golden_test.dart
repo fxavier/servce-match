@@ -90,6 +90,7 @@ void main() {
     scrollable: false,
     overrides: [
       ...chatOverrides(listApi),
+      chatKnownSenderIdProvider.overrideWith((ref) => meId),
       threadProvider('c1').overrideWith(
         (ref) =>
             ThreadController(repository: repo, conversationId: 'c1')

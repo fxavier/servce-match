@@ -755,6 +755,17 @@ class AppLocalizationsPt extends AppLocalizations {
   String get chat_retrySend => 'Tentar novamente';
 
   @override
+  String get chat_olderRetry => 'Tentar novamente';
+
+  @override
+  String get chat_subscribeCta => 'Ver subscrição';
+
+  @override
+  String chat_messageSemanticsNeutral(String time, String body) {
+    return '$time: $body';
+  }
+
+  @override
   String get chat_olderLoading => 'A carregar mensagens anteriores';
 
   @override
