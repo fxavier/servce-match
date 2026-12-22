@@ -785,6 +785,187 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get customer_flow_tab => 'Pedidos';
+
+  @override
+  String get customer_flow_my_requests_title => 'Os meus pedidos';
+
+  @override
+  String get customer_flow_new_request_action => 'Publicar um pedido';
+
+  @override
+  String get customer_flow_filter_label => 'Filtrar por estado';
+
+  @override
+  String get customer_flow_filter_all => 'Todos';
+
+  @override
+  String get customer_flow_empty_title => 'Ainda não tens pedidos';
+
+  @override
+  String get customer_flow_empty_message =>
+      'Publica o teu primeiro pedido e recebe orçamentos de prestadores.';
+
+  @override
+  String get customer_flow_empty_cta => 'Publicar um pedido';
+
+  @override
+  String get customer_flow_empty_filtered_title =>
+      'Sem pedidos para este filtro';
+
+  @override
+  String get customer_flow_empty_filtered_message =>
+      'Experimenta outro estado ou volta a ver todos.';
+
+  @override
+  String get customer_flow_empty_filtered_cta => 'Ver todos';
+
+  @override
+  String customer_flow_request_created(String date) {
+    return 'Criado $date';
+  }
+
+  @override
+  String get customer_flow_sort_label => 'Ordenar por';
+
+  @override
+  String get customer_flow_sort_price => 'Preço';
+
+  @override
+  String get customer_flow_sort_lead_time => 'Prazo';
+
+  @override
+  String get customer_flow_sort_rating => 'Avaliação';
+
+  @override
+  String get customer_flow_accept_action => 'Aceitar';
+
+  @override
+  String get customer_flow_accept_title => 'Aceitar esta proposta?';
+
+  @override
+  String get customer_flow_accept_message =>
+      'As restantes propostas deste pedido deixam de estar disponíveis.';
+
+  @override
+  String get customer_flow_accept_confirm => 'Aceitar proposta';
+
+  @override
+  String get customer_flow_accept_success =>
+      'Proposta aceite. O prestador foi informado.';
+
+  @override
+  String get customer_flow_accept_summary_provider => 'Prestador';
+
+  @override
+  String get customer_flow_accept_summary_price => 'Preço';
+
+  @override
+  String get customer_flow_accept_summary_lead_time => 'Prazo';
+
+  @override
+  String get customer_flow_accept_failed_title =>
+      'Não foi possível aceitar a proposta';
+
+  @override
+  String get customer_flow_booking_title => 'Marcação';
+
+  @override
+  String get customer_flow_booking_eyebrow => 'Serviço';
+
+  @override
+  String customer_flow_booking_provider(String name) {
+    return 'Com $name';
+  }
+
+  @override
+  String customer_flow_booking_start(String date) {
+    return 'Início previsto: $date';
+  }
+
+  @override
+  String customer_flow_booking_end(String date) {
+    return 'Fim previsto: $date';
+  }
+
+  @override
+  String customer_flow_booking_completed_at(String date) {
+    return 'Concluída em $date';
+  }
+
+  @override
+  String get customer_flow_complete_action => 'Concluir serviço';
+
+  @override
+  String get customer_flow_complete_title => 'Concluir o serviço?';
+
+  @override
+  String get customer_flow_complete_message =>
+      'Confirma que o serviço foi realizado. Depois podes avaliar o prestador.';
+
+  @override
+  String get customer_flow_complete_confirm => 'Concluir';
+
+  @override
+  String get customer_flow_complete_success => 'Serviço concluído.';
+
+  @override
+  String get customer_flow_complete_failed_title =>
+      'Não foi possível concluir o serviço';
+
+  @override
+  String get customer_flow_review_action => 'Avaliar';
+
+  @override
+  String get customer_flow_review_title => 'Avaliar prestador';
+
+  @override
+  String customer_flow_review_heading(String name) {
+    return 'Como correu com $name?';
+  }
+
+  @override
+  String get customer_flow_review_rating_label => 'Avaliação';
+
+  @override
+  String customer_flow_review_star(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count estrelas',
+      one: '1 estrela',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get customer_flow_review_comment_label => 'Comentário (opcional)';
+
+  @override
+  String get customer_flow_review_submit => 'Enviar avaliação';
+
+  @override
+  String get customer_flow_review_not_ready =>
+      'Esta marcação ainda não pode ser avaliada. Só é possível avaliar depois de concluída.';
+
+  @override
+  String get customer_flow_review_done_title => 'Obrigado pela avaliação!';
+
+  @override
+  String get customer_flow_review_done_message =>
+      'A tua opinião ajuda outros clientes a escolher.';
+
+  @override
+  String get customer_flow_review_done_cta => 'Voltar aos meus pedidos';
+
+  @override
+  String get customer_flow_review_already => 'Já avaliaste esta marcação.';
+
+  @override
+  String get customer_flow_review_failed_title =>
+      'Não foi possível enviar a avaliação';
+
+  @override
   String get provider_profile_title => 'O meu perfil';
 
   @override

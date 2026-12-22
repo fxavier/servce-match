@@ -1426,6 +1426,306 @@ abstract class AppLocalizations {
   /// **'{sender}, {time}: {body}'**
   String chat_messageSemantics(String sender, String time, String body);
 
+  /// No description provided for @customer_flow_tab.
+  ///
+  /// In pt, this message translates to:
+  /// **'Pedidos'**
+  String get customer_flow_tab;
+
+  /// No description provided for @customer_flow_my_requests_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Os meus pedidos'**
+  String get customer_flow_my_requests_title;
+
+  /// No description provided for @customer_flow_new_request_action.
+  ///
+  /// In pt, this message translates to:
+  /// **'Publicar um pedido'**
+  String get customer_flow_new_request_action;
+
+  /// No description provided for @customer_flow_filter_label.
+  ///
+  /// In pt, this message translates to:
+  /// **'Filtrar por estado'**
+  String get customer_flow_filter_label;
+
+  /// No description provided for @customer_flow_filter_all.
+  ///
+  /// In pt, this message translates to:
+  /// **'Todos'**
+  String get customer_flow_filter_all;
+
+  /// No description provided for @customer_flow_empty_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ainda não tens pedidos'**
+  String get customer_flow_empty_title;
+
+  /// No description provided for @customer_flow_empty_message.
+  ///
+  /// In pt, this message translates to:
+  /// **'Publica o teu primeiro pedido e recebe orçamentos de prestadores.'**
+  String get customer_flow_empty_message;
+
+  /// No description provided for @customer_flow_empty_cta.
+  ///
+  /// In pt, this message translates to:
+  /// **'Publicar um pedido'**
+  String get customer_flow_empty_cta;
+
+  /// No description provided for @customer_flow_empty_filtered_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sem pedidos para este filtro'**
+  String get customer_flow_empty_filtered_title;
+
+  /// No description provided for @customer_flow_empty_filtered_message.
+  ///
+  /// In pt, this message translates to:
+  /// **'Experimenta outro estado ou volta a ver todos.'**
+  String get customer_flow_empty_filtered_message;
+
+  /// No description provided for @customer_flow_empty_filtered_cta.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ver todos'**
+  String get customer_flow_empty_filtered_cta;
+
+  /// No description provided for @customer_flow_request_created.
+  ///
+  /// In pt, this message translates to:
+  /// **'Criado {date}'**
+  String customer_flow_request_created(String date);
+
+  /// No description provided for @customer_flow_sort_label.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ordenar por'**
+  String get customer_flow_sort_label;
+
+  /// No description provided for @customer_flow_sort_price.
+  ///
+  /// In pt, this message translates to:
+  /// **'Preço'**
+  String get customer_flow_sort_price;
+
+  /// No description provided for @customer_flow_sort_lead_time.
+  ///
+  /// In pt, this message translates to:
+  /// **'Prazo'**
+  String get customer_flow_sort_lead_time;
+
+  /// No description provided for @customer_flow_sort_rating.
+  ///
+  /// In pt, this message translates to:
+  /// **'Avaliação'**
+  String get customer_flow_sort_rating;
+
+  /// No description provided for @customer_flow_accept_action.
+  ///
+  /// In pt, this message translates to:
+  /// **'Aceitar'**
+  String get customer_flow_accept_action;
+
+  /// No description provided for @customer_flow_accept_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Aceitar esta proposta?'**
+  String get customer_flow_accept_title;
+
+  /// No description provided for @customer_flow_accept_message.
+  ///
+  /// In pt, this message translates to:
+  /// **'As restantes propostas deste pedido deixam de estar disponíveis.'**
+  String get customer_flow_accept_message;
+
+  /// No description provided for @customer_flow_accept_confirm.
+  ///
+  /// In pt, this message translates to:
+  /// **'Aceitar proposta'**
+  String get customer_flow_accept_confirm;
+
+  /// No description provided for @customer_flow_accept_success.
+  ///
+  /// In pt, this message translates to:
+  /// **'Proposta aceite. O prestador foi informado.'**
+  String get customer_flow_accept_success;
+
+  /// No description provided for @customer_flow_accept_summary_provider.
+  ///
+  /// In pt, this message translates to:
+  /// **'Prestador'**
+  String get customer_flow_accept_summary_provider;
+
+  /// No description provided for @customer_flow_accept_summary_price.
+  ///
+  /// In pt, this message translates to:
+  /// **'Preço'**
+  String get customer_flow_accept_summary_price;
+
+  /// No description provided for @customer_flow_accept_summary_lead_time.
+  ///
+  /// In pt, this message translates to:
+  /// **'Prazo'**
+  String get customer_flow_accept_summary_lead_time;
+
+  /// No description provided for @customer_flow_accept_failed_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não foi possível aceitar a proposta'**
+  String get customer_flow_accept_failed_title;
+
+  /// No description provided for @customer_flow_booking_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Marcação'**
+  String get customer_flow_booking_title;
+
+  /// No description provided for @customer_flow_booking_eyebrow.
+  ///
+  /// In pt, this message translates to:
+  /// **'Serviço'**
+  String get customer_flow_booking_eyebrow;
+
+  /// No description provided for @customer_flow_booking_provider.
+  ///
+  /// In pt, this message translates to:
+  /// **'Com {name}'**
+  String customer_flow_booking_provider(String name);
+
+  /// No description provided for @customer_flow_booking_start.
+  ///
+  /// In pt, this message translates to:
+  /// **'Início previsto: {date}'**
+  String customer_flow_booking_start(String date);
+
+  /// No description provided for @customer_flow_booking_end.
+  ///
+  /// In pt, this message translates to:
+  /// **'Fim previsto: {date}'**
+  String customer_flow_booking_end(String date);
+
+  /// No description provided for @customer_flow_booking_completed_at.
+  ///
+  /// In pt, this message translates to:
+  /// **'Concluída em {date}'**
+  String customer_flow_booking_completed_at(String date);
+
+  /// No description provided for @customer_flow_complete_action.
+  ///
+  /// In pt, this message translates to:
+  /// **'Concluir serviço'**
+  String get customer_flow_complete_action;
+
+  /// No description provided for @customer_flow_complete_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Concluir o serviço?'**
+  String get customer_flow_complete_title;
+
+  /// No description provided for @customer_flow_complete_message.
+  ///
+  /// In pt, this message translates to:
+  /// **'Confirma que o serviço foi realizado. Depois podes avaliar o prestador.'**
+  String get customer_flow_complete_message;
+
+  /// No description provided for @customer_flow_complete_confirm.
+  ///
+  /// In pt, this message translates to:
+  /// **'Concluir'**
+  String get customer_flow_complete_confirm;
+
+  /// No description provided for @customer_flow_complete_success.
+  ///
+  /// In pt, this message translates to:
+  /// **'Serviço concluído.'**
+  String get customer_flow_complete_success;
+
+  /// No description provided for @customer_flow_complete_failed_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não foi possível concluir o serviço'**
+  String get customer_flow_complete_failed_title;
+
+  /// No description provided for @customer_flow_review_action.
+  ///
+  /// In pt, this message translates to:
+  /// **'Avaliar'**
+  String get customer_flow_review_action;
+
+  /// No description provided for @customer_flow_review_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Avaliar prestador'**
+  String get customer_flow_review_title;
+
+  /// No description provided for @customer_flow_review_heading.
+  ///
+  /// In pt, this message translates to:
+  /// **'Como correu com {name}?'**
+  String customer_flow_review_heading(String name);
+
+  /// No description provided for @customer_flow_review_rating_label.
+  ///
+  /// In pt, this message translates to:
+  /// **'Avaliação'**
+  String get customer_flow_review_rating_label;
+
+  /// No description provided for @customer_flow_review_star.
+  ///
+  /// In pt, this message translates to:
+  /// **'{count, plural, one{1 estrela} other{{count} estrelas}}'**
+  String customer_flow_review_star(int count);
+
+  /// No description provided for @customer_flow_review_comment_label.
+  ///
+  /// In pt, this message translates to:
+  /// **'Comentário (opcional)'**
+  String get customer_flow_review_comment_label;
+
+  /// No description provided for @customer_flow_review_submit.
+  ///
+  /// In pt, this message translates to:
+  /// **'Enviar avaliação'**
+  String get customer_flow_review_submit;
+
+  /// No description provided for @customer_flow_review_not_ready.
+  ///
+  /// In pt, this message translates to:
+  /// **'Esta marcação ainda não pode ser avaliada. Só é possível avaliar depois de concluída.'**
+  String get customer_flow_review_not_ready;
+
+  /// No description provided for @customer_flow_review_done_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Obrigado pela avaliação!'**
+  String get customer_flow_review_done_title;
+
+  /// No description provided for @customer_flow_review_done_message.
+  ///
+  /// In pt, this message translates to:
+  /// **'A tua opinião ajuda outros clientes a escolher.'**
+  String get customer_flow_review_done_message;
+
+  /// No description provided for @customer_flow_review_done_cta.
+  ///
+  /// In pt, this message translates to:
+  /// **'Voltar aos meus pedidos'**
+  String get customer_flow_review_done_cta;
+
+  /// No description provided for @customer_flow_review_already.
+  ///
+  /// In pt, this message translates to:
+  /// **'Já avaliaste esta marcação.'**
+  String get customer_flow_review_already;
+
+  /// No description provided for @customer_flow_review_failed_title.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não foi possível enviar a avaliação'**
+  String get customer_flow_review_failed_title;
+
   /// No description provided for @provider_profile_title.
   ///
   /// In pt, this message translates to:
