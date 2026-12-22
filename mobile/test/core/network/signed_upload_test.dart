@@ -134,7 +134,7 @@ void main() {
     expect(adapter.seen, isNull);
   });
 
-  test('dentro do prazo e do limite: envia (e maxSizeBytes ausente não limita)',
+  test('dentro do limite: envia (e maxSizeBytes ausente não limita)',
       () async {
     final adapter = _Recorder();
     final uploader = SignedUploader(adapter: adapter);

@@ -1,14 +1,14 @@
 import '../../core/network/problem_mapping.dart';
 import '../../l10n/generated/app_localizations.dart';
 
+const _mb = 1024 * 1024;
+
 /// Mensagem pt para um erro já mapeado, igual em todas as lanes (403 de
 /// *gating*, 422 de limite do plano, 409, …).
 ///
 /// Em `422`, `409` e nas falhas do servidor, o servidor explica o motivo (ex. o limite do plano) em
 /// `detail`: usa-se esse texto quando existe, com a mensagem genérica como
 /// recurso. Nas restantes categorias a mensagem é sempre a da app.
-const _mb = 1024 * 1024;
-
 String problemMessage(AppLocalizations l10n, MappedProblem problem) {
   String withDetail(String fallback) {
     final detail = problem.detail?.trim();

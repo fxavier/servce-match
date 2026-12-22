@@ -280,6 +280,20 @@ void main() {
         throwsArgumentError,
       );
       expect(UrgencyLevel.toWire(null), isNull);
+      expect(
+        () => const CreateServiceRequest(
+          categoryId: 'c',
+          title: 'T',
+          address: Address(
+            city: 'Maputo',
+            regionCode: 'MOZ.011.001',
+            provinceCode: 'MZ-MPM',
+            country: 'MZ',
+          ),
+          urgency: UrgencyLevel.unknown,
+        ).toJson(),
+        throwsArgumentError,
+      );
     });
 
     test('BookingStatus desconhecido -> unknown; NO_SHOW é conhecido', () {
