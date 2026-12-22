@@ -276,7 +276,7 @@ describe('POST /auth/register (ADR-0012 D2, D7.3; M2 — sem Set-Cookie em nenhu
 
   it('aplica rate limiting por IP/email antes de chamar o Keycloak', async () => {
     const { app, admin } = await buildRegisterTestApp({
-      authRateLimit: { windowMs: 60_000, maxPerIp: 1, maxPerEmail: 5 },
+      authRateLimit: { windowMs: 60_000, maxPerIp: 1, maxPerEmail: 5, maxRegistrationsPerIpPerDay: 200 },
     });
     const { cookie: csrfCookie, token: csrfToken } = await getCsrf(app);
 
@@ -306,7 +306,7 @@ describe('POST /auth/register (ADR-0012 D2, D7.3; M2 — sem Set-Cookie em nenhu
 
   it('email já registado consome a quota do LOGIN para o mesmo (ip,email) — /auth/register não é um canal extra de força bruta', async () => {
     const { app, admin } = await buildRegisterTestApp({
-      authRateLimit: { windowMs: 60_000, maxPerIp: 20, maxPerEmail: 5 },
+      authRateLimit: { windowMs: 60_000, maxPerIp: 20, maxPerEmail: 5, maxRegistrationsPerIpPerDay: 200 },
     });
     admin.usersByEmail.set('vitima@example.pt', 'kc-vitima');
     const { cookie: csrfCookie, token: csrfToken } = await getCsrf(app);
@@ -335,7 +335,7 @@ describe('POST /auth/register (ADR-0012 D2, D7.3; M2 — sem Set-Cookie em nenhu
 
   it('token do service account: cacheado entre registos, só se pede um novo em 401', async () => {
     const { app, admin, clientCredentialsCalls } = await buildRegisterTestApp({
-      authRateLimit: { windowMs: 60_000, maxPerIp: 10, maxPerEmail: 10 },
+      authRateLimit: { windowMs: 60_000, maxPerIp: 10, maxPerEmail: 10, maxRegistrationsPerIpPerDay: 200 },
     });
     const { cookie: csrfCookie, token: csrfToken } = await getCsrf(app);
 

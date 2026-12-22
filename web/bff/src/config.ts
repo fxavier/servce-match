@@ -48,6 +48,17 @@ export interface Config {
     windowMs: number;
     maxPerIp: number;
     maxPerEmail: number;
+    /** Janela longa do registo (web e app), por IP (ADR-0021 D3). */
+    maxRegistrationsPerIpPerDay: number;
+  };
+  /**
+   * Registo e login nativos da app móvel (ADR-0021). Desligado por omissão: é
+   * o travão rápido contra abuso, porque uma app publicada não se atualiza à
+   * força. Desligado, a app oferece o registo do site; renovar e terminar
+   * sessões já abertas continua a funcionar.
+   */
+  nativeAuth: {
+    enabled: boolean;
   };
   /**
    * Normalização de tempo de resposta do login (ADR-0012 D7.4) — prazo fixo
@@ -177,6 +188,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       windowMs: optionalInt(env, 'AUTH_RATE_LIMIT_WINDOW_MS', 60_000),
       maxPerIp: optionalInt(env, 'AUTH_RATE_LIMIT_MAX_PER_IP', 20),
       maxPerEmail: optionalInt(env, 'AUTH_RATE_LIMIT_MAX_PER_EMAIL', 5),
+      maxRegistrationsPerIpPerDay: optionalInt(env, 'AUTH_REGISTER_MAX_PER_IP_PER_DAY', 200),
+    },
+    nativeAuth: {
+      enabled: optionalBool(env, 'NATIVE_AUTH_ENABLED', false),
     },
     loginTiming: {
       floorMs: optionalInt(env, 'LOGIN_TIMING_FLOOR_MS', 400),

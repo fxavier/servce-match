@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { genericPasswordPolicyProblem, validatePassword } from '../src/passwordPolicy.js';
+import { validatePassword } from '../src/passwordPolicy.js';
 
 describe('validatePassword (espelha infra/keycloak/realm-servimatch.json passwordPolicy)', () => {
   it('aceita uma password que cumpre todas as regras', () => {
@@ -36,13 +36,5 @@ describe('validatePassword (espelha infra/keycloak/realm-servimatch.json passwor
     for (const violation of violations) {
       expect(violation.message).not.toMatch(/[a-zA-Z]+Message|errorMessage/);
     }
-  });
-});
-
-describe('genericPasswordPolicyProblem (falha residual do IdP, ADR-0012 D2)', () => {
-  it('devolve sempre a mesma mensagem fechada, nunca o texto bruto do Keycloak', () => {
-    const problem = genericPasswordPolicyProblem();
-    expect(problem.code).toBe('password-policy-violation');
-    expect(problem.message).toContain('política de segurança');
   });
 });

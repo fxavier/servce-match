@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Router, type Request } from 'express';
+import { Router, type Request, type Response } from 'express';
 import * as client from 'openid-client';
 import type { Config } from '../config.js';
 import {
@@ -11,10 +11,11 @@ import {
   setOidcTransitCookie,
   setSessionCookie,
 } from '../cookies.js';
+import { createNativeAuthRouter } from './nativeAuth.js';
 import { isAllowedRealmRole, KeycloakAdminClient, KeycloakAdminError } from '../keycloakAdmin.js';
 import { withNormalizedTiming } from '../loginTiming.js';
-import { genericPasswordPolicyProblem, validatePassword } from '../passwordPolicy.js';
-import { AuthAttemptLimiter } from '../rateLimit.js';
+import { validatePassword } from '../passwordPolicy.js';
+import { AuthAttemptLimiter, FixedWindowRateLimiter } from '../rateLimit.js';
 import { sendProblem } from '../problemDetails.js';
 import { signPayload, verifyPayload } from '../signedCookie.js';
 import type { SessionRecord, SessionStore } from '../session.js';
@@ -39,6 +40,9 @@ export interface AuthDeps {
 
 const SCOPE = 'openid profile email';
 const DIRECT_GRANT_SCOPE = 'openid profile email';
+/** A app fica com sessão longa no secure storage, como no fluxo RFC 8252 (ADR-0009). */
+const NATIVE_GRANT_SCOPE = `${DIRECT_GRANT_SCOPE} offline_access`;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Só aceita caminhos relativos internos como destino pós-login/logout —
@@ -63,6 +67,11 @@ function clientIp(req: Request): string {
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** RFC 5321. O email é chave dos limitadores: sem teto, enchia a memória. */
+const MAX_EMAIL_LENGTH = 254;
+/** Carateres que o Keycloak recusa em nomes, para o erro ser explicado aqui. */
+// eslint-disable-next-line no-control-regex
+const NAME_RE = /^[^<>&"\v$%!#?§;*~/\\|^=[\]{}()\x00-\x1f\x7f]{1,255}$/;
 
 function isNonEmptyString(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0;
@@ -93,7 +102,13 @@ class LoginAttemptFailed extends Error {
   }
 }
 
-export function createAuthRouter({
+/**
+ * Rotas de credenciais do web (`router`, atrás do CSRF) e da app móvel
+ * (`nativeRouter`, ADR-0021, sem cookies). Nascem juntas porque partilham o
+ * núcleo de registo/login e **as mesmas instâncias** dos limitadores: dois
+ * limitadores dariam o dobro do orçamento a quem alternasse de rota.
+ */
+export function createAuthRouters({
   config,
   oidcConfig,
   sessions,
@@ -108,8 +123,9 @@ export function createAuthRouter({
     config.authRateLimit.maxPerIp,
     config.authRateLimit.maxPerEmail,
   ),
-}: AuthDeps): Router {
+}: AuthDeps): { router: Router; nativeRouter: Router } {
   const router = Router();
+  const registerPerDay = new FixedWindowRateLimiter(DAY_MS, config.authRateLimit.maxRegistrationsPerIpPerDay);
   const redirectUri = `${config.bffOrigin}/auth/callback`;
 
   /**
@@ -118,12 +134,12 @@ export function createAuthRouter({
    * normalizada em falha). A password vive só neste pedido: lida do corpo
    * de `/auth/login`/`/auth/register`, passada aqui, descartada.
    */
-  async function directGrant(email: string, password: string) {
+  async function directGrant(email: string, password: string, scope = DIRECT_GRANT_SCOPE) {
     try {
       return await client.genericGrantRequest(
         oidcConfig,
         'password',
-        { username: email, password, scope: DIRECT_GRANT_SCOPE },
+        { username: email, password, scope },
       );
     } catch (error) {
       // Nunca regista a password. Regista só a classe de erro do Keycloak
@@ -156,7 +172,7 @@ export function createAuthRouter({
    * limitador — a SPA encadeia os dois pedidos com as credenciais que o
    * utilizador acabou de submeter.
    */
-  type RegisterCoreResult = { kind: 'created'; userId: string } | { kind: 'conflict' };
+  type RegisterCoreResult = { kind: 'created'; userId: string } | { kind: 'conflict' } | { kind: 'rejected' };
 
   /**
    * Marca uma falha de infraestrutura (criação ou atribuição de role) já
@@ -208,24 +224,32 @@ export function createAuthRouter({
     req: Request;
   }): Promise<RegisterCoreResult> {
     const { email, password, firstName, lastName, role, correlationId, req } = input;
-    const result = await adminClient.createUser({ email, password, firstName, lastName });
+
+    // Consome a quota do LOGIN para este (ip,email): sem isto o registo seria
+    // um segundo canal de força bruta com orçamento próprio. Nos dois ramos,
+    // para a quota restante não revelar se o email já existia.
+    loginLimiter.check(clientIp(req), email);
+
+    let result: Awaited<ReturnType<KeycloakAdminClient['createUser']>>;
+    try {
+      result = await adminClient.createUser({ email, password, firstName, lastName });
+    } catch (error) {
+      if (!(error instanceof KeycloakAdminError) || error.status !== 400) throw error;
+      // Para um email existente o Keycloak responde 409 ANTES de validar o
+      // resto; para um novo, 400. Mostrar o 400 distinguia os dois sem criar
+      // conta. Responde-se o mesmo 201; o login seguinte falha com o texto
+      // neutro. As regras conhecidas já foram validadas antes de chegar aqui.
+      // eslint-disable-next-line no-console
+      console.warn('[bff] auth.register: dados recusados pelo Keycloak', { correlationId });
+      return { kind: 'rejected' };
+    }
 
     if (result.outcome === 'conflict') {
       // O email já tem conta. Nunca se devolve isso ao chamador (409 seria
       // o oráculo que esta tarefa fecha) — o aviso vai para o titular, por
       // email, nunca na resposta HTTP.
       notifyExistingAccountHolderOfRegistrationAttempt(correlationId);
-
-      // Consome a quota do LOGIN para este (ip,email) — não só a do
-      // registo: sem isto, `/auth/register` seria um segundo canal de
-      // força bruta com orçamento PRÓPRIO, a dobrar o total de tentativas
-      // disponíveis contra a mesma vítima (o registo tem o seu próprio
-      // limitador, por design, para o caso de email novo). Nunca se chama
-      // `directGrant` aqui: nem para "confirmar" a password, nem para
-      // autenticar — este ramo não estabelece sessão, e uma tentativa de
-      // autenticação real seria trabalho (e um pedido a um IdP) só para
-      // um resultado que a resposta HTTP nunca revela.
-      loginLimiter.check(clientIp(req), email);
+      // Nunca se chama `directGrant` aqui, nem para "confirmar" a password.
       return { kind: 'conflict' };
     }
 
@@ -259,7 +283,7 @@ export function createAuthRouter({
     return { kind: 'created', userId: created.id };
   }
 
-  router.post('/register', async (req, res) => {
+  async function handleRegister(req: Request, res: Response): Promise<void> {
     const correlationId = randomUUID();
     const body = (req.body ?? {}) as Record<string, unknown>;
     const email = typeof body.email === 'string' ? body.email.trim() : '';
@@ -268,8 +292,8 @@ export function createAuthRouter({
     const role = body.role;
 
     const fieldErrors: string[] = [];
-    if (!isNonEmptyString(email) || !EMAIL_RE.test(email)) fieldErrors.push('email');
-    if (!isNonEmptyString(name)) fieldErrors.push('name');
+    if (email.length > MAX_EMAIL_LENGTH || !EMAIL_RE.test(email)) fieldErrors.push('email');
+    if (!isNonEmptyString(name) || !NAME_RE.test(name)) fieldErrors.push('name');
     if (!isAllowedRealmRole(role)) fieldErrors.push('role');
     if (fieldErrors.length > 0) {
       sendProblem(res, 400, 'invalid-registration', 'Dados de registo inválidos.', undefined, {
@@ -298,7 +322,9 @@ export function createAuthRouter({
       return;
     }
 
-    const rate = registerLimiter.check(clientIp(req), email);
+    let rate = registerLimiter.check(clientIp(req), email);
+    // Janela longa: 20/min por IP seriam 28 800 contas por dia (ADR-0021 D3).
+    if (rate.allowed) rate = registerPerDay.consume(`ip:${clientIp(req)}`);
     if (!rate.allowed) {
       res.setHeader('Retry-After', Math.ceil(rate.retryAfterMs / 1000).toString());
       sendProblem(res, 429, 'too-many-requests', 'Demasiados pedidos de registo. Tenta novamente mais tarde.');
@@ -343,13 +369,6 @@ export function createAuthRouter({
         sendProblem(res, 502, 'upstream-unavailable', 'Não foi possível concluir o registo. Tenta novamente.');
         return;
       }
-      if (error instanceof KeycloakAdminError && error.status === 400) {
-        const problem = genericPasswordPolicyProblem();
-        sendProblem(res, 400, 'weak-password', 'A password não cumpre a política de segurança.', problem.message, {
-          errors: [problem],
-        });
-        return;
-      }
       // eslint-disable-next-line no-console
       console.error('[bff] auth.register: falha a criar utilizador no Keycloak', {
         correlationId,
@@ -357,17 +376,29 @@ export function createAuthRouter({
       });
       sendProblem(res, 502, 'upstream-unavailable', 'Não foi possível concluir o registo. Tenta novamente.');
     }
-  });
+  }
+
+  router.post('/register', handleRegister);
 
   // --- POST /auth/login (ADR-0012 D3, D7) --------------------------------
 
-  router.post('/login', async (req, res) => {
+  /**
+   * Valida, limita e autentica; `succeed` recebe os tokens e constrói a
+   * resposta (cookie de sessão no web, tokens na app). As falhas são
+   * idênticas nos dois canais.
+   */
+  async function handleLogin(
+    req: Request,
+    res: Response,
+    scope: string,
+    succeed: (tokens: Awaited<ReturnType<typeof directGrant>>) => void | Promise<void>,
+  ): Promise<void> {
     const correlationId = randomUUID();
     const body = (req.body ?? {}) as Record<string, unknown>;
     const email = typeof body.email === 'string' ? body.email.trim() : '';
     const password = typeof body.password === 'string' ? body.password : '';
 
-    if (!isNonEmptyString(email) || !isNonEmptyString(password)) {
+    if (!isNonEmptyString(email) || email.length > MAX_EMAIL_LENGTH || !isNonEmptyString(password)) {
       sendProblem(res, 400, 'invalid-login', 'Email e password são obrigatórios.');
       return;
     }
@@ -385,16 +416,8 @@ export function createAuthRouter({
     }
 
     try {
-      const session = await withNormalizedTiming(
-        async () => {
-          const tokens = await directGrant(email, password);
-          return sessions.create({
-            accessToken: tokens.access_token,
-            refreshToken: tokens.refresh_token,
-            idToken: tokens.id_token,
-            expiresInSeconds: tokens.expiresIn() ?? 300,
-          });
-        },
+      const tokens = await withNormalizedTiming(
+        () => directGrant(email, password, scope),
         config.loginTiming,
         {
           onEscapeValve: ({ elapsedMs }) => {
@@ -407,8 +430,7 @@ export function createAuthRouter({
         },
         correlationId,
       );
-      setSessionCookie(res, config, session.id);
-      res.status(200).json({ authenticated: true, user: publicUser(session) });
+      await succeed(tokens);
     } catch (error) {
       // Resposta IDÊNTICA em corpo e em código de estado, seja "conta
       // inexistente" ou "password errada" — o `withNormalizedTiming` já
@@ -419,7 +441,20 @@ export function createAuthRouter({
       console.info('[bff] auth.login: tentativa falhada', { correlationId, reason });
       sendProblem(res, 401, 'invalid-credentials', 'Credenciais inválidas.');
     }
-  });
+  }
+
+  router.post('/login', (req, res) =>
+    handleLogin(req, res, DIRECT_GRANT_SCOPE, (tokens) => {
+      const session = sessions.create({
+        accessToken: tokens.access_token,
+        refreshToken: tokens.refresh_token,
+        idToken: tokens.id_token,
+        expiresInSeconds: tokens.expiresIn() ?? 300,
+      });
+      setSessionCookie(res, config, session.id);
+      res.status(200).json({ authenticated: true, user: publicUser(session) });
+    }),
+  );
 
   // --- POST /auth/logout (ADR-0012 D3) -----------------------------------
   //
@@ -533,5 +568,13 @@ export function createAuthRouter({
     res.json({ authenticated: true, user: publicUser(session) });
   });
 
-  return router;
+  const nativeRouter = createNativeAuthRouter({
+    config,
+    oidcConfig,
+    clientIp,
+    register: handleRegister,
+    login: (req, res, succeed) => handleLogin(req, res, NATIVE_GRANT_SCOPE, succeed),
+  });
+
+  return { router, nativeRouter };
 }

@@ -33,6 +33,10 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
       windowMs: 60_000,
       maxPerIp: 20,
       maxPerEmail: 5,
+      maxRegistrationsPerIpPerDay: 200,
+    },
+    nativeAuth: {
+      enabled: true,
     },
     loginTiming: {
       floorMs: 50,

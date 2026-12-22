@@ -57,3 +57,13 @@ describe('AuthAttemptLimiter (ADR-0012 D7.1 — por IP e por email, IP primeiro)
     expect(blocked.allowed).toBe(false);
   });
 });
+
+describe('memória do limitador', () => {
+  it('descarta as chaves expiradas sem ninguém o chamar', () => {
+    const limiter = new FixedWindowRateLimiter(1000, 5);
+    for (let i = 0; i < 100; i += 1) limiter.consume(`k${i}`, 10_000);
+    limiter.consume('nova', 11_000);
+    expect(limiter.sweep(11_000)).toBe(0);
+    expect(limiter.sweep(99_000)).toBe(1);
+  });
+});
