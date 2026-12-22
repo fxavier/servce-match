@@ -59,9 +59,18 @@ void main() {
     expect(find.byKey(const Key('navAccount')), findsOneWidget);
   });
 
-  testWidgets('registo real, prestador: Painel e Conta', (tester) async {
-    await pumpRouterApp(tester, {UserRole.provider});
+  testWidgets('registo real, prestador: Painel e Conta, sem rede real', (
+    tester,
+  ) async {
+    final network = HermeticNetwork();
+    await pumpRouterApp(tester, {UserRole.provider}, network: network);
     expect(_labels(tester), ['Painel', 'Conta']);
+    // O painel pede a subscrição, mas ao adaptador falso: nada sai.
+    expect(network.requests, isNotEmpty);
+    expect(
+      network.requests.map((r) => r.uri.host).toSet(),
+      {'hermetic.invalid'},
+    );
   });
 
   testWidgets('cliente: Início · Pedidos · Conversas · Conta', (tester) async {

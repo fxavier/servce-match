@@ -1,4 +1,5 @@
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +13,8 @@ import 'package:mobile/core/auth/auth_repository.dart';
 import 'package:mobile/core/auth/models/app_user.dart';
 import 'package:mobile/core/auth/models/auth_session.dart';
 import 'package:mobile/core/auth/models/user_role.dart';
+import 'package:mobile/core/network/app_exception.dart';
+import 'package:mobile/core/network/dio_provider.dart';
 import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/core/theme/theme_mode_controller.dart';
 import 'package:mobile/l10n/generated/app_localizations.dart';
@@ -21,6 +24,34 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class _MockAuthRepository extends Mock implements AuthRepository {}
 
+/// Rede falsa: nenhum pedido sai da máquina. Cada pedido fica registado em
+/// [requests] e falha como "sem ligação" (os ecrãs mostram o estado offline).
+/// Um teste que precise de dados faz override de `serviMatchApiProvider`.
+class HermeticNetwork implements HttpClientAdapter {
+  final requests = <RequestOptions>[];
+
+  Dio get dio =>
+      Dio(BaseOptions(baseUrl: 'http://hermetic.invalid'))
+        ..httpClientAdapter = this;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<List<int>>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    requests.add(options);
+    throw DioException(
+      requestOptions: options,
+      type: DioExceptionType.connectionError,
+      error: const OfflineException(),
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
 /// Arranca a app inteira (router de produção) com sessão restaurada para
 /// [roles]. Com [registry] injeta um registo de features de teste em vez do
 /// real — é assim que se testam separadores ainda sem feature.
@@ -29,7 +60,9 @@ Future<void> pumpRouterApp(
   Set<UserRole> roles, {
   List<FeatureRoutes>? registry,
   List<Override> overrides = const [],
+  HermeticNetwork? network,
 }) async {
+  network ??= HermeticNetwork();
   final repository = _MockAuthRepository();
   when(() => repository.restoreSession()).thenAnswer(
     (_) async => AuthSession(
@@ -57,6 +90,8 @@ Future<void> pumpRouterApp(
         connectivityStreamProvider.overrideWith(
           (ref) => Stream.value([ConnectivityResult.wifi]),
         ),
+        // Hermético por omissão: nunca toca em localhost nem na rede real.
+        dioProvider.overrideWithValue(network.dio),
         if (registry != null)
           featureRegistryProvider.overrideWithValue(registry),
         ...overrides,
